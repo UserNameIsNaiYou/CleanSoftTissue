@@ -6,8 +6,12 @@
 # GUID, so the committed .uproject stays usable on every machine.
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File Tools\register_engine_alias.ps1 -EngineRoot "D:\Epic\UE_5.8"
+#   powershell -ExecutionPolicy Bypass -File Tools\register_engine_alias.ps1 -EngineRoot "<engine-root>"
 #   powershell -ExecutionPolicy Bypass -File Tools\register_engine_alias.ps1 -DryRun
+#
+# The engine root differs on every machine, so pass it as an argument instead of
+# committing a literal path. The user environment variable UE_ENGINE_DIR is used
+# when -EngineRoot is omitted.
 #
 # Exit code 0 = alias registered, 1 = registration failed.
 
