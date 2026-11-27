@@ -21,6 +21,9 @@ Game/obj/
 *.vcxproj
 *.vcxproj.filters
 
+# ---- VS 组件清单 (UBT 按本机 VS 版本与 SDK 生成, 组件号换机必不同) ----
+Game/.vsconfig
+
 # ---- 插件自带的编译产物（各自可重生，不随主仓库走） ----
 Game/Plugins/*/Binaries/
 Game/Plugins/*/Intermediate/
