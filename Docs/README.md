@@ -1,0 +1,92 @@
+# 文档索引
+
+> 读者: 人 (项目负责人) 与 AI 助手.
+> 规则: 新增或移动任何 `Docs/` 下的文档, 同一次提交内更新本表. 未登记的文件视为待归档.
+> 路径相对仓库根; 目录扁平化迁移完成前, 等同路径位于 `Game/CleanSoftTissue/` 下.
+
+## 1. 规则, 技能与总索引
+
+| 文档 | 读者 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| `AGENTS.md` | AI | 生效 | 全库共享底层 AI 规则: 技术栈, 硬规则, 权限门, 书写规范, 多机同步 |
+| `.agents/rules/delegate-to-codebuddy.md` | Antigravity | 待执行 | Antigravity 侧单向派单给 CodeBuddy 的轻量规则 (扁平化后落位) |
+| `.agents/skills/grill-with-docs/SKILL.md` | Antigravity | 待执行 | 定制版拷问与文档沉淀技能 (扁平化后落位) |
+| `.codebuddy/rules/headless-delegation.md` | CodeBuddy | 待执行 | CodeBuddy 无头执行与收工回报约定 (扁平化后落位) |
+| `Docs/README.md` | 人 + AI | 生效 | 本索引 |
+| `Docs/GLOSSARY.md` | 人 + AI | 待执行 | 全局领域术语表: 玩法与架构单一词汇真源, 不写实现 (扁平化后初始化) |
+| `Docs/Repo/RepoGovernance.md` | 人 + AI | 生效 | 文件治理总纲: 四分类, 白名单规则, 跨机规则, 执行顺序, 验收标准 |
+
+## 2. 仓库治理
+
+| 文档 | 读者 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| `Docs/Repo/FlattenRunbook.md` | 人 | 待执行 | 目录扁平化的前置条件, 分步命令, 逐步校验与回滚点 |
+| `Docs/Repo/EngineAssociationDiff.md` | 人 | 待批准 | `.uproject` 与 UnLua UBT props 的精确 diff; 插件目录改动需单独批准 |
+| `Docs/Repo/ArchiveList.md` | 人 | 待执行 | 移出版本控制的文档清单与本机归档去向 |
+
+## 3. 换机与构建
+
+| 文档 | 读者 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| `Docs/Setup/NewMachineChecklist.md` | 人 | 生效 | 新机器三步开工, 可选 CodeBuddy CLI 检查与失败排查表 |
+
+## 4. 决策记录 (ADR)
+
+> 全项目唯一 ADR 目录. 后续通过 `grill-with-docs` 敲定的硬架构决策顺编 `ADR_0004+` 并同步登记本表.
+
+| 文档 | 读者 | 状态 | 结论 |
+| --- | --- | --- | --- |
+| `Docs/Decisions/ADR_0001_单层Game包裹UE工程.md` | 人 + AI | 已定 | 消除重复子层, 仓库根放 `Docs/` 与 `Tools/`, UE 工程本体统一收拢到单层 `Game/` |
+| `Docs/Decisions/ADR_0002_引擎固定别名.md` | 人 + AI | 已定 | `EngineAssociation` 固定为别名 `CSTEngine58`, 每机注册 |
+| `Docs/Decisions/ADR_0003_AI过程产物不入库.md` | 人 + AI | 已定 | 过程产物移出版本控制, 仅白名单放行三处声明式配置与 `Docs/` 定稿文档 |
+
+## 5. 架构看板工具 (`Docs/Architecture/` 保持纯净, 只放工具与权限数据)
+
+| 文档 | 读者 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| `Docs/Architecture/prototype_permissions.yaml` | AI + 工具 | 生效 | 源码文件改动权限唯一真源 (YES / ASK / NO) |
+| `Docs/Architecture/ArchitectureBoard.html` | 人 | 自动生成 | 架构看板; 由 `architecture_board.py` 刷新, 不手改 |
+| `Docs/Architecture/architecture_board.py` | 人 | 生效 | 看板生成与实时服务 (`--serve`) |
+| `Docs/Architecture/prototype_layout.json` | 工具 | 自动生成 | 看板布局真源 |
+| `Docs/Architecture/prototype_member_notes.json` | 工具 | 自动生成 | 节点备注 |
+| `Docs/Architecture/prototype_visibility.json` | 工具 | 自动生成 | 节点显隐 |
+
+## 6. 方案与拷问定稿 (`Docs/grill-me/`)
+
+> 存放 `grill-with-docs` 产出的定稿设计方案 (只放定稿结论, 不放聊天过程). 下表三篇历史/现行方案当前暂位于 `Docs/Architecture/`, 将在扁平化整理时迁入 `Docs/grill-me/`.
+
+| 文档 | 读者 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| `Docs/Architecture/Plan_AntigravityToCodeBuddyDelegation.md` | 人 + AI | 待执行 | Antigravity 单向派单 CodeBuddy 与 `grill-with-docs` 协同定稿方案 (待迁入 `Docs/grill-me/`) |
+| `Docs/Architecture/Plan_UnitAbilityAndPetBattleDecoupling.md` | 人 | 历史方案 | Unit 技能容器与灵宠战斗解耦方案 (待迁入 `Docs/grill-me/`) |
+| `Docs/Architecture/UnitAbilityAndPetBattleLayeringReview.md` | 人 | 历史结论 | 上述方案的分层取舍复盘 (待迁入 `Docs/grill-me/`) |
+
+## 7. 设计与参考
+
+| 文档 | 读者 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| `Docs/Design/UI_Design_Schemes/` | 人 | 历史方案 | 竖屏滚动 UI 四方案 |
+| `Docs/Design/UI_Design_V2/` | 人 | 历史方案 | UI 视觉第二版四方向 |
+| `Docs/Design/UI_Design_Widescreen/` | 人 | 现行 | 2560x1440 宽屏 Bento 方案 |
+| `Docs/Reference/BattleDeferredFeatures.md` | 人 + AI | 参考 | 战斗能力延后实现清单 (原在源码树 `Private/Gameplay/Battle/Abilities/`) |
+
+## 8. 已移出版本控制的文档
+
+按 `ADR_0003`, 下列文档不入库, 迁移时移动到仓库根同级的 `CleanSoftTissue_ai_archive\` 后从索引移除. 明细见 `Docs/Repo/ArchiveList.md`.
+
+| 原位置 | 数量 | 性质 |
+| --- | --- | --- |
+| `.codebuddy/plans/` | 1 | CodeBuddy 计划 |
+| `Game/CleanSoftTissue/.codebuddy/plans/` | 7 | CodeBuddy 计划 |
+| `Game/CleanSoftTissue/Source/CleanSoftTissue/.codebuddy/` | 20 md 加 1 mdc | CodeBuddy 计划与"向上找 AGENTS.md"规则 |
+| `.workbuddy/memory/` | 11 | 旧工具会话记忆 |
+| `.workbuddy/audit/` | 3 md 加 1 txt | 旧工具审计报告 |
+| `.workbuddy/recompile_gamemode_bp.py` | 1 | 旧工具一次性调试脚本 |
+
+## 9. 维护约定
+
+- 文档标题下三行固定写: 记录时间, 读者, 状态. 状态取值: 生效 / 待执行 / 待批准 / 历史方案 / 历史结论 / 已废弃.
+- 标点只用 ASCII, 与 `AGENTS.md` 书写规范一致.
+- 结论类文档只写最终结论与依据, 不贴会话过程; 过程记录属 AI 产物, 不入库.
+- 同一主题只保留一份现行文档, 被取代的旧文档状态改为 `已废弃` 并在索引里注明取代者.
+- `Docs/Architecture/` 只放看板工具与权限数据; 新增设计方案统一入 `Docs/grill-me/`, 新增硬架构决策入 `Docs/Decisions/ADR_NNNN_*.md`, 术语定义入 `Docs/GLOSSARY.md`.

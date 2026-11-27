@@ -1,0 +1,3 @@
+Name,SkillID,DisplayName,SkillType,IconPath,CD,EnergyCost,Damage
+skill_10001,10001,撕咬,active,Art/icons/pets/111001.png,3,20,800
+skill_10002,10002,灵息,passive,Art/icons/pets/111002.png,0,0,0

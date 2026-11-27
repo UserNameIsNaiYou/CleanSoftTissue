@@ -1,0 +1,26 @@
+# 换行规范化与二进制类型声明 (2026-11-27, 依据 Docs/Repo/RepoGovernance.md 4.3)
+# 目的: 任何机器 checkout 后行尾与内容一致, 避免整库 diff
+* text=auto
+
+# UE 二进制资产与可执行文件: 不做任何转换, 不参与文本 diff
+*.uasset binary
+*.umap binary
+*.ubulk binary
+*.uexp binary
+*.uproject text eol=lf
+*.uplugin text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.wav binary
+*.mp3 binary
+*.dll binary
+*.lib binary
+*.exp binary
+*.pdb binary
+*.exe binary
+*.a binary
+
+# Content/Art 管线美术副本走 LFS（2026-10-13）
+Game/Content/Art/frames/**/*.png filter=lfs diff=lfs merge=lfs -text
+Game/Content/Art/icons/**/*.png filter=lfs diff=lfs merge=lfs -text

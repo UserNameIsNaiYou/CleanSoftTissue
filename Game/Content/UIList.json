@@ -1,0 +1,7 @@
+{
+	"list": [
+		{ "name": "MainShell", "path": "/Game/UserWidget/Main/WBP_MainShell.WBP_MainShell_C", "order": 50 },
+		{ "name": "hud",       "path": "/Game/UserWidget/Battle/WBP_BattleHUD.WBP_BattleHUD_C", "order": 80 },
+		{ "name": "GM",        "path": "/Game/UserWidget/Dev/WBP_GM.WBP_GM_C",                "order": 90 }
+	]
+}

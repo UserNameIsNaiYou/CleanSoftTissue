@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan D 青岚 Bento - UI 设计规范 1920x1080</title>
+<style>
+:root {
+  --canvas-bg: #F7F5F0;
+  --card-white: #FFFFFF;
+  --card-translucent: rgba(255,255,255,0.95);
+  --sub-surface: #FAFBF9;
+  --border-line: #E8EBE7;
+  --ink: #1B2420;
+  --ink-secondary: #5C6762;
+  --dim: #8B9791;
+  --green: #2C6B57;
+  --green-dark: #1F4F40;
+  --green-hover: #347A63;
+  --green-light: #E7F1EC;
+  --vermilion: #C4543E;
+  --vermilion-light: #F5E8E4;
+  --gold: #C9A227;
+  --scrim: rgba(16,20,18,0.42);
+  --card-radius: 26px;
+  --sub-radius: 16px;
+  --pill: 999px;
+  --safe: 36px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #121814;
+  color: #E8EBE7;
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  overflow: hidden;
+}
+
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  background: var(--ink);
+  border-bottom: 1px solid #2A352F;
+  z-index: 10;
+}
+
+.brand { font-size: 13px; color: #9FB3A8; margin-right: 14px; letter-spacing: 0.5px; }
+.brand b { color: #FFFFFF; font-weight: 600; }
+
+.tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #A9B8B0;
+  font: 13px inherit;
+  font-family: inherit;
+  padding: 7px 16px;
+  border-radius: var(--pill);
+  cursor: pointer;
+}
+.tab:hover { background: #22302A; color: #FFFFFF; }
+.tab.active { background: var(--green); color: #FFFFFF; }
+
+.topnote { margin-left: auto; font-size: 11px; color: #6F8177; }
+
+.viewport {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #1C2621 0%, #0E1310 100%);
+}
+
+.stage-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: center center;
+}
+
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--canvas-bg);
+  border-radius: 8px;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.55);
+}
+
+.view { display: none; }
+.view.on { display: block; }
+
+.el { position: absolute; }
+.card {
+  background: var(--card-translucent);
+  border: 1.5px solid var(--border-line);
+  border-radius: var(--card-radius);
+}
+.pill { background: var(--card-translucent); border: 1.5px solid var(--border-line); border-radius: var(--pill); }
+
+.t-micro { font-size: 12px; }
+.t-caption { font-size: 14px; }
+.t-body { font-size: 16px; }
+.t-title { font-size: 22px; }
+.t-hero { font-size: 32px; }
+.t-display { font-size: 40px; }
+.ink { color: var(--ink); }
+.ink2 { color: var(--ink-secondary); }
+.dim { color: var(--dim); }
+.green { color: var(--green); }
+.green-dark { color: var(--green-dark); }
+.vermilion { color: var(--vermilion); }
+.center { text-align: center; }
+.right { text-align: right; }
+.bold { font-weight: 600; }
+.lh { line-height: 1.5; }
+
+.badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sub-radius);
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 32px;
+  font-weight: 600;
+}
+.badge.foe { background: var(--vermilion-light); color: var(--vermilion); }
+
+.bar-track { border-radius: var(--pill); overflow: hidden; display: flex; }
+.bar-fill { height: 100%; border-radius: var(--pill); background: var(--green); }
+.bar-fill.foe { background: var(--vermilion); margin-left: auto; }
+
+.btn {
+  appearance: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--pill);
+  font-size: 16px;
+  transition: background 0.12s, transform 0.08s;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--green); color: #FFFFFF; }
+.btn-primary:hover { background: var(--green-hover); }
+.btn-secondary { background: var(--card-white); color: var(--green-dark); border: 1.5px solid var(--border-line); }
+.btn-secondary:hover { background: var(--sub-surface); }
+.btn-danger { background: var(--card-white); color: var(--vermilion); border: 1.5px solid var(--vermilion); }
+.btn-danger:hover { background: var(--vermilion-light); }
+.btn-ghost { background: transparent; color: var(--ink-secondary); }
+.btn-ghost:hover { background: var(--sub-surface); }
+
+.stage-deco {
+  position: absolute;
+  left: 300px; top: 220px;
+  width: 1320px; height: 700px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(44,107,87,0.055) 0%, rgba(44,107,87,0.018) 45%, rgba(44,107,87,0) 70%);
+  pointer-events: none;
+}
+.stage-deco::before, .stage-deco::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(44,107,87,0.07);
+  border-radius: 50%;
+}
+.stage-deco::before { inset: 90px 180px; }
+.stage-deco::after { inset: 190px 340px; }
+
+.log-panel { display: none; }
+.log-panel.show { display: block; }
+.result-overlay { display: none; }
+.result-overlay.show { display: block; }
+
+.gm-window { display: none; }
+.gm-window.show { display: block; }
+.gm-page { display: none; }
+.gm-page.show { display: block; }
+.gm-tab.active { background: var(--green); color: #FFFFFF; border-color: var(--green); }
+
+.field {
+  background: var(--card-white);
+  border: 1.5px solid var(--border-line);
+  border-radius: 8px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 0 12px;
+  outline: none;
+}
+.field:focus { border-color: var(--green); }
+.field::placeholder { color: var(--dim); }
+
+.doc {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 48px 64px 80px;
+  color: var(--ink);
+}
+.doc h1 { font-size: 40px; font-weight: 600; margin-bottom: 8px; color: var(--green-dark); }
+.doc h2 { font-size: 22px; font-weight: 600; margin: 36px 0 14px; color: var(--ink); }
+.doc p { font-size: 16px; line-height: 1.7; color: var(--ink-secondary); max-width: 1400px; }
+.doc .lead { font-size: 18px; color: var(--ink); margin-bottom: 12px; }
+.doc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 18px; }
+.swatch { background: #FFFFFF; border: 1.5px solid var(--border-line); border-radius: var(--card-radius); padding: 18px; }
+.swatch .chip { height: 76px; border-radius: var(--sub-radius); border: 1px solid rgba(0,0,0,0.05); margin-bottom: 12px; }
+.swatch .name { font-size: 16px; font-weight: 600; }
+.swatch .hex { font-size: 14px; color: var(--dim); margin-top: 4px; }
+.swatch .use { font-size: 12px; color: var(--ink-secondary); margin-top: 8px; }
+.doc table { border-collapse: collapse; width: 100%; max-width: 1500px; background: #FFFFFF; border: 1.5px solid var(--border-line); border-radius: var(--card-radius); overflow: hidden; font-size: 14px; }
+.doc th, .doc td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border-line); }
+.doc th { background: var(--sub-surface); color: var(--ink); font-weight: 600; }
+.doc tr:last-child td { border-bottom: 0; }
+.type-row { display: flex; align-items: baseline; gap: 24px; padding: 14px 20px; background: #FFFFFF; border: 1.5px solid var(--border-line); border-radius: var(--sub-radius); margin-bottom: 10px; max-width: 1500px; }
+.type-row .tag { width: 110px; font-size: 12px; color: var(--dim); }
+.type-row .sample { color: var(--ink); }
+.note { margin-top: 24px; padding: 18px 22px; background: var(--green-light); border-radius: var(--sub-radius); font-size: 14px; color: var(--green-dark); max-width: 1500px; line-height: 1.7; }
+
+.hint {
+  flex: 0 0 auto;
+  padding: 7px 18px;
+  background: var(--ink);
+  border-top: 1px solid #2A352F;
+  font-size: 11px;
+  color: #7E9188;
+  display: flex;
+  gap: 20px;
+}
+.hint b { color: #B9C9C0; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><b>Plan D</b> 青岚 Bento / 1920x1080 反向还原稿</div>
+    <button class="tab active" data-view="battle">战斗界面</button>
+    <button class="tab" data-view="gm">GM 控制台</button>
+    <button class="tab" data-view="spec">设计规范</button>
+    <div class="topnote">源: CleanSoftTissueBakeUICommandlet.cpp + common/ui.lua</div>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="stage-wrap" id="stageWrap">
+
+      <!-- ============ 战斗界面 ============ -->
+      <div class="stage view on" id="view-battle">
+        <div class="stage-deco"></div>
+
+        <!-- 顶栏: 我方 -->
+        <div class="el card" style="left:36px; top:27px; width:675px; height:111px;"></div>
+        <div class="el badge" style="left:55.5px; top:51px; width:63px; height:63px;">我</div>
+        <div class="el t-title ink bold" style="left:135px; top:45px; width:360px;">无名剑修</div>
+        <div class="el t-caption dim" style="left:135px; top:73.5px; width:420px;">攻击 2,400 · 防御 860 · 速度 320</div>
+        <div class="el t-body green-dark right" style="left:450px; top:48px; width:240px;">12,000 / 12,000</div>
+        <div class="el t-caption green right" style="left:570px; top:73.5px; width:120px;">100%</div>
+        <div class="el bar-track" style="left:135px; top:103.5px; width:555px; height:13.5px; background:var(--green-light);">
+          <div class="bar-fill" style="width:100%;"></div>
+        </div>
+
+        <!-- 顶栏: 中央回合 -->
+        <div class="el pill" style="left:825px; top:33px; width:270px; height:99px;"></div>
+        <div class="el t-micro dim center" style="left:825px; top:43.5px; width:270px;">当前回合</div>
+        <div class="el t-hero ink right" id="roundNum" style="left:880.5px; top:60px; width:82.5px;">00</div>
+        <div class="el t-body dim" style="left:970.5px; top:70.5px; width:82.5px;">/ 30</div>
+        <div class="el t-caption green center" style="left:825px; top:102px; width:270px;" id="battleStatus">待命中</div>
+
+        <!-- 顶栏: 敌方 -->
+        <div class="el card" style="left:1209px; top:27px; width:675px; height:111px;"></div>
+        <div class="el badge foe" style="left:1801.5px; top:51px; width:63px; height:63px;">敌</div>
+        <div class="el t-title ink bold right" style="left:1515px; top:45px; width:270px;">寒潭石傀</div>
+        <div class="el t-caption dim right" style="left:1470px; top:73.5px; width:315px;">攻击 1,980 · 防御 1,120 · 速度 180</div>
+        <div class="el t-body vermilion" style="left:1230px; top:48px; width:240px;">10,500 / 10,500</div>
+        <div class="el t-caption vermilion" style="left:1230px; top:73.5px; width:120px;">100%</div>
+        <div class="el bar-track" style="left:1230px; top:103.5px; width:555px; height:13.5px; background:var(--vermilion-light);">
+          <div class="bar-fill foe" style="width:100%;"></div>
+        </div>
+
+        <!-- 中央演武区挂点 -->
+        <div class="el t-title green-dark center bold" style="left:720px; top:168px; width:480px; text-shadow:0 1px 0 rgba(255,255,255,0.8);" id="skillBanner"></div>
+        <div class="el t-display vermilion center bold" style="left:720px; top:480px; width:480px; text-shadow:0 2px 0 rgba(255,255,255,0.9);" id="damageText"></div>
+
+        <!-- 底栏 -->
+        <div class="el pill" style="left:36px; top:978px; width:588px; height:66px;"></div>
+        <button class="el btn btn-primary" style="left:48px; top:987px; width:165px; height:48px;" id="btnStart">开 战</button>
+        <button class="el btn btn-secondary" style="left:225px; top:987px; width:117px; height:48px; font-size:14px;" id="btnPause">暂 停</button>
+        <button class="el btn btn-secondary" style="left:354px; top:987px; width:132px; height:48px; font-size:14px;" id="btnSpeed">倍速 x1</button>
+        <button class="el btn btn-danger" style="left:498px; top:987px; width:114px; height:48px; font-size:14px;" id="btnEnd">中 止</button>
+        <button class="el btn btn-secondary" style="left:1746px; top:987px; width:138px; height:48px; font-size:14px;" id="btnLog">战 报</button>
+
+        <!-- 可折叠战报 -->
+        <div class="el log-panel" id="logPanel" style="left:1344px; top:663px; width:540px; height:297px; z-index:25;">
+          <div class="card" style="position:absolute; inset:0;"></div>
+          <div class="el t-body ink bold" style="left:22.5px; top:18px; width:180px;">战斗记录</div>
+          <div class="el t-caption dim" style="left:22.5px; top:57px; width:495px;" id="logEmpty">点击左下角"开战"开始战斗演练</div>
+          <div id="logLines"></div>
+        </div>
+
+        <!-- 结算弹窗 -->
+        <div class="el result-overlay" id="resultOverlay" style="left:0; top:0; width:1920px; height:1080px; z-index:40;">
+          <div style="position:absolute; inset:0; background:var(--scrim);"></div>
+          <div class="el card" style="left:690px; top:375px; width:540px; height:330px; background:#FFFFFF;"></div>
+          <div class="el badge" style="left:924px; top:406.5px; width:72px; height:72px; border-radius:21px;" id="resultBadge">胜</div>
+          <div class="el t-hero ink center bold" style="left:720px; top:496.5px; width:480px;" id="resultTitle">战斗胜利</div>
+          <div class="el t-body dim center" style="left:720px; top:550.5px; width:480px;" id="resultDetail">第 01 / 30 回合</div>
+          <button class="el btn btn-primary" style="left:792px; top:618px; width:195px; height:51px;" id="btnRematch">再来一战</button>
+          <button class="el btn btn-secondary" style="left:1008px; top:618px; width:120px; height:51px;" id="btnResultClose">收 起</button>
+        </div>
+      </div>
+
+      <!-- ============ GM 控制台 ============ -->
+      <div class="stage view" id="view-gm">
+        <div class="stage-deco" style="opacity:0.5;"></div>
+        <button class="el btn btn-secondary" style="left:1812px; top:153px; width:72px; height:36px; font-size:14px; z-index:30;" id="btnGMToggle">GM</button>
+
+        <div class="el gm-window" id="gmWindow" style="left:0; top:0; width:1920px; height:1080px; z-index:20;">
+          <div style="position:absolute; inset:0; background:var(--scrim);" id="gmMask"></div>
+          <div class="el card" style="left:1389px; top:21px; width:510px; height:1038px; background:var(--canvas-bg);"></div>
+          <div class="el t-title ink bold" style="left:1410px; top:42px; width:270px;">GM 控制台</div>
+          <div class="el t-micro dim" style="left:1410px; top:73.5px; width:375px;">编辑器调试专用 / 支持战斗与属性命令</div>
+          <button class="el btn btn-ghost" style="left:1839px; top:39px; width:39px; height:39px; font-size:22px;" id="btnGMClose">x</button>
+
+          <button class="el btn btn-secondary gm-tab active" data-page="0" style="left:1410px; top:109.5px; width:110.25px; height:39px; font-size:14px;">战斗</button>
+          <button class="el btn btn-secondary gm-tab" data-page="1" style="left:1529.25px; top:109.5px; width:110.25px; height:39px; font-size:14px;">我方</button>
+          <button class="el btn btn-secondary gm-tab" data-page="2" style="left:1648.5px; top:109.5px; width:110.25px; height:39px; font-size:14px;">敌方</button>
+          <button class="el btn btn-secondary gm-tab" data-page="3" style="left:1767.75px; top:109.5px; width:110.25px; height:39px; font-size:14px;">进度</button>
+
+          <!-- 页0: 战斗 -->
+          <div class="el gm-page show" style="left:1410px; top:171px; width:468px; height:855px;" data-page="0">
+            <button class="el btn btn-secondary" style="left:0px; top:0px; width:147px; height:42px; font-size:14px;">开战</button>
+            <button class="el btn btn-secondary" style="left:156px; top:0px; width:147px; height:42px; font-size:14px;">提前结束</button>
+            <button class="el btn btn-secondary" style="left:312px; top:0px; width:147px; height:42px; font-size:14px;">随机阵容</button>
+            <button class="el btn btn-secondary" style="left:0px; top:51px; width:147px; height:42px; font-size:14px;">重置阵容</button>
+            <button class="el btn btn-secondary" style="left:156px; top:51px; width:147px; height:42px; font-size:14px;">阵容摘要</button>
+            <button class="el btn btn-secondary" style="left:312px; top:51px; width:147px; height:42px; font-size:14px;">回合上限</button>
+            <button class="el btn btn-secondary" style="left:0px; top:102px; width:147px; height:42px; font-size:14px;">倍速</button>
+            <button class="el btn btn-secondary" style="left:156px; top:102px; width:147px; height:42px; font-size:14px;">模拟 10 场</button>
+            <button class="el btn btn-secondary" style="left:312px; top:102px; width:147px; height:42px; font-size:14px;">命令帮助</button>
+
+            <div class="el t-micro dim" style="left:0px; top:168px; width:120px;">回合上限</div>
+            <select class="el field" style="left:0px; top:192px; width:135px; height:36px;">
+              <option>10</option><option>20</option><option selected>30</option>
+            </select>
+            <input class="el field" style="left:0px; top:247.5px; width:357px; height:39px;" placeholder="输入命令, 如 GM.Battle.Start">
+            <button class="el btn btn-primary" style="left:369px; top:247.5px; width:93px; height:39px; font-size:14px;">执行</button>
+            <div class="el t-caption ink2" style="left:0px; top:309px; width:468px;">GM.Battle.Start executed</div>
+            <div class="el t-caption ink2" style="left:0px; top:339px; width:468px;">GM.Battle.SetRoundCap 30</div>
+            <div class="el t-caption ink2" style="left:0px; top:369px; width:468px;">GM: roster ready</div>
+          </div>
+
+          <!-- 页1/2: 属性 -->
+          <div class="el gm-page" style="left:1410px; top:171px; width:468px; height:855px;" data-page="1">
+            <div class="el t-body ink bold" style="left:0px; top:0px; width:240px;">我方属性编辑</div>
+            <div id="gmTeam0"></div>
+          </div>
+          <div class="el gm-page" style="left:1410px; top:171px; width:468px; height:855px;" data-page="2">
+            <div class="el t-body ink bold" style="left:0px; top:0px; width:240px;">敌方属性编辑</div>
+            <div id="gmTeam1"></div>
+          </div>
+
+          <!-- 页3: 进度 -->
+          <div class="el gm-page" style="left:1410px; top:171px; width:468px; height:855px;" data-page="3">
+            <button class="el btn btn-secondary" style="left:0px; top:0px; width:180px; height:42px; font-size:14px;">灵石 +10000</button>
+            <button class="el btn btn-secondary" style="left:0px; top:54px; width:180px; height:42px; font-size:14px;">妖丹 +50</button>
+            <button class="el btn btn-secondary" style="left:0px; top:108px; width:180px; height:42px; font-size:14px;">修为 +50%</button>
+            <button class="el btn btn-secondary" style="left:0px; top:162px; width:180px; height:42px; font-size:14px;">秘境 +1 层</button>
+            <button class="el btn btn-danger" style="left:0px; top:216px; width:180px; height:42px; font-size:14px;">重置进度</button>
+            <div class="el t-caption dim" style="left:0px; top:276px; width:468px;">纯战斗模式, 养成数据层暂未接入</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 设计规范 ============ -->
+      <div class="stage view" id="view-spec">
+        <div class="doc">
+          <h1>Plan D 青岚 Bento</h1>
+          <p class="lead">从 UMG 烤制约定的常量与色板反向还原的视觉规范. 画布 1920x1080 CSS px, 对应引擎内 2560x1440, 尺寸倍率 4/3. UMG 的 pt 字号在 2560 画布上按 1pt=4/3px 渲染, 与 1920 的 CSS px 视觉占比 1:1, 故字号直接沿用.</p>
+
+          <h2>色板</h2>
+          <div class="doc-grid">
+            <div class="swatch"><div class="chip" style="background:#F7F5F0;"></div><div class="name">Canvas Bg</div><div class="hex">#F7F5F0</div><div class="use">宣纸底, 全局画布</div></div>
+            <div class="swatch"><div class="chip" style="background:#FFFFFF;"></div><div class="name">Card White</div><div class="hex">#FFFFFF</div><div class="use">结算卡与按钮底</div></div>
+            <div class="swatch"><div class="chip" style="background:rgba(255,255,255,0.95); border:1px solid #E8EBE7;"></div><div class="name">Card Translucent</div><div class="hex">rgba(255,255,255,0.95)</div><div class="use">Bento 轻卡片底</div></div>
+            <div class="swatch"><div class="chip" style="background:#FAFBF9;"></div><div class="name">Sub Surface</div><div class="hex">#FAFBF9</div><div class="use">次级按钮 hover</div></div>
+            <div class="swatch"><div class="chip" style="background:#E8EBE7;"></div><div class="name">Border Line</div><div class="hex">#E8EBE7</div><div class="use">卡片 1.5px 描边</div></div>
+            <div class="swatch"><div class="chip" style="background:#1B2420;"></div><div class="name">Ink</div><div class="hex">#1B2420</div><div class="use">正文主色</div></div>
+            <div class="swatch"><div class="chip" style="background:#5C6762;"></div><div class="name">Ink Secondary</div><div class="hex">#5C6762</div><div class="use">次级正文</div></div>
+            <div class="swatch"><div class="chip" style="background:#8B9791;"></div><div class="name">Dim</div><div class="hex">#8B9791</div><div class="use">标签与提示</div></div>
+            <div class="swatch"><div class="chip" style="background:#2C6B57;"></div><div class="name">Green</div><div class="hex">#2C6B57</div><div class="use">主色, 我方, 主按钮</div></div>
+            <div class="swatch"><div class="chip" style="background:#1F4F40;"></div><div class="name">Green Dark</div><div class="hex">#1F4F40</div><div class="use">主按钮按下</div></div>
+            <div class="swatch"><div class="chip" style="background:#347A63;"></div><div class="name">Green Hover</div><div class="hex">#347A63</div><div class="use">主按钮 hover</div></div>
+            <div class="swatch"><div class="chip" style="background:#E7F1EC;"></div><div class="name">Green Light</div><div class="hex">#E7F1EC</div><div class="use">我方徽章底与血条轨道</div></div>
+            <div class="swatch"><div class="chip" style="background:#C4543E;"></div><div class="name">Vermilion</div><div class="hex">#C4543E</div><div class="use">敌方, 危险, 伤害</div></div>
+            <div class="swatch"><div class="chip" style="background:#F5E8E4;"></div><div class="name">Vermilion Light</div><div class="hex">#F5E8E4</div><div class="use">敌方徽章底与血条轨道</div></div>
+            <div class="swatch"><div class="chip" style="background:#C9A227;"></div><div class="name">Gold</div><div class="hex">#C9A227</div><div class="use">强调色, 预留</div></div>
+            <div class="swatch"><div class="chip" style="background:rgba(16,20,18,0.42);"></div><div class="name">Scrim Mask</div><div class="hex">rgba(16,20,18,0.42)</div><div class="use">弹窗与抽屉遮罩</div></div>
+          </div>
+
+          <h2>字号阶梯 (CSS px, 与 UMG pt 视觉占比一致)</h2>
+          <div class="type-row"><div class="tag">Micro / 12</div><div class="sample t-micro dim">当前回合, 标识, 提示</div></div>
+          <div class="type-row"><div class="tag">Caption / 14</div><div class="sample t-caption ink2">友方主角, 战报行, 次级按钮</div></div>
+          <div class="type-row"><div class="tag">Body / 16</div><div class="sample t-body ink">战斗记录, 数值, 按钮</div></div>
+          <div class="type-row"><div class="tag">Title / 22</div><div class="sample t-title ink bold">无名剑修, GM 控制台</div></div>
+          <div class="type-row"><div class="tag">Hero / 32</div><div class="sample t-hero green-dark bold">我 / 敌 徽章, 回合数</div></div>
+          <div class="type-row"><div class="tag">Display / 40</div><div class="sample t-display vermilion bold">伤害数字, 结算徽章</div></div>
+
+          <h2>尺寸对照 (UMG 2560x1440 -> CSS 1920x1080)</h2>
+          <table>
+            <tr><th>项目</th><th>UMG 值</th><th>CSS 值</th><th>说明</th></tr>
+            <tr><td>画布</td><td>2560 x 1440</td><td>1920 x 1080</td><td>16:9, 倍率 4/3</td></tr>
+            <tr><td>安全边距</td><td>48</td><td>36</td><td>SafeMargin</td></tr>
+            <tr><td>卡片圆角</td><td>34</td><td>26</td><td>CardRadius</td></tr>
+            <tr><td>子卡片圆角</td><td>22</td><td>16</td><td>SubCardRadius</td></tr>
+            <tr><td>胶囊圆角</td><td>999</td><td>999</td><td>PillRadius</td></tr>
+            <tr><td>顶部状态卡</td><td>900 x 148</td><td>675 x 111</td><td>左右各一, 顶距 36 / 27</td></tr>
+            <tr><td>中央回合胶囊</td><td>360 x 132</td><td>270 x 99</td><td>水平居中</td></tr>
+            <tr><td>底部操作胶囊</td><td>784 x 88</td><td>588 x 66</td><td>左下贴边</td></tr>
+            <tr><td>战报浮卡</td><td>720 x 396</td><td>540 x 297</td><td>右下, 默认收起</td></tr>
+            <tr><td>结算卡</td><td>720 x 440</td><td>540 x 330</td><td>居中, 默认收起</td></tr>
+            <tr><td>GM 抽屉</td><td>680 x 1384</td><td>510 x 1038</td><td>右侧, 贴边 28 / 21</td></tr>
+            <tr><td>描边</td><td>1.5</td><td>1.5</td><td>浅灰绿 BorderLine</td></tr>
+          </table>
+
+          <h2>组件规范</h2>
+          <p><b>轻卡片 Bento Card</b>: 白底 95% 不透明, 1.5px 浅灰绿描边, 26px 圆角. 用于状态卡, 回合胶囊, 战报, 结算, GM 抽屉.</p>
+          <p><b>按钮</b>: 胶囊圆角. 主按钮松绿底白字, hover 变亮松绿, 按下变深松绿. 次按钮白底深松绿字带描边, hover 换浅底. 危险按钮白底朱砂字带朱砂描边. 幽灵按钮透明底墨色次字.</p>
+          <p><b>进度条</b>: 胶囊轨道, 我方浅绿轨道绿填充, 敌方浅朱砂轨道朱砂填充, 敌方从右向左流.</p>
+          <p><b>演武区</b>: 占屏幕主体约 78% 净空, 仅保留技能横幅与伤害数字两个居中文字挂点, 不放遮挡卡片.</p>
+
+          <div class="note">还原依据: Private/Z_Editor/CleanSoftTissueBakeUICommandlet.cpp 的色板常量, 字号常量, BuildBattleHUD 与 BuildGM 的全部坐标; Lua/common/ui.lua 的 M.Theme. 原文件 Docs/UI_Design_Widescreen/plan-d-bento.html 已不在仓库中, 本页为按常量反向重建的可运行稿.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="hint">
+    <span><b>战斗界面</b>: 开战 / 暂停 / 倍速 / 中止 / 战报</span>
+    <span><b>GM 控制台</b>: 右上角 GM 按钮, 四页切换</span>
+    <span><b>设计规范</b>: 色板 / 字号 / 尺寸 / 组件</span>
+    <span id="scaleInfo" style="margin-left:auto;"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var viewport = document.getElementById('viewport');
+  var stageWrap = document.getElementById('stageWrap');
+
+  function fit() {
+    var w = viewport.clientWidth - 40;
+    var h = viewport.clientHeight - 40;
+    var s = Math.min(w / 1920, h / 1080);
+    stageWrap.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+    document.getElementById('scaleInfo').textContent = '缩放 ' + (s * 100).toFixed(1) + '%';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('on'); });
+      document.getElementById('view-' + tab.dataset.view).classList.add('on');
+    });
+  });
+
+  var speedIndex = 0;
+  var speeds = [1, 2, 4];
+  var paused = false;
+  var battleStarted = false;
+  var round = 0;
+  var timer = null;
+
+  function setText(id, text) {
+    var el = document.getElementById(id);
+    if (el) { el.textContent = text; }
+  }
+
+  function notice(msg) {
+    var lines = document.querySelectorAll('#logLines .logline');
+    var texts = [];
+    for (var i = 0; i < lines.length; i++) { texts.push(lines[i].textContent); }
+    texts.push(msg);
+    while (texts.length > 8) { texts.shift(); }
+    var host = document.getElementById('logLines');
+    host.innerHTML = '';
+    setText('logEmpty', '');
+    for (var j = 0; j < 8; j++) {
+      var d = document.createElement('div');
+      d.className = 'el t-caption ink2 logline';
+      d.style.left = '22.5px';
+      d.style.top = (90 + j * 22.5) + 'px';
+      d.style.width = '495px';
+      d.textContent = texts[j] || '';
+      host.appendChild(d);
+    }
+  }
+
+  function showResult(win) {
+    var badge = document.getElementById('resultBadge');
+    badge.textContent = win ? '胜' : '负';
+    badge.style.background = win ? 'var(--green-light)' : 'var(--vermilion-light)';
+    badge.style.color = win ? 'var(--green-dark)' : 'var(--vermilion)';
+    setText('resultTitle', win ? '战斗胜利' : '战斗中止');
+    document.getElementById('resultTitle').style.color = win ? 'var(--ink)' : 'var(--vermilion)';
+    setText('resultDetail', '第 ' + String(round).padStart(2, '0') + ' / 30 回合');
+    document.getElementById('resultOverlay').classList.add('show');
+  }
+
+  document.getElementById('btnStart').addEventListener('click', function () {
+    battleStarted = true;
+    round = 1;
+    paused = false;
+    setText('btnPause', '暂 停');
+    setText('skillBanner', '青岚剑诀');
+    setText('damageText', '-2,480');
+    setText('battleStatus', '战斗中');
+    notice('战斗开始');
+    notice('回合 01 无名剑修释放青岚剑诀');
+    document.getElementById('resultOverlay').classList.remove('show');
+    if (timer) { clearInterval(timer); }
+    timer = setInterval(function () {
+      if (paused) { return; }
+      round++;
+      if (round > 30) {
+        clearInterval(timer);
+        timer = null;
+        setText('skillBanner', '');
+        setText('damageText', '');
+        setText('battleStatus', '待命中');
+        showResult(true);
+        return;
+      }
+      setText('roundNum', String(round).padStart(2, '0'));
+      setText('damageText', '-' + (1200 + Math.floor(Math.random() * 1800)).toLocaleString('en-US'));
+      notice('回合 ' + String(round).padStart(2, '0') + ' 伤害结算');
+    }, 1400);
+  });
+
+  document.getElementById('btnPause').addEventListener('click', function () {
+    if (!battleStarted) { return; }
+    paused = !paused;
+    setText('btnPause', paused ? '继 续' : '暂 停');
+    setText('battleStatus', paused ? '已暂停' : '战斗中');
+  });
+
+  document.getElementById('btnSpeed').addEventListener('click', function () {
+    speedIndex = (speedIndex + 1) % speeds.length;
+    setText('btnSpeed', '倍速 x' + speeds[speedIndex]);
+  });
+
+  document.getElementById('btnEnd').addEventListener('click', function () {
+    if (timer) { clearInterval(timer); timer = null; }
+    battleStarted = false;
+    setText('skillBanner', '');
+    setText('damageText', '');
+    setText('battleStatus', '待命中');
+    notice('主动中止战斗');
+    showResult(false);
+  });
+
+  document.getElementById('btnLog').addEventListener('click', function () {
+    document.getElementById('logPanel').classList.toggle('show');
+  });
+
+  document.getElementById('btnRematch').addEventListener('click', function () {
+    document.getElementById('resultOverlay').classList.remove('show');
+    document.getElementById('btnStart').click();
+  });
+
+  document.getElementById('btnResultClose').addEventListener('click', function () {
+    document.getElementById('resultOverlay').classList.remove('show');
+  });
+
+  document.getElementById('btnGMToggle').addEventListener('click', function () {
+    document.getElementById('gmWindow').classList.toggle('show');
+  });
+  document.getElementById('btnGMClose').addEventListener('click', function () {
+    document.getElementById('gmWindow').classList.remove('show');
+  });
+  document.getElementById('gmMask').addEventListener('click', function () {
+    document.getElementById('gmWindow').classList.remove('show');
+  });
+  document.querySelectorAll('.gm-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.gm-tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      document.querySelectorAll('.gm-page').forEach(function (p) { p.classList.remove('show'); });
+      document.querySelector('.gm-page[data-page="' + tab.dataset.page + '"]').classList.add('show');
+    });
+  });
+
+  function buildTeam(hostId, top) {
+    var host = document.getElementById(hostId);
+    for (var r = 0; r < 6; r++) {
+      var y = top + r * 40.5;
+      host.insertAdjacentHTML('beforeend',
+        '<input class="el field" style="left:0px; top:' + y + 'px; width:127.5px; height:33px;" placeholder="属性名">' +
+        '<input class="el field" style="left:135px; top:' + y + 'px; width:105px; height:33px;" placeholder="标识">' +
+        '<input class="el field" style="left:247.5px; top:' + y + 'px; width:105px; height:33px;" placeholder="数值">' +
+        '<button class="el btn btn-ghost" style="left:360px; top:' + y + 'px; width:36px; height:33px; font-size:14px;">x</button>');
+    }
+    var ny = top + 6 * 40.5 + 6;
+    host.insertAdjacentHTML('beforeend',
+      '<input class="el field" style="left:0px; top:' + ny + 'px; width:127.5px; height:33px;" placeholder="新属性名">' +
+      '<input class="el field" style="left:135px; top:' + ny + 'px; width:105px; height:33px;" placeholder="标识">' +
+      '<input class="el field" style="left:247.5px; top:' + ny + 'px; width:105px; height:33px;" placeholder="数值" value="0">' +
+      '<button class="el btn btn-secondary" style="left:360px; top:' + ny + 'px; width:75px; height:33px; font-size:12px;">+添加</button>');
+    var sections = [
+      { title: '灵宠', y: 330, label: '灵宠 ID', button: '设置' },
+      { title: '功法', y: 408, label: '功法 ID', button: '添加' },
+      { title: '招式', y: 516, label: '招式 ID', button: '添加' }
+    ];
+    sections.forEach(function (s) {
+      host.insertAdjacentHTML('beforeend',
+        '<div class="el t-caption ink bold" style="left:0px; top:' + s.y + 'px;">' + s.title + '</div>' +
+        '<input class="el field" style="left:0px; top:' + (s.y + 25.5) + 'px; width:180px; height:33px;" placeholder="' + s.label + '">' +
+        '<button class="el btn btn-secondary" style="left:192px; top:' + (s.y + 25.5) + 'px; width:75px; height:33px; font-size:12px;">' + s.button + '</button>');
+    });
+    host.insertAdjacentHTML('beforeend',
+      '<button class="el btn btn-primary" style="left:0px; top:700px; width:135px; height:39px; font-size:14px;">应用本页</button>');
+  }
+  buildTeam('gmTeam0', 33);
+  buildTeam('gmTeam1', 33);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,732 @@
+#include "Z_Editor/CleanSoftTissueAssetSetupCommandlet.h"
+#include "Base/Support/Log/CleanSoftTissueLog.h"
+
+#if WITH_EDITOR
+
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetToolsModule.h"
+#include "AutomatedAssetImportData.h"
+#include "Base/Core/CleanSoftTissueGameMode.h"
+#include "Base/Core/CleanSoftTissuePlayerController.h"
+#include "Base/Support/Scenario/CleanSoftTissueScenarioBase.h"
+#include "Base/Support/UI/CleanSoftTissueUITypes.h"
+#include "Base/Core/Unit/Character/CleanSoftTissueEnemyCharacter.h"
+#include "Base/Core/Unit/Character/CleanSoftTissueFriendlyCharacter.h"
+#include "Base/Core/Unit/CleanSoftTissueUnit.h"
+#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Pet/CleanSoftTissuePet.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
+#include "Blueprint/UserWidget.h"
+#include "Engine/Blueprint.h"
+#include "Engine/DataTable.h"
+#include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"
+#include "Factories/BlueprintFactory.h"
+#include "Factories/DataAssetFactory.h"
+#include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
+#include "Gameplay/Battle/CleanSoftTissueScenarioBattle.h"
+#include "Gameplay/Default/CleanSoftTissueScenarioDefault.h"
+#include "GameplayTagContainer.h"
+#include "IAssetTools.h"
+#include "Kismet2/BlueprintEditorUtils.h"
+#include "Kismet2/KismetEditorUtilities.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "SpineAtlasAsset.h"
+#include "SpineSkeletonAnimationComponent.h"
+#include "SpineSkeletonDataAsset.h"
+#include "UObject/SavePackage.h"
+#include "UObject/UnrealType.h"
+
+namespace
+{
+	//核心配置资产路径(蓝图只做配置不写逻辑)
+	const TCHAR* GameModeBlueprintPath = TEXT("/Game/Blueprints/Core/CleanSoftTissue_GameMode_Base.CleanSoftTissue_GameMode_Base");
+	const TCHAR* PlayerControllerBlueprintPath = TEXT("/Game/Blueprints/Core/CleanSoftTissue_PlayerController_Base.CleanSoftTissue_PlayerController_Base");
+	const TCHAR* DefaultScenarioBlueprintPath = TEXT("/Game/Blueprints/Gameplay/Default/BP_CleanSoftTissueScenarioDefault.BP_CleanSoftTissueScenarioDefault");
+	const TCHAR* BattleScenarioBlueprintPath = TEXT("/Game/Blueprints/Gameplay/Test/BP_CleanSoftTissueScenarioBattle.BP_CleanSoftTissueScenarioBattle");
+	const TCHAR* UIListDataTablePath = TEXT("/Game/Data/UIList.UIList");
+	const TCHAR* SpineRegistryAssetPath = TEXT("/Game/Data/DA_BattleSpineRegistry.DA_BattleSpineRegistry");
+	const TCHAR* FriendlyUnitBlueprintPath = TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissueFriendlyCharacter.BP_CleanSoftTissueFriendlyCharacter");
+	const TCHAR* EnemyUnitBlueprintPath = TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissueEnemyCharacter.BP_CleanSoftTissueEnemyCharacter");
+	const TCHAR* PetUnitBlueprintPath = TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissuePet.BP_CleanSoftTissuePet");
+
+	//日志出口, 统一经由print宏且以类名::函数名开头
+	void LogSetupMessage(const FString& Message)
+	{
+		print(Core, Display, TEXT("UCleanSoftTissueAssetSetupCommandlet::Main %s"), *Message);
+	}
+
+	//加载已有蓝图资产
+	UBlueprint* LoadBlueprintAsset(const FString& ObjectPath)
+	{
+		return Cast<UBlueprint>(StaticLoadObject(UBlueprint::StaticClass(), nullptr, *ObjectPath));
+	}
+
+	//加载或新建全局唯一的Spine总表DataAsset(DA_BattleSpineRegistry)
+	UCleanSoftTissueSpineRegistryAsset* LoadOrCreateSpineRegistryAsset()
+	{
+		if (UCleanSoftTissueSpineRegistryAsset* Existing = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr, SpineRegistryAssetPath))
+		{
+			return Existing;
+		}
+
+		FString PackageName;
+		FString AssetName;
+		if (!FString(SpineRegistryAssetPath).Split(TEXT("."), &PackageName, &AssetName))
+		{
+			return nullptr;
+		}
+
+		UPackage* Package = CreatePackage(*PackageName);
+		if (!Package)
+		{
+			return nullptr;
+		}
+
+		UDataAssetFactory* Factory = NewObject<UDataAssetFactory>();
+		Factory->DataAssetClass = UCleanSoftTissueSpineRegistryAsset::StaticClass();
+		UObject* CreatedObject = Factory->FactoryCreateNew(UCleanSoftTissueSpineRegistryAsset::StaticClass(),
+			Package, FName(*AssetName), RF_Public | RF_Standalone, nullptr, GWarn);
+		UCleanSoftTissueSpineRegistryAsset* RegistryAsset = Cast<UCleanSoftTissueSpineRegistryAsset>(CreatedObject);
+		if (RegistryAsset)
+		{
+			FAssetRegistryModule::AssetCreated(RegistryAsset);
+			LogSetupMessage(FString::Printf(TEXT("created spine registry asset=%s"), SpineRegistryAssetPath));
+		}
+		return RegistryAsset;
+	}
+
+	//加载或新建指定父类的纯配置壳蓝图
+	UBlueprint* LoadOrCreateBlueprintAsset(const FString& ObjectPath, UClass* ParentClass)
+	{
+		if (!ParentClass)
+		{
+			return nullptr;
+		}
+		if (UBlueprint* Existing = LoadBlueprintAsset(ObjectPath))
+		{
+			return Existing;
+		}
+
+		FString PackageName;
+		FString AssetName;
+		if (!ObjectPath.Split(TEXT("."), &PackageName, &AssetName))
+		{
+			return nullptr;
+		}
+
+		UPackage* Package = CreatePackage(*PackageName);
+		if (!Package)
+		{
+			return nullptr;
+		}
+
+		UBlueprintFactory* Factory = NewObject<UBlueprintFactory>();
+		Factory->ParentClass = ParentClass;
+		UObject* CreatedObject = Factory->FactoryCreateNew(UBlueprint::StaticClass(),
+			Package, FName(*AssetName), RF_Public | RF_Standalone, nullptr, GWarn);
+		UBlueprint* Blueprint = Cast<UBlueprint>(CreatedObject);
+		if (Blueprint)
+		{
+			FAssetRegistryModule::AssetCreated(Blueprint);
+			LogSetupMessage(FString::Printf(TEXT("created blueprint asset=%s"), *ObjectPath));
+		}
+		return Blueprint;
+	}
+
+	//校正蓝图父类, 确保配置属性存在
+	bool EnsureBlueprintParentClass(UBlueprint* Blueprint, UClass* ExpectedParentClass, const FString& AssetName)
+	{
+		if (!Blueprint || !ExpectedParentClass)
+		{
+			return false;
+		}
+		if (Blueprint->ParentClass && Blueprint->ParentClass->IsChildOf(ExpectedParentClass))
+		{
+			return true;
+		}
+		LogSetupMessage(FString::Printf(TEXT("fixing parent class asset=%s old=%s new=%s"),
+			*AssetName,
+			Blueprint->ParentClass ? *Blueprint->ParentClass->GetName() : TEXT("null"),
+			*ExpectedParentClass->GetName()));
+		Blueprint->ParentClass = ExpectedParentClass;
+		FKismetEditorUtilities::CompileBlueprint(Blueprint, EBlueprintCompileOptions::None);
+		return Blueprint->ParentClass && Blueprint->ParentClass->IsChildOf(ExpectedParentClass);
+	}
+
+	//给固定Unit配置壳蓝图挂入全局唯一的DA_BattleSpineRegistry总表
+	bool ConfigureUnitBlueprint(UBlueprint* Blueprint, UCleanSoftTissueSpineRegistryAsset* RegistryAsset)
+	{
+		if (!Blueprint || !Blueprint->GeneratedClass || !RegistryAsset)
+		{
+			return false;
+		}
+		ACleanSoftTissueUnit* UnitDefault = Cast<ACleanSoftTissueUnit>(Blueprint->GeneratedClass->GetDefaultObject());
+		if (!UnitDefault)
+		{
+			return false;
+		}
+		UnitDefault->SpineRegistry = RegistryAsset;
+		UnitDefault->PostEditChange();
+		FKismetEditorUtilities::CompileBlueprint(Blueprint, EBlueprintCompileOptions::None);
+		return Blueprint->Status != BS_Error;
+	}
+
+	//导入一组Spine4.3骨骼与图集文件到指定/Game目录并校验运行时解析正常
+	bool ImportSpinePairAsset(const FString& SpineFolderName, const FString& TargetContentPath,
+		USpineSkeletonDataAsset*& OutSkeletonAsset, USpineAtlasAsset*& OutAtlasAsset, TArray<UObject*>& OutAssetsToSave)
+	{
+		OutSkeletonAsset = nullptr;
+		OutAtlasAsset = nullptr;
+
+		const FString RawDir = FPaths::ConvertRelativePathToFull(
+			FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), TEXT("pipeline/out/spine43"), SpineFolderName));
+		const FString AtlasSourcePath = FPaths::Combine(RawDir, SpineFolderName + TEXT("-atlas.atlas"));
+		const FString SkeletonSourcePath = FPaths::Combine(RawDir, SpineFolderName + TEXT("-data.json"));
+		if (!FPaths::FileExists(AtlasSourcePath) || !FPaths::FileExists(SkeletonSourcePath))
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: spine43 source files missing dir=%s"), *RawDir));
+			return false;
+		}
+
+		FAssetToolsModule& AssetToolsModule = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools"));
+
+		//先无头导入图集(会自动导入atlasPages里的PNG贴图), 再导入骨骼JSON(使用不同后缀避免包名冲突)
+		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+		ImportData->bReplaceExisting = true;
+		ImportData->bSkipReadOnly = false;
+		ImportData->DestinationPath = TargetContentPath;
+		ImportData->Filenames = { AtlasSourcePath, SkeletonSourcePath };
+
+		const TArray<UObject*> ImportedObjects = AssetToolsModule.Get().ImportAssetsAutomated(ImportData);
+		for (UObject* ImportedObject : ImportedObjects)
+		{
+			if (USpineAtlasAsset* Atlas = Cast<USpineAtlasAsset>(ImportedObject))
+			{
+				OutAtlasAsset = Atlas;
+			}
+			else if (USpineSkeletonDataAsset* Skeleton = Cast<USpineSkeletonDataAsset>(ImportedObject))
+			{
+				OutSkeletonAsset = Skeleton;
+			}
+		}
+
+		if (!OutAtlasAsset)
+		{
+			const FString AtlasObjectPath = FString::Printf(TEXT("%s/%s-atlas.%s-atlas"),
+				*TargetContentPath, *SpineFolderName, *SpineFolderName);
+			OutAtlasAsset = LoadObject<USpineAtlasAsset>(nullptr, *AtlasObjectPath);
+		}
+		if (!OutSkeletonAsset)
+		{
+			const FString SkeletonObjectPath = FString::Printf(TEXT("%s/%s-data.%s-data"),
+				*TargetContentPath, *SpineFolderName, *SpineFolderName);
+			OutSkeletonAsset = LoadObject<USpineSkeletonDataAsset>(nullptr, *SkeletonObjectPath);
+		}
+
+		if (!OutAtlasAsset || !OutSkeletonAsset)
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: import spine pair failed name=%s"), *SpineFolderName));
+			return false;
+		}
+
+		spine::Atlas* NativeAtlas = OutAtlasAsset->GetAtlas();
+		spine::SkeletonData* NativeSkeleton = NativeAtlas ? OutSkeletonAsset->GetSkeletonData(NativeAtlas) : nullptr;
+		if (!NativeAtlas || !NativeSkeleton || OutAtlasAsset->atlasPages.Num() == 0 || !OutAtlasAsset->atlasPages[0])
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: spine native validation failed name=%s"), *SpineFolderName));
+			return false;
+		}
+
+		for (UTexture2D* PageTexture : OutAtlasAsset->atlasPages)
+		{
+			if (PageTexture)
+			{
+				OutAssetsToSave.AddUnique(PageTexture);
+			}
+		}
+		OutAssetsToSave.AddUnique(OutAtlasAsset);
+		OutAssetsToSave.AddUnique(OutSkeletonAsset);
+
+		LogSetupMessage(FString::Printf(TEXT("spine imported name=%s bones=%d anims=%d pages=%d"),
+			*SpineFolderName, OutSkeletonAsset->Bones.Num(), OutSkeletonAsset->Animations.Num(), OutAtlasAsset->atlasPages.Num()));
+		return true;
+	}
+
+	//向Spine总表写入一条骨骼标签映射条目
+	void SetSpineRegistryEntry(UCleanSoftTissueSpineRegistryAsset* RegistryAsset, const TCHAR* TagName,
+		USpineSkeletonDataAsset* SkeletonAsset, USpineAtlasAsset* AtlasAsset, float VisualScale)
+	{
+		if (!RegistryAsset || !SkeletonAsset || !AtlasAsset)
+		{
+			return;
+		}
+		const FGameplayTag SpineTag = FGameplayTag::RequestGameplayTag(FName(TagName), false);
+		if (!SpineTag.IsValid())
+		{
+			LogSetupMessage(FString::Printf(TEXT("warning: spine gameplay tag missing tag=%s"), TagName));
+			return;
+		}
+		FUnitSpineAssetEntry Entry;
+		Entry.SkeletonDataAsset = TSoftObjectPtr<UObject>(SkeletonAsset);
+		Entry.AtlasDataAsset = TSoftObjectPtr<UObject>(AtlasAsset);
+		Entry.VisualScale = VisualScale;
+		RegistryAsset->SpineAssetMap.Add(SpineTag, Entry);
+	}
+
+	//重新编译玩法蓝图
+	bool ConfigureScenarioBlueprint(UBlueprint* ScenarioBlueprint)
+	{
+		if (!ScenarioBlueprint || !ScenarioBlueprint->GeneratedClass)
+		{
+			return false;
+		}
+
+		FKismetEditorUtilities::CompileBlueprint(ScenarioBlueprint, EBlueprintCompileOptions::None);
+		return ScenarioBlueprint->Status != BS_Error;
+	}
+
+	//把GameMode启动玩法切换为Scenario.Default, 并在玩法表中同时注册Default与Battle
+	bool ConfigureGameModeBlueprint(UBlueprint* Blueprint, UBlueprint* DefaultScenarioBlueprint, UBlueprint* BattleScenarioBlueprint)
+	{
+		if (!Blueprint || !Blueprint->GeneratedClass)
+		{
+			return false;
+		}
+		UObject* Cdo = Blueprint->GeneratedClass->GetDefaultObject();
+
+		if (FStructProperty* TagProperty = CastField<FStructProperty>(Cdo->GetClass()->FindPropertyByName(TEXT("StartupScenarioTag"))))
+		{
+			FGameplayTag* TagValue = TagProperty->ContainerPtrToValuePtr<FGameplayTag>(Cdo);
+			*TagValue = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Default")));
+		}
+		else
+		{
+			LogSetupMessage(TEXT("error: StartupScenarioTag property missing on GameMode CDO"));
+			return false;
+		}
+
+		FMapProperty* MapProperty = CastField<FMapProperty>(Cdo->GetClass()->FindPropertyByName(TEXT("ScenarioClassTable")));
+		if (!MapProperty)
+		{
+			LogSetupMessage(TEXT("error: ScenarioClassTable property missing on GameMode CDO"));
+			return false;
+		}
+		void* MapPtr = MapProperty->ContainerPtrToValuePtr<void>(Cdo);
+		FScriptMapHelper MapHelper(MapProperty, MapPtr);
+		MapHelper.EmptyValues();
+
+		UClass* DefaultScenarioClass = (DefaultScenarioBlueprint && DefaultScenarioBlueprint->GeneratedClass)
+			? static_cast<UClass*>(DefaultScenarioBlueprint->GeneratedClass)
+			: ACleanSoftTissueScenarioDefault::StaticClass();
+		FGameplayTag DefaultKey = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Default")));
+		TSubclassOf<ACleanSoftTissueScenarioBase> DefaultValue = DefaultScenarioClass;
+		MapHelper.AddPair(&DefaultKey, &DefaultValue);
+
+		UClass* BattleScenarioClass = (BattleScenarioBlueprint && BattleScenarioBlueprint->GeneratedClass)
+			? static_cast<UClass*>(BattleScenarioBlueprint->GeneratedClass)
+			: ACleanSoftTissueScenarioBattle::StaticClass();
+		FGameplayTag BattleKey = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Battle")));
+		TSubclassOf<ACleanSoftTissueScenarioBase> BattleValue = BattleScenarioClass;
+		MapHelper.AddPair(&BattleKey, &BattleValue);
+
+		Cdo->PostEditChange();
+		return true;
+	}
+
+	//校对PlayerController蓝图, UIListPath已迁入UISubsystem时按可选属性兼容处理
+	bool ConfigurePlayerControllerBlueprint(UBlueprint* Blueprint)
+	{
+		if (!Blueprint || !Blueprint->GeneratedClass)
+		{
+			return false;
+		}
+		UObject* Cdo = Blueprint->GeneratedClass->GetDefaultObject();
+		if (FStrProperty* PathProperty = CastField<FStrProperty>(Cdo->GetClass()->FindPropertyByName(TEXT("UIListPath"))))
+		{
+			FString* PathValue = PathProperty->ContainerPtrToValuePtr<FString>(Cdo);
+			*PathValue = TEXT("/Game/Data/UIList.UIList");
+			Cdo->PostEditChange();
+		}
+		else
+		{
+			LogSetupMessage(TEXT("UIListPath managed by UCleanSoftTissueUISubsystem, PlayerController parent verified"));
+		}
+		return true;
+	}
+
+	//重建UIList数据表: 保留主界面MainShell, 战斗界面hud与编辑器调试面板GM
+	bool RebuildUIListDataTable()
+	{
+		UDataTable* DataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, UIListDataTablePath));
+		if (!DataTable)
+		{
+			LogSetupMessage(TEXT("error: UIList datatable load failed"));
+			return false;
+		}
+		if (!DataTable->RowStruct)
+		{
+			DataTable->RowStruct = FUIListRow::StaticStruct();
+			LogSetupMessage(TEXT("row struct was missing, assigned FUIListRow"));
+		}
+
+		struct FUIListEntry { FString Key; FString WidgetClassPath; int32 ZOrder; };
+		const FUIListEntry Entries[] = {
+			{ TEXT("MainShell"), TEXT("/Game/UserWidget/Main/WBP_MainShell.WBP_MainShell_C"), 50 },
+			{ TEXT("hud"),       TEXT("/Game/UserWidget/Battle/WBP_BattleHUD.WBP_BattleHUD_C"), 80 },
+			{ TEXT("GM"),        TEXT("/Game/UserWidget/Dev/WBP_GM.WBP_GM_C"),                  90 },
+		};
+
+		DataTable->EmptyTable();
+		for (const FUIListEntry& Entry : Entries)
+		{
+			FUIListRow Row;
+			Row.Path = TSoftClassPtr<UUserWidget>(FSoftObjectPath(Entry.WidgetClassPath));
+			Row.ZOrder = Entry.ZOrder;
+			DataTable->AddRow(FName(*Entry.Key), Row);
+		}
+		DataTable->PostEditChange();
+
+		LogSetupMessage(FString::Printf(TEXT("UIList rebuilt rows=%d"), static_cast<int32>(UE_ARRAY_COUNT(Entries))));
+		return true;
+	}
+
+	//保存指定资产包
+	bool SaveObjectPackage(UObject* AssetObject)
+	{
+		if (!AssetObject)
+		{
+			return false;
+		}
+		UPackage* Package = AssetObject->GetOutermost();
+		if (!Package)
+		{
+			return false;
+		}
+		const FString FileName = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
+		FSavePackageArgs SaveArgs;
+		SaveArgs.TopLevelFlags = RF_Public | RF_Standalone;
+		SaveArgs.Error = GError;
+		const bool bSaved = UPackage::SavePackage(Package, nullptr, *FileName, SaveArgs);
+		LogSetupMessage(FString::Printf(TEXT("save %s -> %s"), *Package->GetName(), bSaved ? TEXT("OK") : TEXT("FAIL")));
+		return bSaved;
+	}
+
+	//在临时World中端到端冒烟验证默认玩法加载Spine4.3骨骼, 播放非循环动画与播完回调
+	bool VerifyDefaultScenarioSpineSmoke(UBlueprint* DefaultScenarioBlueprint)
+	{
+		if (!DefaultScenarioBlueprint || !DefaultScenarioBlueprint->GeneratedClass)
+		{
+			LogSetupMessage(TEXT("error: smoke test missing default scenario blueprint"));
+			return false;
+		}
+
+		UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!TestWorld)
+		{
+			LogSetupMessage(TEXT("error: smoke test create world failed"));
+			return false;
+		}
+		TestWorld->InitializeActorsForPlay(FURL());
+		//无GameMode的临时测试World需显式触发WorldSettings::NotifyBeginPlay, 使World::HasBegunPlay与真实PIE一致
+		if (AWorldSettings* WorldSettings = TestWorld->GetWorldSettings())
+		{
+			WorldSettings->NotifyBeginPlay();
+		}
+		TestWorld->BeginPlay();
+
+		//统一按UE标准顺序结束临时World生命周期, 避免Water等引擎Actor遗留PhysScene回调导致退出GC崩溃
+		auto TeardownSmokeWorld = [](UWorld* WorldToDestroy)
+		{
+			if (!WorldToDestroy)
+			{
+				return;
+			}
+			WorldToDestroy->EndPlay(EEndPlayReason::Destroyed);
+			WorldToDestroy->DestroyWorld(false);
+			CollectGarbage(RF_NoFlags);
+		};
+
+		FActorSpawnParameters SpawnParameters;
+		SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACleanSoftTissueScenarioDefault* Scenario = TestWorld->SpawnActor<ACleanSoftTissueScenarioDefault>(
+			DefaultScenarioBlueprint->GeneratedClass, SpawnParameters);
+		if (!Scenario)
+		{
+			TeardownSmokeWorld(TestWorld);
+			LogSetupMessage(TEXT("error: smoke test spawn default scenario failed"));
+			return false;
+		}
+
+		Scenario->OnEnter();
+		ACleanSoftTissueUnit* Unit = Scenario->GetShowcaseUnit();
+		UCleanSoftTissueUnitVisualComponent* Visual = Unit ? Unit->GetVisualComponent() : nullptr;
+		if (!Unit || !Visual || !Visual->HasLoadedSpineAsset())
+		{
+			Scenario->OnExit(TEXT("SmokeFail"));
+			TeardownSmokeWorld(TestWorld);
+			LogSetupMessage(TEXT("error: smoke test showcase unit failed to load spine asset"));
+			return false;
+		}
+
+		TArray<FName> AnimNames;
+		Visual->GetAvailableAnimationNames(AnimNames);
+		const bool bHasIdle = AnimNames.Contains(FName(TEXT("idle")));
+		const bool bHasIdle1 = AnimNames.Contains(FName(TEXT("idle1")));
+
+		FName CompletedAnim = NAME_None;
+		Visual->OnAnimationFinished.AddLambda([&CompletedAnim](FName FinishedAnim)
+		{
+			CompletedAnim = FinishedAnim;
+		});
+
+		const bool bPlayed = Scenario->PlayShowcaseAnimation(FName(TEXT("idle1")), false);
+		for (int32 StepIndex = 0; StepIndex < 60 && CompletedAnim.IsNone(); ++StepIndex)
+		{
+			//Commandlet中无主循环递增GFrameCounter, 必须手动推进帧号否则FTickTaskManager会因TickVisitedGFrameCounter==0跳过全部组件Tick
+			++GFrameCounter;
+			TestWorld->Tick(LEVELTICK_All, 0.1f);
+		}
+
+		//验证非循环动作idle1播完后已自动切回循环待机idle
+		FName PostCompleteTrackAnim = NAME_None;
+		if (USpineSkeletonAnimationComponent* SpineAnimComp = Unit->FindComponentByClass<USpineSkeletonAnimationComponent>())
+		{
+			UTrackEntry* Track0 = SpineAnimComp->GetTrack(0);
+			if (Track0 && Track0->isValidAnimation())
+			{
+				PostCompleteTrackAnim = FName(*Track0->getAnimationName());
+			}
+		}
+
+		const ECleanSoftTissueUnitFacing BeforeFacing = Unit->GetFacing();
+		Scenario->FlipShowcaseFacing();
+		const ECleanSoftTissueUnitFacing AfterFacing = Unit->GetFacing();
+
+		Scenario->OnExit(TEXT("SmokeComplete"));
+		TeardownSmokeWorld(TestWorld);
+
+		const bool bReturnedToIdle = PostCompleteTrackAnim == FName(TEXT("idle"));
+		const bool bFacingFlipped = BeforeFacing != AfterFacing;
+		const bool bPassed = bHasIdle && bHasIdle1 && bPlayed && CompletedAnim == FName(TEXT("idle1"))
+			&& bReturnedToIdle && bFacingFlipped;
+		LogSetupMessage(FString::Printf(TEXT("default scenario spine smoke ok=%d animCount=%d hasIdle=%d hasIdle1=%d played=%d completed=%s postTrack=%s flipped=%d"),
+			bPassed ? 1 : 0, AnimNames.Num(), bHasIdle ? 1 : 0, bHasIdle1 ? 1 : 0,
+			bPlayed ? 1 : 0, *CompletedAnim.ToString(), *PostCompleteTrackAnim.ToString(), bFacingFlipped ? 1 : 0));
+		return bPassed;
+	}
+}
+
+//构造资产配置命令
+UCleanSoftTissueAssetSetupCommandlet::UCleanSoftTissueAssetSetupCommandlet()
+{
+	IsClient = false;
+	IsServer = false;
+	IsEditor = true;
+	LogToConsole = true;
+	ShowErrorCount = true;
+}
+
+//统一创建与校对Spine总表, 3个固定Unit配置蓝图, 战斗玩法蓝图, 核心GameMode与精简UIList
+int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
+{
+	int32 FailCount = 0;
+	TArray<UObject*> AssetsToSave;
+
+	//1)导入Spine4.3骨骼资产并写入全局唯一的Spine总表(DA_BattleSpineRegistry)
+	UCleanSoftTissueSpineRegistryAsset* RegistryAsset = LoadOrCreateSpineRegistryAsset();
+	if (!RegistryAsset)
+	{
+		LogSetupMessage(TEXT("error: spine registry asset creation failed"));
+		++FailCount;
+	}
+	else
+	{
+		USpineSkeletonDataAsset* PlayerSkeleton = nullptr;
+		USpineAtlasAsset* PlayerAtlas = nullptr;
+		if (ImportSpinePairAsset(TEXT("player_140501"), TEXT("/Game/Art/spines/player_140501"),
+			PlayerSkeleton, PlayerAtlas, AssetsToSave))
+		{
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Friendly"), PlayerSkeleton, PlayerAtlas, 1.0f);
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Enemy"), PlayerSkeleton, PlayerAtlas, 1.0f);
+		}
+		else
+		{
+			++FailCount;
+		}
+
+		USpineSkeletonDataAsset* PetSkeleton = nullptr;
+		USpineAtlasAsset* PetAtlas = nullptr;
+		if (ImportSpinePairAsset(TEXT("pet_111001"), TEXT("/Game/Art/spines/pet_111001"),
+			PetSkeleton, PetAtlas, AssetsToSave))
+		{
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Pet.Fly"), PetSkeleton, PetAtlas, 1.0f);
+		}
+		else
+		{
+			++FailCount;
+		}
+
+		RegistryAsset->PostEditChange();
+		AssetsToSave.AddUnique(RegistryAsset);
+	}
+
+	//2)创建或校正3个固定Unit配置壳蓝图并统一挂入DA_BattleSpineRegistry
+	UBlueprint* FriendlyBlueprint = LoadOrCreateBlueprintAsset(FriendlyUnitBlueprintPath, ACleanSoftTissueFriendlyCharacter::StaticClass());
+	UBlueprint* EnemyBlueprint = LoadOrCreateBlueprintAsset(EnemyUnitBlueprintPath, ACleanSoftTissueEnemyCharacter::StaticClass());
+	UBlueprint* PetBlueprint = LoadOrCreateBlueprintAsset(PetUnitBlueprintPath, ACleanSoftTissuePet::StaticClass());
+
+	if (!EnsureBlueprintParentClass(FriendlyBlueprint, ACleanSoftTissueFriendlyCharacter::StaticClass(), TEXT("FriendlyCharacter"))
+		|| !ConfigureUnitBlueprint(FriendlyBlueprint, RegistryAsset))
+	{
+		LogSetupMessage(TEXT("error: friendly unit blueprint setup failed"));
+		++FailCount;
+	}
+	else
+	{
+		AssetsToSave.AddUnique(FriendlyBlueprint);
+	}
+
+	if (!EnsureBlueprintParentClass(EnemyBlueprint, ACleanSoftTissueEnemyCharacter::StaticClass(), TEXT("EnemyCharacter"))
+		|| !ConfigureUnitBlueprint(EnemyBlueprint, RegistryAsset))
+	{
+		LogSetupMessage(TEXT("error: enemy unit blueprint setup failed"));
+		++FailCount;
+	}
+	else
+	{
+		AssetsToSave.AddUnique(EnemyBlueprint);
+	}
+
+	if (!EnsureBlueprintParentClass(PetBlueprint, ACleanSoftTissuePet::StaticClass(), TEXT("Pet"))
+		|| !ConfigureUnitBlueprint(PetBlueprint, RegistryAsset))
+	{
+		LogSetupMessage(TEXT("error: pet unit blueprint setup failed"));
+		++FailCount;
+	}
+	else
+	{
+		AssetsToSave.AddUnique(PetBlueprint);
+	}
+
+	//3)创建或校正默认玩法蓝图与战斗玩法蓝图
+	UBlueprint* DefaultScenarioBlueprint = LoadOrCreateBlueprintAsset(DefaultScenarioBlueprintPath, ACleanSoftTissueScenarioDefault::StaticClass());
+	if (!EnsureBlueprintParentClass(DefaultScenarioBlueprint, ACleanSoftTissueScenarioDefault::StaticClass(), TEXT("DefaultScenario"))
+		|| !ConfigureScenarioBlueprint(DefaultScenarioBlueprint))
+	{
+		LogSetupMessage(TEXT("error: default scenario blueprint setup failed"));
+		++FailCount;
+	}
+	else
+	{
+		AssetsToSave.AddUnique(DefaultScenarioBlueprint);
+	}
+
+	UBlueprint* BattleScenarioBlueprint = LoadBlueprintAsset(BattleScenarioBlueprintPath);
+	if (!EnsureBlueprintParentClass(BattleScenarioBlueprint, ACleanSoftTissueScenarioBattle::StaticClass(), TEXT("BattleScenario"))
+		|| !ConfigureScenarioBlueprint(BattleScenarioBlueprint))
+	{
+		LogSetupMessage(TEXT("error: battle scenario blueprint setup failed"));
+		++FailCount;
+	}
+	else
+	{
+		AssetsToSave.AddUnique(BattleScenarioBlueprint);
+	}
+
+	//4)配置GameMode蓝图启动进入Scenario.Default并保留Scenario.Battle注册
+	if (UBlueprint* GameModeBlueprint = LoadBlueprintAsset(GameModeBlueprintPath))
+	{
+		if (!EnsureBlueprintParentClass(GameModeBlueprint, ACleanSoftTissueGameMode::StaticClass(), TEXT("GameMode"))
+			|| !ConfigureGameModeBlueprint(GameModeBlueprint, DefaultScenarioBlueprint, BattleScenarioBlueprint))
+		{
+			++FailCount;
+		}
+		else
+		{
+			FKismetEditorUtilities::CompileBlueprint(GameModeBlueprint, EBlueprintCompileOptions::None);
+			LogSetupMessage(TEXT("GameMode blueprint configured"));
+			AssetsToSave.AddUnique(GameModeBlueprint);
+		}
+	}
+	else
+	{
+		LogSetupMessage(TEXT("error: GameMode blueprint asset not found"));
+		++FailCount;
+	}
+
+	//5)校对PlayerController蓝图
+	if (UBlueprint* PlayerControllerBlueprint = LoadBlueprintAsset(PlayerControllerBlueprintPath))
+	{
+		if (!EnsureBlueprintParentClass(PlayerControllerBlueprint, ACleanSoftTissuePlayerController::StaticClass(), TEXT("PlayerController"))
+			|| !ConfigurePlayerControllerBlueprint(PlayerControllerBlueprint))
+		{
+			++FailCount;
+		}
+		else
+		{
+			FKismetEditorUtilities::CompileBlueprint(PlayerControllerBlueprint, EBlueprintCompileOptions::None);
+			LogSetupMessage(TEXT("PlayerController blueprint configured"));
+			AssetsToSave.Add(PlayerControllerBlueprint);
+		}
+	}
+	else
+	{
+		LogSetupMessage(TEXT("error: PlayerController blueprint asset not found"));
+		++FailCount;
+	}
+
+	//6)重建精简UIList(仅hud与GM)
+	if (!RebuildUIListDataTable())
+	{
+		++FailCount;
+	}
+	else if (UObject* UIListAsset = StaticLoadObject(UDataTable::StaticClass(), nullptr, UIListDataTablePath))
+	{
+		AssetsToSave.Add(UIListAsset);
+	}
+
+	//7)统一保存全部资产包
+	int32 SavedCount = 0;
+	for (UObject* AssetObject : AssetsToSave)
+	{
+		if (SaveObjectPackage(AssetObject))
+		{
+			++SavedCount;
+		}
+		else
+		{
+			++FailCount;
+		}
+	}
+	//8)端到端冒烟验证默认玩法Spine4.3加载, 非循环播放, 播完回调与朝向翻转
+	if (!VerifyDefaultScenarioSpineSmoke(DefaultScenarioBlueprint))
+	{
+		++FailCount;
+	}
+
+	LogSetupMessage(FString::Printf(TEXT("asset setup finished saved=%d/%d failCount=%d"), SavedCount, AssetsToSave.Num(), FailCount));
+	return FailCount == 0 ? 0 : 1;
+}
+
+#else
+
+//非编辑器target占位构造
+UCleanSoftTissueAssetSetupCommandlet::UCleanSoftTissueAssetSetupCommandlet()
+{
+	IsClient = false;
+	IsServer = false;
+	IsEditor = true;
+	LogToConsole = true;
+	ShowErrorCount = true;
+}
+
+//非编辑器target占位入口
+int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
+{
+	print(Core, Error, TEXT("UCleanSoftTissueAssetSetupCommandlet::Main editor-only commandlet unavailable"));
+	return 1;
+}
+
+#endif

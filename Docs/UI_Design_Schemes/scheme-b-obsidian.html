@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 B · 玄冥鎏金 (暗夜神龛) - CleanSoftTissue UI 设计原型</title>
+<style>
+:root {
+  --abyss-0: #07090E;
+  --abyss-1: #0E121B;
+  --abyss-2: #161C29;
+  --panel-lacquer: rgba(14, 18, 27, 0.86);
+  --panel-solid: #121722;
+  --gold: #D5A858;
+  --gold-bright: #F4D794;
+  --gold-dim: #735729;
+  --gold-line: rgba(213, 168, 88, 0.42);
+  --cyan-qi: #3ED1BA;
+  --cyan-dim: rgba(62, 209, 186, 0.16);
+  --crimson: #DC4437;
+  --crimson-dim: rgba(220, 68, 55, 0.18);
+  --text-main: #F3EAD8;
+  --text-sec: #A79E8E;
+  --text-muted: #6C665B;
+  --serif: "STZhongsong", "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  --sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+html, body {
+  width: 100%; height: 100%;
+  background: #05060A; color: var(--text-main);
+  font-family: var(--sans); overflow: hidden;
+}
+.app { display: flex; flex-direction: column; height: 100vh; }
+body.chromeless .topbar, body.chromeless .hint { display: none !important; }
+
+.topbar {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+  padding: 9px 18px; background: #0B0E15; border-bottom: 1px solid #26211B; z-index: 30;
+}
+.brand { font-size: 13px; color: #9A907E; margin-right: 12px; font-family: var(--serif); letter-spacing: 1px; }
+.brand b { color: var(--gold-bright); }
+.top-tab {
+  border: 1px solid #2D2A24; background: #131722; color: #9E9689;
+  padding: 6px 16px; font-size: 13px; cursor: pointer;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+}
+.top-tab:hover { border-color: var(--gold); color: var(--text-main); }
+.top-tab.active {
+  background: linear-gradient(90deg, #3A2C16 0%, #59411D 50%, #3A2C16 100%);
+  border-color: var(--gold-bright); color: var(--gold-bright); font-weight: 600;
+}
+.topnote { margin-left: auto; font-size: 12px; color: #7C7568; display: flex; gap: 14px; }
+.topnote a { color: var(--gold-bright); text-decoration: none; border-bottom: 1px dashed var(--gold); }
+
+.viewport {
+  flex: 1 1 auto; position: relative; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #141926 0%, #05060A 100%);
+}
+.stage-wrap {
+  position: absolute; left: 50%; top: 50%;
+  width: 1920px; height: 1080px; transform-origin: center center;
+}
+.stage {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(62, 209, 186, 0.09) 0%, rgba(213, 168, 88, 0.05) 28%, rgba(7, 9, 14, 0.96) 72%),
+    linear-gradient(180deg, #090C14 0%, #101522 55%, #080A10 100%);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.85);
+}
+
+/* 暗金篆纹外框 */
+.stage::after {
+  content: ""; position: absolute; inset: 16px;
+  border: 1px solid rgba(213, 168, 88, 0.24);
+  pointer-events: none; z-index: 25;
+}
+
+.view { display: none; position: absolute; inset: 0; }
+.view.on { display: block; }
+.el { position: absolute; }
+
+/* 斜切八角玄金漆板 */
+.obs-plate {
+  background: var(--panel-lacquer);
+  border: 1.5px solid var(--gold-line);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 0 28px rgba(213, 168, 88, 0.05);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  backdrop-filter: blur(8px);
+}
+.obs-title {
+  display: flex; align-items: center; gap: 10px;
+  padding-bottom: 10px; margin-bottom: 14px;
+  border-bottom: 1px solid rgba(213, 168, 88, 0.25);
+  font-family: var(--serif); font-size: 18px; color: var(--gold-bright); letter-spacing: 2px;
+}
+.obs-title::before { content: "◆"; color: var(--gold); font-size: 12px; }
+
+/* 玄金剑锋按钮 */
+.btn-gold {
+  appearance: none; cursor: pointer; font-family: var(--serif);
+  background: linear-gradient(180deg, #523B1B 0%, #2B1E0D 100%);
+  border: 1.5px solid var(--gold-bright);
+  color: var(--gold-bright); font-size: 17px; font-weight: 700; letter-spacing: 3px;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+  box-shadow: 0 0 22px rgba(213, 168, 88, 0.22);
+  transition: all 0.15s;
+}
+.btn-gold:hover { filter: brightness(1.18); box-shadow: 0 0 28px rgba(244, 215, 148, 0.42); }
+.btn-gold.crimson {
+  background: linear-gradient(180deg, #7A221B 0%, #44100C 100%);
+  border-color: #F28B7D; color: #FFE8E4;
+  box-shadow: 0 0 24px rgba(220, 68, 55, 0.35);
+}
+.btn-gold.dark {
+  background: rgba(18, 23, 34, 0.92);
+  border-color: var(--gold-dim); color: var(--text-sec); box-shadow: none;
+}
+.btn-gold.dark:hover { border-color: var(--gold); color: var(--text-main); }
+
+/* 底部中轴祭坛导航坞 (完全不同于方案A左侧栏) */
+.altar-dock {
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+  width: 820px; height: 74px;
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.96) 0%, rgba(10, 12, 19, 0.98) 100%);
+  border: 1.5px solid var(--gold);
+  clip-path: polygon(28px 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 28px 100%, 0 50%);
+  display: flex; align-items: center; justify-content: space-around; padding: 0 36px;
+  z-index: 26; box-shadow: 0 14px 40px rgba(0,0,0,0.85);
+}
+.dock-item {
+  cursor: pointer; padding: 10px 24px;
+  font-family: var(--serif); font-size: 18px; letter-spacing: 4px; color: var(--text-sec);
+  position: relative; transition: color 0.15s;
+}
+.dock-item:hover { color: var(--gold-bright); }
+.dock-item.active {
+  color: var(--gold-bright); font-weight: 700;
+  text-shadow: 0 0 14px rgba(244, 215, 148, 0.6);
+}
+.dock-item.active::after {
+  content: "▲"; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+  font-size: 10px; color: var(--gold-bright);
+}
+.dock-core {
+  width: 96px; height: 96px; margin-top: -26px;
+  background: radial-gradient(circle, #3B2912 0%, #17110A 75%);
+  border: 2px solid var(--gold-bright);
+  transform: rotate(45deg);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 0 30px rgba(213, 168, 88, 0.45);
+}
+.dock-core span {
+  transform: rotate(-45deg); text-align: center;
+  font-family: var(--serif); font-size: 15px; font-weight: 700; color: var(--gold-bright); line-height: 1.25;
+}
+
+/* 顶部四角悬浮灵晶条 */
+.top-wing-left {
+  position: absolute; left: 38px; top: 32px; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+}
+.top-wing-right {
+  position: absolute; right: 38px; top: 32px; z-index: 20;
+  display: flex; gap: 12px;
+}
+.crystal-pill {
+  padding: 9px 18px; background: rgba(14, 18, 27, 0.88);
+  border: 1px solid var(--gold-line);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  display: flex; align-items: center; gap: 10px; font-size: 14px;
+}
+.crystal-pill b { font-family: var(--serif); font-size: 17px; color: var(--gold-bright); }
+
+@keyframes spinArray { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes pulseGlow { 0%, 100% { opacity: 0.68; } 50% { opacity: 1; } }
+@keyframes floatDark { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+.bagua-spin { animation: spinArray 46s linear infinite; transform-origin: 50% 50%; }
+.float-dark { animation: floatDark 3.6s ease-in-out infinite; }
+
+/* 道途环绕法相菱形槽 */
+.orbit-node {
+  position: absolute; width: 104px; height: 104px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #131824; border: 2px solid var(--gold);
+  cursor: pointer; overflow: hidden;
+  box-shadow: 0 0 20px rgba(0,0,0,0.7);
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.orbit-node:hover, .orbit-node.selected {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.12);
+  border-color: var(--cyan-qi);
+  box-shadow: 0 0 26px rgba(62, 209, 186, 0.55);
+}
+.orbit-node img, .orbit-node .lock-inner {
+  width: 142%; height: 142%; position: absolute; left: -21%; top: -21%;
+  transform: rotate(-45deg); object-fit: cover;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+
+/* 镇妖石碑条目 */
+.stele-item {
+  padding: 16px 18px; margin-bottom: 12px;
+  background: rgba(18, 23, 35, 0.85); border: 1px solid #2F3546; border-left: 4px solid var(--gold-dim);
+  cursor: pointer; transition: all 0.15s;
+}
+.stele-item:hover { border-color: var(--gold); }
+.stele-item.selected {
+  background: linear-gradient(90deg, rgba(92, 66, 28, 0.42), rgba(18, 23, 35, 0.92));
+  border-color: var(--gold-bright); border-left: 4px solid var(--crimson);
+}
+
+/* 演武底置装甲槽与顶置剑脊序轴 */
+.armor-bar {
+  height: 16px; background: #090C12; border: 1px solid var(--gold-dim); padding: 2px;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.armor-fill { height: 100%; background: linear-gradient(90deg, #1E8A78, #4FF0D6); transition: width 0.25s; }
+.armor-fill.foe { background: linear-gradient(270deg, #9C241B, #FF6454); margin-left: auto; }
+
+.sword-node {
+  position: absolute; top: 20px; width: 48px; height: 48px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 2px solid var(--cyan-qi); background: #101521; overflow: hidden;
+  transition: left 0.35s ease-out, transform 0.2s;
+}
+.sword-node.foe { border-color: var(--crimson); }
+.sword-node.active-turn {
+  transform: translateX(-50%) rotate(45deg) scale(1.22);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 20px rgba(244, 215, 148, 0.75); z-index: 8;
+}
+.sword-node img {
+  width: 140%; height: 140%; position: absolute; left: -20%; top: -20%;
+  transform: rotate(-45deg); object-fit: cover;
+}
+
+.hint {
+  flex: 0 0 auto; padding: 6px 18px; background: #0B0E15; border-top: 1px solid #26211B;
+  color: #847C6E; font-size: 11px; display: flex; gap: 22px;
+}
+.hint b { color: var(--gold-bright); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><b>方案 B · 玄冥鎏金</b> / 暗夜神龛 · 中轴祭坛沉浸风 (1920x1080)</div>
+    <button class="top-tab active" data-view="home">洞府挂机</button>
+    <button class="top-tab" data-view="path">道途养成</button>
+    <button class="top-tab" data-view="challenge">秘境备战</button>
+    <button class="top-tab" data-view="battle">演武实景 HUD</button>
+    <button class="top-tab" data-view="spec">视觉规范</button>
+    <div class="topnote">
+      <span>对应参考图基因: 妲己/羲和暗夜鎏金光影 · 强衬 2D Spine 发光特效</span>
+      <a href="./index.html">返回四方案总览对比</a>
+    </div>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage">
+
+        <!-- 幽冥冷月与鎏金星尘背景 SVG -->
+        <svg class="el" style="inset:0; pointer-events:none;" viewBox="0 0 1920 1080">
+          <defs>
+            <radialGradient id="moonGlow" cx="50%" cy="32%" r="36%">
+              <stop offset="0%" stop-color="#F4D794" stop-opacity="0.18"/>
+              <stop offset="55%" stop-color="#3ED1BA" stop-opacity="0.05"/>
+              <stop offset="100%" stop-color="#07090E" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1920" height="1080" fill="url(#moonGlow)"/>
+          <circle cx="960" cy="250" r="145" fill="rgba(244,215,148,0.06)" stroke="rgba(244,215,148,0.22)" stroke-width="1"/>
+          <path d="M0,860 L420,690 L760,820 L1180,680 L1560,810 L1920,660 L1920,1080 L0,1080 Z" fill="rgba(8,10,16,0.85)"/>
+        </svg>
+
+        <!-- 顶部左右悬浮灵晶翼 -->
+        <div class="top-wing-left" id="obsTopLeft">
+          <div style="width:54px; height:54px; border:2px solid var(--gold-bright); transform:rotate(45deg); background:#161C29; display:flex; align-items:center; justify-content:center;">
+            <span style="transform:rotate(-45deg); font-family:var(--serif); font-size:22px; color:var(--gold-bright); font-weight:700;">玄</span>
+          </div>
+          <div style="margin-left:8px;">
+            <div style="font-family:var(--serif); font-size:28px; font-weight:700; color:var(--gold-bright); letter-spacing:4px;" id="obsViewTitle">玄冥聚灵坛</div>
+            <div style="font-size:13px; color:var(--text-sec);">太清宗 · 无名剑修 · 入道 213 日</div>
+          </div>
+        </div>
+
+        <div class="top-wing-right" id="obsTopRight">
+          <div class="crystal-pill"><span style="color:var(--gold);">◆ 灵石</span><b id="obsStone">12,480</b></div>
+          <div class="crystal-pill"><span style="color:var(--crimson);">◆ 妖丹</span><b>36</b></div>
+          <div class="crystal-pill"><span style="color:var(--cyan-qi);">◆ 灵材</span><b>214</b></div>
+          <div class="crystal-pill"><span style="color:var(--gold-bright);">⚔ 道行</span><b>12,480</b></div>
+        </div>
+
+        <!-- 底部中轴祭坛导航坞 -->
+        <div class="altar-dock" id="altarDock">
+          <div class="dock-item active" data-view="home">洞府</div>
+          <div class="dock-item" data-view="path">道途</div>
+          <div class="dock-core" id="btnDockCultivate" title="点击闭关冲脉">
+            <span>闭关<br><b style="color:var(--cyan-qi); font-size:13px;" id="dockPct">62%</b></span>
+          </div>
+          <div class="dock-item" data-view="challenge">镇妖</div>
+          <div class="dock-item" data-view="battle">演武</div>
+        </div>
+
+        <!-- ==================== VIEW 1: 洞府挂机 (全屏中轴祭坛留景 + 四角轻悬浮玄金翼) ==================== -->
+        <div class="view on" id="view-home">
+          <!-- 中央巨型鎏金八卦聚灵大阵与打坐角色 -->
+          <div class="el" style="left:510px; top:145px; width:900px; height:760px; pointer-events:none;">
+            <svg class="el" style="left:90px; top:30px; width:720px; height:720px;" viewBox="0 0 720 720">
+              <g class="bagua-spin">
+                <circle cx="360" cy="360" r="300" fill="none" stroke="rgba(213,168,88,0.25)" stroke-width="1.5" stroke-dasharray="12 8"/>
+                <circle cx="360" cy="360" r="262" fill="none" stroke="rgba(62,209,186,0.22)" stroke-width="1"/>
+                <polygon points="360,72 564,156 648,360 564,564 360,648 156,564 72,360 156,156" fill="none" stroke="rgba(213,168,88,0.18)" stroke-width="1.5"/>
+              </g>
+              <!-- 修为灵环 -->
+              <circle cx="360" cy="360" r="230" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="8"/>
+              <circle id="obsQiArc" cx="360" cy="360" r="230" fill="none" stroke="#3ED1BA" stroke-width="8"
+                stroke-linecap="round" stroke-dasharray="896 1445" transform="rotate(-90 360 360)"/>
+              <ellipse cx="360" cy="560" rx="250" ry="52" fill="rgba(62,209,186,0.08)" stroke="rgba(213,168,88,0.45)" stroke-width="1.5"/>
+            </svg>
+
+            <!-- 舞台中央 Spine 主角 + 白狐 (在深色底上发光极佳) -->
+            <img class="el float-dark" src="../../Content/Art/frames/players/140501/idle/0000.png" alt="主角"
+              style="left:310px; top:235px; width:280px; height:280px; object-fit:contain; filter:drop-shadow(0 0 28px rgba(62,209,186,0.32)) drop-shadow(0 18px 24px rgba(0,0,0,0.85));">
+            <img class="el float-dark" src="../../Content/Art/frames/pets/111001/stand/0000.png" alt="白狐"
+              style="left:555px; top:385px; width:170px; height:170px; object-fit:contain; animation-delay:-1.5s; filter:drop-shadow(0 0 18px rgba(244,215,148,0.28));">
+
+            <!-- 角色头顶境界悬浮铭牌 -->
+            <div class="el" style="left:290px; top:132px; width:320px; text-align:center;">
+              <div style="font-size:12px; color:var(--cyan-qi); letter-spacing:4px;">● 周天吐纳 +128/秒 ●</div>
+              <div style="font-family:var(--serif); font-size:36px; font-weight:700; color:var(--gold-bright); letter-spacing:6px; margin-top:4px;">练气 · 九层</div>
+              <div style="font-size:14px; color:var(--text-sec); margin-top:4px;">修为 <b style="color:var(--text-main);" id="obsExpTxt">4,850</b> / 7,820 · 距筑基差 2,970</div>
+            </div>
+          </div>
+
+          <!-- 左翼悬浮: 灵脉产出碑 + 快捷秘境 -->
+          <div class="el obs-plate" style="left:38px; top:136px; width:430px; padding:24px 26px; z-index:12;">
+            <div class="obs-title">幽冥灵脉 · 实时产出</div>
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 14px; background:rgba(255,255,255,0.03); border-left:3px solid var(--gold);">
+                <div><div style="font-weight:600;">极品灵石髓</div><div style="font-size:12px; color:var(--text-muted);">地脉聚灵阵自产</div></div>
+                <div style="text-align:right;"><div style="font-family:var(--serif); font-size:19px; color:var(--gold-bright);">12,480</div><div style="font-size:12px; color:var(--cyan-qi);">+36 / 秒</div></div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 14px; background:rgba(255,255,255,0.03); border-left:3px solid var(--crimson);">
+                <div><div style="font-weight:600;">九转玄火丹</div><div style="font-size:12px; color:var(--text-muted);">黑煞丹鼎凝练</div></div>
+                <div style="text-align:right;"><div style="font-family:var(--serif); font-size:19px; color:var(--gold-bright);">36</div><div style="font-size:12px; color:var(--cyan-qi);">+3 / 时</div></div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 14px; background:rgba(255,255,255,0.03); border-left:3px solid var(--cyan-qi);">
+                <div><div style="font-weight:600;">幽冥玄铁精</div><div style="font-size:12px; color:var(--text-muted);">剑冢伴生矿</div></div>
+                <div style="text-align:right;"><div style="font-family:var(--serif); font-size:19px; color:var(--gold-bright);">214</div><div style="font-size:12px; color:var(--cyan-qi);">+12 / 时</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="el obs-plate" style="left:38px; top:528px; width:430px; padding:24px 26px; z-index:12;">
+            <div class="obs-title">镇妖碑速览 <span style="margin-left:auto; font-size:13px; color:var(--cyan-qi); cursor:pointer;" data-goto="challenge">入塔破阵 &raquo;</span></div>
+            <div class="stele-item" data-goto="challenge" style="padding:12px 14px;">
+              <div style="display:flex; justify-content:space-between;"><b>壹层 · 迷雾竹海</b><span style="color:var(--cyan-qi); font-size:13px;">已镇压</span></div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">推荐道行 9,800 · 可直接扫荡</div>
+            </div>
+            <div class="stele-item selected" data-goto="challenge" style="padding:12px 14px; margin-bottom:0;">
+              <div style="display:flex; justify-content:space-between;"><b>贰层 · 寒潭明王坛</b><span style="color:var(--crimson); font-size:13px;">交锋中 &raquo;</span></div>
+              <div style="font-size:12px; color:var(--text-sec); margin-top:4px;">推荐道行 12,100 · 镇守: 孔雀明王</div>
+            </div>
+          </div>
+
+          <!-- 右翼悬浮: 乾坤离线玄匣 + 宗门密令 -->
+          <div class="el obs-plate" style="right:38px; top:136px; width:430px; padding:26px; z-index:12; border-color:var(--gold);">
+            <div class="obs-title">玄金秘匣 · 离线收益</div>
+            <div style="font-size:13px; color:var(--text-sec);">闭关离线 3 时辰 12 刻 · 聚灵大阵持续吸纳</div>
+            <div style="font-family:var(--serif); font-size:44px; font-weight:700; color:var(--gold-bright); margin:14px 0 4px; text-shadow:0 0 22px rgba(244,215,148,0.35);" id="obsBagVal">+12,400</div>
+            <div style="font-size:13px; color:var(--cyan-qi);">精纯玄气修为 · 另获灵石 ×840 · 妖丹 ×6</div>
+            <button class="btn-gold" style="width:100%; height:48px; margin-top:20px;" id="btnObsClaim">开启玄匣</button>
+          </div>
+
+          <div class="el obs-plate" style="right:38px; top:458px; width:430px; padding:24px 26px; z-index:12;">
+            <div class="obs-title">宗门悬赏密令</div>
+            <div style="display:flex; flex-direction:column; gap:12px; font-size:14px;">
+              <div style="display:flex; justify-content:space-between; color:var(--text-muted);"><span>◆ 催动一次祭坛闭关冲脉</span><span style="color:var(--cyan-qi);">已斩获</span></div>
+              <div style="display:flex; justify-content:space-between; color:var(--text-muted);"><span>◆ 开启玄金离线秘匣</span><span style="color:var(--cyan-qi);">已斩获</span></div>
+              <div style="display:flex; justify-content:space-between;"><span>◇ 镇压寒潭石窟孔雀明王</span><span style="color:var(--gold);">0 / 1</span></div>
+              <div style="display:flex; justify-content:space-between;"><span>◇ 淬炼随身本命灵宠与神通</span><span style="color:var(--gold);">2 / 3</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== VIEW 2: 道途养成 (左周天法相环绕星轨 + 右太古命书十二属) ==================== -->
+        <div class="view" id="view-path">
+          <!-- 左半: 角色居中 + 6枚菱形法相槽环绕周身 -->
+          <div class="el" style="left:60px; top:118px; width:880px; height:840px; z-index:10;">
+            <svg class="el" style="left:80px; top:50px; width:720px; height:720px;" viewBox="0 0 720 720">
+              <circle cx="360" cy="360" r="275" fill="none" stroke="rgba(213,168,88,0.35)" stroke-width="1.5"/>
+              <circle cx="360" cy="360" r="190" fill="none" stroke="rgba(62,209,186,0.2)" stroke-width="1" stroke-dasharray="6 6"/>
+            </svg>
+
+            <img id="obsPathHero" class="el float-dark" src="../../Content/Art/frames/occultisms/121004/idle/0000.png" alt="法相"
+              style="left:250px; top:195px; width:380px; height:420px; object-fit:contain; filter:drop-shadow(0 0 32px rgba(62,209,186,0.3));">
+
+            <!-- 6枚环绕周天法相槽 -->
+            <div class="orbit-node selected" style="left:440px; top:135px;" data-name="本命灵宠 · 涂山白狐" data-img="../../Content/Art/frames/pets/111001/stand/0000.png" data-desc="主动追击型灵宠 · 速度 260, 每次主角出剑后有60%概率协战释放九尾妖火.">
+              <img src="../../Content/Art/icons/pets/111001.png" alt="白狐">
+            </div>
+            <div class="orbit-node" style="left:685px; top:275px;" data-name="护道神通 · 玄羽夜枭" data-img="../../Content/Art/frames/occultisms/121004/idle/0000.png" data-desc="先手神通 · 入场赋予全队15%行动速度加成并凝聚玄羽金盾.">
+              <img src="../../Content/Art/icons/occultisms/121004.png" alt="玄羽">
+            </div>
+            <div class="orbit-node" style="left:685px; top:545px;" data-name="镇魂精怪 · 五谷道童" data-img="../../Content/Art/frames/occultisms/122001/idle/0000.png" data-desc="续航精怪 · 回合结束时恢复6%最大生命并净化负面咒印.">
+              <img src="../../Content/Art/icons/occultisms/122001.png" alt="道童">
+            </div>
+            <div class="orbit-node" style="left:440px; top:685px; opacity:0.55;" data-name="本命法宝 · 虚位待铸" data-img="../../Content/Art/frames/players/140501/idle/0000.png" data-desc="数据层预留位 · 结丹期开启剑胎铸造.">
+              <div class="lock-inner" style="background:#151A28; color:var(--gold);">🔒<span style="font-size:11px; margin-top:4px;">法宝</span></div>
+            </div>
+            <div class="orbit-node" style="left:195px; top:545px; opacity:0.55;" data-name="镇派心法 · 虚位待修" data-img="../../Content/Art/frames/players/140501/idle/0000.png" data-desc="数据层预留位 · 藏经阁开放后接入.">
+              <div class="lock-inner" style="background:#151A28; color:var(--gold);">🔒<span style="font-size:11px; margin-top:4px;">功法</span></div>
+            </div>
+            <div class="orbit-node" style="left:195px; top:275px;" data-name="洪荒凶兽 · 沧溟苍龙" data-img="../../Content/Art/frames/occultisms/124002/idle/0000.png" data-desc="助阵神兽 · 提供高额暴击伤害与最终增伤光环.">
+              <img src="../../Content/Art/icons/pets/115001.png" alt="苍龙">
+            </div>
+          </div>
+
+          <!-- 右半: 玄金命盘十二属 + 选中法相详情 -->
+          <div class="el obs-plate" style="right:48px; top:132px; width:880px; height:800px; padding:34px 38px; z-index:12;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:18px; border-bottom:1px solid var(--gold-line);">
+              <div>
+                <span style="font-size:12px; color:var(--cyan-qi); letter-spacing:3px;">筑基 · 三层剑修</span>
+                <h2 style="font-family:var(--serif); font-size:32px; color:var(--gold-bright); margin-top:4px;">太古玄金命典 · 道体十二属</h2>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:12px; color:var(--text-sec);">综合道行战力</div>
+                <div style="font-family:var(--serif); font-size:36px; font-weight:700; color:var(--gold-bright);">12,480</div>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; margin-top:24px;">
+              <div style="padding:18px; background:rgba(255,255,255,0.03); border:1px solid rgba(213,168,88,0.28);"><div style="font-size:12px; color:var(--text-sec);">攻击力</div><div style="font-family:var(--serif); font-size:28px; color:var(--gold-bright); margin-top:6px;">2,400</div></div>
+              <div style="padding:18px; background:rgba(255,255,255,0.03); border:1px solid rgba(213,168,88,0.28);"><div style="font-size:12px; color:var(--text-sec);">最大气血</div><div style="font-family:var(--serif); font-size:28px; color:var(--cyan-qi); margin-top:6px;">12,000</div></div>
+              <div style="padding:18px; background:rgba(255,255,255,0.03); border:1px solid rgba(213,168,88,0.28);"><div style="font-size:12px; color:var(--text-sec);">护体防御</div><div style="font-family:var(--serif); font-size:28px; color:var(--text-main); margin-top:6px;">860</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">行动速度</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">320</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">暴击率</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">18.5%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">暴击伤害</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">165%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">连击率</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">12.0%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">闪避率</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">8.0%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">击晕率</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">6.5%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">最终增伤</div><div style="font-family:var(--serif); font-size:24px; color:var(--gold-bright); margin-top:4px;">+14%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">最终减伤</div><div style="font-family:var(--serif); font-size:24px; color:var(--cyan-qi); margin-top:4px;">+9%</div></div>
+              <div style="padding:16px 18px; background:rgba(255,255,255,0.02); border:1px solid #283044;"><div style="font-size:12px; color:var(--text-muted);">宗门威望</div><div style="font-family:var(--serif); font-size:24px; margin-top:4px;">2,140</div></div>
+            </div>
+
+            <div style="margin-top:28px; padding:22px 24px; background:linear-gradient(90deg, rgba(62,209,186,0.08), rgba(213,168,88,0.06)); border:1px solid var(--gold-line); display:flex; align-items:center; justify-content:space-between; gap:24px;">
+              <div>
+                <div style="font-family:var(--serif); font-size:20px; color:var(--gold-bright);" id="obsNodeTitle">◆ 本命灵宠 · 涂山白狐</div>
+                <div style="font-size:14px; color:var(--text-sec); margin-top:8px; line-height:1.6;" id="obsNodeDesc">主动追击型灵宠 · 速度 260, 每次主角出剑后有60%概率协战释放九尾妖火.</div>
+              </div>
+              <button class="btn-gold" style="width:180px; height:48px; flex:0 0 auto;" data-goto="challenge">前往镇妖编队</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== VIEW 3: 秘境备战 (左镇妖石碑塔 + 中宿命对峙裂隙 + 底玄金六槽) ==================== -->
+        <div class="view" id="view-challenge">
+          <!-- 左: 镇妖塔层碑 -->
+          <div class="el obs-plate" style="left:42px; top:132px; width:420px; height:790px; padding:26px; z-index:12;">
+            <div class="obs-title">九幽镇妖碑林</div>
+            <div id="obsTowerList">
+              <div class="stele-item" data-boss="竹海剑傀" data-pwr="9,800"><div style="font-family:var(--serif); font-size:18px; color:var(--text-main);">第壹层 · 迷雾竹海</div><div style="font-size:12px; color:var(--cyan-qi); margin-top:4px;">已镇压 · 推荐 9,800</div></div>
+              <div class="stele-item selected" data-boss="孔雀明王法相" data-pwr="12,100"><div style="font-family:var(--serif); font-size:18px; color:var(--gold-bright);">第贰层 · 寒潭明王坛</div><div style="font-size:12px; color:var(--crimson); margin-top:4px;">当前镇守 · 推荐 12,100</div></div>
+              <div class="stele-item" data-boss="焚天赤炎雀" data-pwr="15,600"><div style="font-family:var(--serif); font-size:18px; color:var(--text-main);">第叁层 · 赤岩魔渊</div><div style="font-size:12px; color:var(--gold); margin-top:4px;">凶险越级 · 推荐 15,600</div></div>
+              <div class="stele-item" style="opacity:0.45;"><div style="font-family:var(--serif); font-size:18px;">第肆层 · 幽泉冥殿</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">封印未解 · 需 21,000</div></div>
+              <div class="stele-item" style="opacity:0.45;"><div style="font-family:var(--serif); font-size:18px;">第伍层 · 太虚魔阙</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">封印未解 · 需 30,000</div></div>
+            </div>
+          </div>
+
+          <!-- 右上: 宿命对峙舞台 -->
+          <div class="el obs-plate" style="left:492px; right:42px; top:132px; height:490px; z-index:12; overflow:hidden;">
+            <svg class="el" style="inset:0; width:100%; height:100%;" viewBox="0 0 1386 490">
+              <defs>
+                <linearGradient id="vsSlash" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#3ED1BA" stop-opacity="0.12"/>
+                  <stop offset="49%" stop-color="#0E121B" stop-opacity="0.2"/>
+                  <stop offset="50%" stop-color="#F4D794" stop-opacity="0.85"/>
+                  <stop offset="51%" stop-color="#DC4437" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#DC4437" stop-opacity="0.14"/>
+                </linearGradient>
+              </defs>
+              <rect width="1386" height="490" fill="url(#vsSlash)"/>
+              <line x1="740" y1="0" x2="646" y2="490" stroke="#F4D794" stroke-width="3"/>
+            </svg>
+
+            <!-- 我方立绘 -->
+            <img src="../../Content/Art/frames/players/140501/idle/0000.png" alt="我方" class="el float-dark" style="left:165px; top:95px; width:290px; height:290px; object-fit:contain;">
+            <div class="el" style="left:48px; top:38px;">
+              <div style="font-size:13px; color:var(--cyan-qi);">我方主阵 · 先手速度 320</div>
+              <div style="font-family:var(--serif); font-size:34px; color:var(--text-main); font-weight:700;">无名剑修</div>
+              <div style="font-family:var(--serif); font-size:24px; color:var(--cyan-qi); margin-top:4px;">道行 12,480</div>
+            </div>
+
+            <!-- 中央交锋印 -->
+            <div class="el" style="left:645px; top:195px; width:96px; height:96px; transform:rotate(45deg); background:#181210; border:2.5px solid var(--gold-bright); display:flex; align-items:center; justify-content:center; box-shadow:0 0 34px rgba(244,215,148,0.5);">
+              <span style="transform:rotate(-45deg); font-family:var(--serif); font-size:30px; font-weight:700; color:var(--gold-bright);">对决</span>
+            </div>
+
+            <!-- 敌方妖王立绘 -->
+            <img src="../../Content/Art/frames/occultisms/124002/idle/0000.png" alt="妖王" class="el" style="right:135px; top:48px; width:380px; height:380px; object-fit:contain; transform:scaleX(-1); filter:drop-shadow(0 0 28px rgba(220,68,55,0.45));">
+            <div class="el" style="right:48px; top:38px; text-align:right;">
+              <div style="font-size:13px; color:var(--crimson);">镇守妖王 · 速度 210</div>
+              <div style="font-family:var(--serif); font-size:34px; color:var(--gold-bright); font-weight:700;" id="obsChalBoss">孔雀明王法相</div>
+              <div style="font-family:var(--serif); font-size:24px; color:var(--crimson); margin-top:4px;">凶威 <span id="obsChalPwr">12,100</span></div>
+            </div>
+          </div>
+
+          <!-- 右下: 玄金六槽战备台 -->
+          <div class="el obs-plate" style="left:492px; right:42px; top:646px; height:276px; padding:24px 32px; z-index:12;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div class="obs-title" style="border:0; margin:0; padding:0;">玄金战备六槽 · 灵宠 2 / 神通招式 4</div>
+              <span style="font-size:13px; color:var(--text-sec);">消耗体力 12 · 预计 6 回合斩首</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:18px; margin-top:20px;">
+              <div style="display:flex; gap:14px; flex:1;">
+                <div style="width:155px; height:148px; background:#141A28; border:1.5px solid var(--cyan-qi); padding:12px; text-align:center;">
+                  <img src="../../Content/Art/icons/pets/111001.png" alt="" style="width:68px; height:68px; border-radius:8px;">
+                  <div style="font-family:var(--serif); font-size:15px; margin-top:8px;">涂山白狐</div><div style="font-size:11px; color:var(--cyan-qi);">主灵宠</div>
+                </div>
+                <div style="width:155px; height:148px; background:#141A28; border:1.5px solid var(--cyan-qi); padding:12px; text-align:center;">
+                  <img src="../../Content/Art/icons/pets/115003.png" alt="" style="width:68px; height:68px; border-radius:8px;">
+                  <div style="font-family:var(--serif); font-size:15px; margin-top:8px;">焚天朱雀</div><div style="font-size:11px; color:var(--cyan-qi);">助阵宠</div>
+                </div>
+                <div style="width:155px; height:148px; background:#141A28; border:1.5px solid var(--gold); padding:12px; text-align:center;">
+                  <img src="../../Content/Art/icons/occultisms/121004.png" alt="" style="width:68px; height:68px; border-radius:8px;">
+                  <div style="font-family:var(--serif); font-size:15px; margin-top:8px;">玄羽御风</div><div style="font-size:11px; color:var(--gold);">神通</div>
+                </div>
+                <div style="width:155px; height:148px; background:#141A28; border:1.5px solid var(--gold); padding:12px; text-align:center;">
+                  <img src="../../Content/Art/icons/occultisms/122001.png" alt="" style="width:68px; height:68px; border-radius:8px;">
+                  <div style="font-family:var(--serif); font-size:15px; margin-top:8px;">五谷回春</div><div style="font-size:11px; color:var(--gold);">精怪</div>
+                </div>
+                <div style="width:155px; height:148px; background:#141A28; border:1.5px solid var(--gold); padding:12px; text-align:center;">
+                  <img src="../../Content/Art/icons/occultisms/123002.png" alt="" style="width:68px; height:68px; border-radius:8px;">
+                  <div style="font-family:var(--serif); font-size:15px; margin-top:8px;">断岳剑诀</div><div style="font-size:11px; color:var(--gold);">绝技</div>
+                </div>
+                <div style="width:130px; height:148px; border:1.5px dashed #3B4256; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:13px;">＋ 空槽</div>
+              </div>
+              <button class="btn-gold crimson" style="width:220px; height:68px; font-size:20px;" data-goto="battle">破阵斩妖</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== VIEW 4: 演武实景 HUD (PC 动作向: 顶置剑脊序轨 + 底置左右斜切玄金装甲槽, 上半屏全净空!) ==================== -->
+        <div class="view" id="view-battle">
+          <!-- 顶部中央: 剑脊行动序轨 (不挡两侧天空, 让大型 Boss 光轮完整呈现) -->
+          <div class="el obs-plate" style="left:530px; top:24px; width:860px; height:106px; padding:12px 32px; z-index:22;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; color:var(--text-sec); letter-spacing:2px;">◆ 剑脊行动队列 (ActionQueue · 10,000 路程)</span>
+              <span style="font-family:var(--serif); font-size:18px; color:var(--gold-bright);">第 <b style="font-size:26px;" id="obsRound">01</b> / 30 回合 · <span id="obsBattleState" style="color:var(--cyan-qi);">待命</span></span>
+            </div>
+            <div style="position:relative; height:56px; margin-top:4px;">
+              <!-- 剑脊金线 -->
+              <div style="position:absolute; left:20px; right:20px; top:42px; height:3px; background:linear-gradient(90deg, #28334A 0%, #3ED1BA 65%, #F4D794 100%);"></div>
+              <div class="sword-node active-turn" id="sq0" style="left:86%;"><img src="../../Content/Art/frames/players/140501/idle/0000.png" alt=""></div>
+              <div class="sword-node" id="sq1" style="left:65%;"><img src="../../Content/Art/icons/pets/111001.png" alt=""></div>
+              <div class="sword-node foe" id="sq2" style="left:46%;"><img src="../../Content/Art/icons/occultisms/124002.png" alt=""></div>
+              <div class="sword-node foe" id="sq3" style="left:25%;"><img src="../../Content/Art/icons/pets/116001.png" alt=""></div>
+            </div>
+          </div>
+
+          <!-- 左上返回小钮 -->
+          <button class="el btn-gold dark" style="left:36px; top:32px; width:136px; height:42px; font-size:14px; z-index:24;" data-goto="home">◀ 归返洞府</button>
+
+          <!-- 全开阔暗夜神龛演武舞台 -->
+          <div class="el" style="left:80px; right:80px; top:135px; bottom:190px; z-index:8; pointer-events:none;">
+            <svg class="el" style="left:130px; bottom:0; width:1500px; height:220px;" viewBox="0 0 1500 220">
+              <ellipse cx="750" cy="145" rx="690" ry="64" fill="rgba(213,168,88,0.05)" stroke="rgba(213,168,88,0.32)" stroke-width="1.5"/>
+              <ellipse cx="380" cy="145" rx="200" ry="34" fill="rgba(62,209,186,0.12)"/>
+              <ellipse cx="1120" cy="145" rx="220" ry="38" fill="rgba(220,68,55,0.15)"/>
+            </svg>
+
+            <div class="el" id="obsSkillBanner" style="left:530px; top:36px; width:700px; text-align:center; font-family:var(--serif); font-size:36px; font-weight:700; color:var(--gold-bright); letter-spacing:8px; text-shadow:0 0 24px rgba(244,215,148,0.65);">
+              ✦ 玄 冥 斩 龙 剑 ✦
+            </div>
+            <div class="el" id="obsDmgBanner" style="left:980px; top:195px; width:360px; text-align:center; font-family:var(--serif); font-size:56px; font-weight:700; color:#FF6A59; text-shadow:0 0 28px rgba(220,68,55,0.85);">
+              -2,480
+            </div>
+
+            <img class="el float-dark" src="../../Content/Art/frames/players/140501/idle/0000.png" alt="我方"
+              style="left:330px; bottom:68px; width:280px; height:280px; object-fit:contain; filter:drop-shadow(0 0 26px rgba(62,209,186,0.35));">
+            <img class="el float-dark" src="../../Content/Art/frames/pets/111001/stand/0000.png" alt="白狐"
+              style="left:175px; bottom:46px; width:175px; height:175px; object-fit:contain; animation-delay:-1.3s;">
+
+            <img class="el" src="../../Content/Art/frames/occultisms/124002/idle/0000.png" alt="孔雀明王"
+              style="right:260px; bottom:42px; width:415px; height:415px; object-fit:contain; transform:scaleX(-1); filter:drop-shadow(0 0 34px rgba(220,68,55,0.45));">
+            <img class="el float-dark" src="../../Content/Art/icons/pets/116001.png" alt="紫麟"
+              style="right:125px; bottom:66px; width:132px; height:132px; border-radius:16px; border:2px solid var(--crimson);">
+          </div>
+
+          <!-- 底部左侧: 我方主角+灵宠斜切玄金装甲槽 -->
+          <div class="el obs-plate" style="left:36px; bottom:28px; width:580px; height:146px; padding:18px 24px; z-index:22;">
+            <div style="display:flex; align-items:center; gap:16px;">
+              <img src="../../Content/Art/frames/players/140501/idle/0000.png" alt="" style="width:82px; height:82px; background:#182131; border:2px solid var(--cyan-qi); object-fit:contain;">
+              <div style="flex:1;">
+                <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                  <span style="font-family:var(--serif); font-size:22px; font-weight:700; color:var(--gold-bright);">无名剑修</span>
+                  <span style="font-family:var(--serif); font-size:16px; color:var(--cyan-qi);" id="obsAllyHpTxt">12,000 / 12,000</span>
+                </div>
+                <div style="font-size:12px; color:var(--text-sec); margin:5px 0 9px;">攻 2,400 · 防 860 · 速 320</div>
+                <div class="armor-bar"><div class="armor-fill" id="obsAllyBar" style="width:100%;"></div></div>
+              </div>
+              <div style="border-left:1px solid #2B3347; padding-left:14px; text-align:center;">
+                <img src="../../Content/Art/icons/pets/111001.png" alt="" style="width:52px; height:52px; border:1.5px solid var(--gold); border-radius:6px;">
+                <div style="font-size:12px; color:var(--gold-bright); margin-top:4px;">涂山白狐</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部中央: 演武操控盘 -->
+          <div class="el obs-plate" style="left:642px; bottom:28px; width:636px; height:96px; display:flex; align-items:center; justify-content:center; gap:12px; padding:0 18px; z-index:22;">
+            <button class="btn-gold crimson" style="width:156px; height:50px;" id="obsBtnStart">开战</button>
+            <button class="btn-gold dark" style="width:112px; height:50px; font-size:15px;" id="obsBtnPause">暂停</button>
+            <button class="btn-gold dark" style="width:120px; height:50px; font-size:15px;" id="obsBtnSpeed">×1 倍速</button>
+            <button class="btn-gold dark" style="width:106px; height:50px; font-size:15px;" id="obsBtnAbort">中止</button>
+            <button class="btn-gold" style="width:96px; height:50px; font-size:15px;" id="obsBtnLog">战报</button>
+          </div>
+
+          <!-- 底部右侧: 敌方妖王+灵兽斜切装甲槽 -->
+          <div class="el obs-plate" style="right:36px; bottom:28px; width:580px; height:146px; padding:18px 24px; z-index:22; border-color:rgba(220,68,55,0.45);">
+            <div style="display:flex; align-items:center; gap:16px;">
+              <div style="border-right:1px solid #3D2528; padding-right:14px; text-align:center;">
+                <img src="../../Content/Art/icons/pets/116001.png" alt="" style="width:52px; height:52px; border:1.5px solid var(--crimson); border-radius:6px;">
+                <div style="font-size:12px; color:#FF9B8E; margin-top:4px;">幽冥紫麟</div>
+              </div>
+              <div style="flex:1; text-align:right;">
+                <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                  <span style="font-family:var(--serif); font-size:16px; color:#FF8577;" id="obsFoeHpTxt">10,500 / 10,500</span>
+                  <span style="font-family:var(--serif); font-size:22px; font-weight:700; color:#FFEBE8;">孔雀明王</span>
+                </div>
+                <div style="font-size:12px; color:var(--text-sec); margin:5px 0 9px;">攻 1,980 · 防 1,120 · 速 210</div>
+                <div class="armor-bar" style="border-color:#6E2822;"><div class="armor-fill foe" id="obsFoeBar" style="width:100%;"></div></div>
+              </div>
+              <img src="../../Content/Art/icons/occultisms/124002.png" alt="" style="width:82px; height:82px; border:2px solid var(--crimson); object-fit:cover;">
+            </div>
+          </div>
+
+          <!-- 悬浮战报黑匣 -->
+          <div class="el obs-plate" id="obsLogPanel" style="display:none; right:36px; bottom:192px; width:520px; height:290px; padding:20px 24px; z-index:28;">
+            <div class="obs-title">演武玄金战报</div>
+            <div id="obsLogList" style="font-size:13px; color:var(--text-sec); line-height:1.85;"></div>
+          </div>
+
+          <!-- 结算遮罩 -->
+          <div class="el" id="obsModal" style="display:none; inset:0; background:rgba(5,6,10,0.78); z-index:40; align-items:center; justify-content:center;">
+            <div class="obs-plate" style="width:560px; padding:42px; text-align:center; border-color:var(--gold-bright);">
+              <div style="font-family:var(--serif); font-size:46px; color:var(--gold-bright); font-weight:700;" id="obsModalTitle">✦ 斩妖大捷 ✦</div>
+              <div style="font-size:15px; color:var(--text-sec); margin-top:12px;" id="obsModalSub">第 06 / 30 回合破敌 · 斩获灵石 ×620</div>
+              <div style="display:flex; justify-content:center; gap:18px; margin-top:30px;">
+                <button class="btn-gold crimson" style="width:180px; height:50px;" id="obsBtnRematch">再度交锋</button>
+                <button class="btn-gold dark" style="width:130px; height:50px;" id="obsBtnCloseModal">收起</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== VIEW 5: 视觉规范页 ==================== -->
+        <div class="view" id="view-spec">
+          <div class="el obs-plate" style="left:64px; right:64px; top:126px; bottom:118px; padding:36px 48px; overflow-y:auto; z-index:15;">
+            <h2 style="font-family:var(--serif); font-size:32px; color:var(--gold-bright);">方案 B · 玄冥鎏金 (暗夜神龛) 视觉与 UMG 落地规范</h2>
+            <p style="font-size:15px; color:var(--text-sec); margin-top:8px; line-height:1.7;">
+              定位<strong>殿堂级暗黑仙侠 PC 质感</strong>: 以玄墨深渊底色承托 Spine 角色边缘光与 GAS 技能粒子特效, 采用<strong>中轴祭坛全屏留景 + 45° 斜切八角鎏金框 + 底置装甲战斗槽</strong>, 与方案 A 的古卷分栏形成极致反差.
+            </p>
+            <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin:24px 0;">
+              <div style="padding:14px; background:#090C14; border:1px solid var(--gold-line);"><div style="height:48px; background:#090C14; border:1px solid #283044; margin-bottom:8px;"></div><b>玄冥深渊 #090C14</b><div style="font-size:12px; color:var(--text-sec);">主背景与演武天幕</div></div>
+              <div style="padding:14px; background:#090C14; border:1px solid var(--gold-line);"><div style="height:48px; background:#F4D794; margin-bottom:8px;"></div><b>鎏金高光 #F4D794</b><div style="font-size:12px; color:var(--text-sec);">篆纹边框、核心数值、剑脊光效</div></div>
+              <div style="padding:14px; background:#090C14; border:1px solid var(--gold-line);"><div style="height:48px; background:#3ED1BA; margin-bottom:8px;"></div><b>幽魄灵青 #3ED1BA</b><div style="font-size:12px; color:var(--text-sec);">我方灵气环、真元气血</div></div>
+              <div style="padding:14px; background:#090C14; border:1px solid var(--gold-line);"><div style="height:48px; background:#DC4437; margin-bottom:8px;"></div><b>业火赤朱 #DC4437</b><div style="font-size:12px; color:var(--text-sec);">镇妖杀伐按钮、敌方凶威</div></div>
+            </div>
+            <div style="font-size:14px; color:var(--text-sec); line-height:1.9; border-top:1px solid var(--gold-line); padding-top:18px;">
+              <b>UMG 2560x1440 关键构图差异</b>:<br>
+              1. <b>洞府零侧栏</b>: 底部居中祭坛导航坞 (1093 x 99 px), 中央 96x96 旋转菱形阵眼直连闭关破境, 画面中央 60% 完全留给 2D Spine 打坐与聚灵阵动画.<br>
+              2. <b>道途星环交互</b>: 6 个出战/预留系统以 60° 极坐标环绕角色骨骼, 告别传统死板列表.<br>
+              3. <b>演武底置装甲槽</b>: 角色与灵宠血条沉入左右下角 (773 x 195 px), 顶部仅保留纤细剑脊序轨, 给《孔雀明王》等巨型背光法相留出完整上半屏演出空间.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    <span><b>构图骨架</b>: 中轴祭坛全屏留景 + 底部菱形阵眼坞 / 道途极坐标法相环 / 演武底置装甲槽+顶置剑脊轨</span>
+    <span><b>交互提示</b>: 点击底部中央「闭关」阵眼冲脉、道途点击 6 枚环绕菱形槽、演武点击「开战/倍速/战报」</span>
+    <span id="scaleTxt" style="margin-left:auto;"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('chromeless') === '1') document.body.classList.add('chromeless');
+
+  var viewport = document.getElementById('viewport');
+  var stageWrap = document.getElementById('stageWrap');
+  function fit() {
+    var pad = document.body.classList.contains('chromeless') ? 0 : 32;
+    var s = Math.min((viewport.clientWidth - pad) / 1920, (viewport.clientHeight - pad) / 1080);
+    stageWrap.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+    var st = document.getElementById('scaleTxt');
+    if (st) st.textContent = '画布缩放 ' + (s * 100).toFixed(1) + '%';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  var titles = { home: '玄冥聚灵坛', path: '太古法相坛', challenge: '九幽镇妖碑', battle: '玄冥演武场', spec: '玄金营造典' };
+  function switchView(v) {
+    if (!titles[v]) return;
+    document.querySelectorAll('.view').forEach(function (el) { el.classList.remove('on'); });
+    document.getElementById('view-' + v).classList.add('on');
+    document.querySelectorAll('.top-tab, .dock-item').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.view === v);
+    });
+    document.getElementById('obsViewTitle').textContent = titles[v];
+    var inBattle = (v === 'battle');
+    document.getElementById('obsTopLeft').style.display = inBattle ? 'none' : 'flex';
+    document.getElementById('obsTopRight').style.display = inBattle ? 'none' : 'flex';
+    document.getElementById('altarDock').style.display = inBattle ? 'none' : 'flex';
+  }
+
+  document.querySelectorAll('[data-view]').forEach(function (el) {
+    el.addEventListener('click', function () { switchView(el.dataset.view); });
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (el) {
+    el.addEventListener('click', function () { switchView(el.dataset.goto); });
+  });
+  window.addEventListener('message', function (ev) {
+    if (ev.data && ev.data.type === 'setView') switchView(ev.data.view);
+  });
+  if (params.get('view')) switchView(params.get('view'));
+
+  var exp = 4850;
+  document.getElementById('btnDockCultivate').addEventListener('click', function () {
+    exp = Math.min(7820, exp + 650);
+    var pct = Math.round((exp / 7820) * 100);
+    document.getElementById('obsExpTxt').textContent = exp.toLocaleString('en-US');
+    document.getElementById('dockPct').textContent = pct + '%';
+    document.getElementById('obsQiArc').setAttribute('stroke-dasharray', Math.round(14.45 * pct) + ' 1445');
+  });
+
+  document.getElementById('btnObsClaim').addEventListener('click', function () {
+    this.textContent = '玄匣已启';
+    this.disabled = true;
+    document.getElementById('obsBagVal').textContent = '+0';
+    document.getElementById('obsStone').textContent = '13,320';
+  });
+
+  document.querySelectorAll('.orbit-node').forEach(function (n) {
+    n.addEventListener('click', function () {
+      document.querySelectorAll('.orbit-node').forEach(function (x) { x.classList.remove('selected'); });
+      n.classList.add('selected');
+      document.getElementById('obsPathHero').src = n.dataset.img;
+      document.getElementById('obsNodeTitle').textContent = '◆ ' + n.dataset.name;
+      document.getElementById('obsNodeDesc').textContent = n.dataset.desc;
+    });
+  });
+
+  document.querySelectorAll('#obsTowerList .stele-item[data-boss]').forEach(function (it) {
+    it.addEventListener('click', function () {
+      document.querySelectorAll('#obsTowerList .stele-item').forEach(function (x) { x.classList.remove('selected'); });
+      it.classList.add('selected');
+      document.getElementById('obsChalBoss').textContent = it.dataset.boss;
+      document.getElementById('obsChalPwr').textContent = it.dataset.pwr;
+    });
+  });
+
+  var ally = 12000, foe = 10500, round = 1, paused = false, spIdx = 0, sps = [1, 2, 4], timer = null, step = 0;
+  var logs = ['玄金演武台待命中, 点击底部「开战」推演队列'];
+  var units = [
+    { id: 'sq0', name: '无名剑修', skill: '✦ 玄 冥 斩 龙 剑 ✦', foe: false, dmg: 2560 },
+    { id: 'sq1', name: '涂山白狐', skill: '✦ 幽 狐 噬 魂 火 ✦', foe: false, dmg: 1380 },
+    { id: 'sq2', name: '孔雀明王', skill: '✦ 五 色 神 光 刷 ✦', foe: true, dmg: 1720 },
+    { id: 'sq3', name: '幽冥紫麟', skill: '✦ 黑 煞 踏 雷 ✦', foe: true, dmg: 940 }
+  ];
+  function renderLogs() {
+    document.getElementById('obsLogList').innerHTML = logs.slice(-8).map(function (l) { return '<div>◆ ' + l + '</div>'; }).join('');
+  }
+  renderLogs();
+
+  function tick() {
+    if (paused) return;
+    var u = units[step % 4]; step++;
+    if (step % 4 === 1 && step > 1) round++;
+    document.querySelectorAll('.sword-node').forEach(function (n) { n.classList.remove('active-turn'); });
+    document.getElementById(u.id).classList.add('active-turn');
+    units.forEach(function (it, i) {
+      document.getElementById(it.id).style.left = (it.id === u.id ? 88 : (((i * 21 + step * 19) % 72) + 12)) + '%';
+    });
+    document.getElementById('obsRound').textContent = String(round).padStart(2, '0');
+    document.getElementById('obsSkillBanner').textContent = u.skill;
+    var d = Math.floor(u.dmg * (0.9 + Math.random() * 0.2));
+    document.getElementById('obsDmgBanner').textContent = '-' + d.toLocaleString('en-US');
+    document.getElementById('obsDmgBanner').style.left = u.foe ? '340px' : '980px';
+    if (u.foe) {
+      ally = Math.max(0, ally - d);
+      document.getElementById('obsAllyBar').style.width = Math.round(ally / 120) + '%';
+      document.getElementById('obsAllyHpTxt').textContent = ally.toLocaleString('en-US') + ' / 12,000';
+    } else {
+      foe = Math.max(0, foe - d);
+      document.getElementById('obsFoeBar').style.width = Math.round(foe / 105) + '%';
+      document.getElementById('obsFoeHpTxt').textContent = foe.toLocaleString('en-US') + ' / 10,500';
+    }
+    logs.push('R' + String(round).padStart(2, '0') + ' ' + u.name + ' 释放 ' + u.skill + ' (' + d + ')');
+    renderLogs();
+    if (foe <= 0 || ally <= 0 || round >= 30) {
+      clearInterval(timer); timer = null;
+      document.getElementById('obsBattleState').textContent = foe <= 0 ? '大捷' : '终局';
+      document.getElementById('obsModalTitle').textContent = foe <= 0 ? '✦ 斩妖大捷 ✦' : '✦ 演武终局 ✦';
+      document.getElementById('obsModalSub').textContent = '第 ' + String(round).padStart(2, '0') + ' / 30 回合结算 · 斩获灵石 ×620';
+      document.getElementById('obsModal').style.display = 'flex';
+    }
+  }
+
+  function start() {
+    if (timer) clearInterval(timer);
+    ally = 12000; foe = 10500; round = 1; step = 0; paused = false;
+    document.getElementById('obsAllyBar').style.width = '100%';
+    document.getElementById('obsFoeBar').style.width = '100%';
+    document.getElementById('obsBattleState').textContent = '激战中';
+    document.getElementById('obsModal').style.display = 'none';
+    timer = setInterval(tick, Math.round(1200 / sps[spIdx]));
+  }
+  document.getElementById('obsBtnStart').addEventListener('click', start);
+  document.getElementById('obsBtnRematch').addEventListener('click', start);
+  document.getElementById('obsBtnCloseModal').addEventListener('click', function () { document.getElementById('obsModal').style.display = 'none'; });
+  document.getElementById('obsBtnPause').addEventListener('click', function () { paused = !paused; this.textContent = paused ? '继续' : '暂停'; });
+  document.getElementById('obsBtnSpeed').addEventListener('click', function () {
+    spIdx = (spIdx + 1) % sps.length; this.textContent = '×' + sps[spIdx] + ' 倍速';
+    if (timer) { clearInterval(timer); timer = setInterval(tick, Math.round(1200 / sps[spIdx])); }
+  });
+  document.getElementById('obsBtnAbort').addEventListener('click', function () {
+    if (timer) { clearInterval(timer); timer = null; }
+    document.getElementById('obsModalTitle').textContent = '✦ 主动收剑 ✦';
+    document.getElementById('obsModal').style.display = 'flex';
+  });
+  document.getElementById('obsBtnLog').addEventListener('click', function () {
+    var p = document.getElementById('obsLogPanel');
+    p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  });
+})();
+</script>
+</body>
+</html>

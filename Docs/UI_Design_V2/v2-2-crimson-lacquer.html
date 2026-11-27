@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V2 方案二 · 朱漆错金·鬼市夜宴 (黑红金电影暗黑国潮) - CleanSoftTissue</title>
+<style>
+:root {
+  --lacquer-0: #090607;
+  --lacquer-1: #140C0E;
+  --lacquer-panel: rgba(20, 12, 14, 0.88);
+  --vermilion: #C42B25;
+  --vermilion-glow: #FF4D40;
+  --gold-bright: #F8D885;
+  --gold-mid: #CFA047;
+  --gold-dark: #6E4E1E;
+  --ghost-jade: #3FE3C4;
+  --ivory: #F6ECD9;
+  --muted: #A69586;
+  --serif: "STZhongsong", "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  --sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+html, body { width: 100%; height: 100%; background: #050304; color: var(--ivory); font-family: var(--sans); overflow: hidden; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+body.chromeless .topbar { display: none !important; }
+
+.topbar {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 18px;
+  background: #110A0B; border-bottom: 1px solid #3C1E1C; z-index: 50;
+}
+.brand { font-family: var(--serif); font-size: 14px; color: #C2A899; letter-spacing: 1px; }
+.brand b { color: var(--gold-bright); }
+.top-pill {
+  border: 1px solid #4A2422; background: #1D1113; color: #C6B2A6;
+  padding: 5px 14px; font-size: 13px; cursor: pointer; transform: skewX(-10deg);
+}
+.top-pill.active { background: var(--vermilion); border-color: var(--gold-bright); color: #FFF; font-weight: 700; }
+.top-back { margin-left: auto; color: var(--gold-bright); font-size: 12px; text-decoration: none; border-bottom: 1px dashed var(--gold-mid); }
+
+.viewport { flex: 1 1 auto; position: relative; overflow: hidden; background: radial-gradient(circle at 50% 45%, #1E0D0F 0%, #050304 100%); }
+.stage-wrap { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center center; }
+
+.stage {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  background:
+    radial-gradient(circle at 52% 38%, rgba(196, 43, 37, 0.28) 0%, rgba(44, 15, 18, 0.55) 38%, #090607 78%);
+  box-shadow: 0 32px 100px rgba(0,0,0,0.92);
+}
+.stage::before {
+  content: ""; position: absolute; inset: 14px;
+  border: 1px solid rgba(248,216,133,0.34);
+  pointer-events: none; z-index: 40;
+}
+#ambientCanvas { position: absolute; inset: 0; pointer-events: none; z-index: 36; }
+
+/* ==================== 左侧四主按钮: 斜切朱漆夜宴灯笼柱 ==================== */
+.lantern-rail {
+  position: absolute; left: 26px; top: 34px; bottom: 34px; width: 126px; z-index: 32;
+  display: flex; flex-direction: column; align-items: center;
+}
+.lantern-pole {
+  position: absolute; left: 60px; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, transparent, var(--gold-mid) 15%, var(--gold-bright) 50%, var(--gold-mid) 85%, transparent);
+}
+.crest-seal {
+  position: relative; z-index: 2; width: 76px; height: 76px; margin-bottom: 34px;
+  background: radial-gradient(circle, #D12F29 0%, #5B0F0E 100%);
+  border: 2px solid var(--gold-bright); transform: rotate(45deg);
+  box-shadow: 0 0 28px rgba(255,77,64,0.55);
+  display: flex; align-items: center; justify-content: center;
+}
+.crest-seal span { transform: rotate(-45deg); font-family: var(--serif); font-size: 26px; font-weight: 900; color: var(--gold-bright); }
+
+.lantern-btn {
+  position: relative; z-index: 2; width: 106px; height: 152px; margin-bottom: 22px; cursor: pointer;
+  background: linear-gradient(155deg, rgba(28,15,18,0.95) 0%, rgba(12,7,9,0.96) 100%);
+  border: 1.5px solid rgba(207,160,71,0.45);
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: #BFA898; transition: all 0.18s;
+}
+.lantern-btn:hover { transform: translateX(8px); border-color: var(--gold-bright); color: #FFF; }
+.lantern-btn.active {
+  transform: translateX(16px);
+  background: linear-gradient(155deg, #D93129 0%, #7C1412 100%);
+  border: 2px solid var(--gold-bright); color: #FFF9EC;
+  box-shadow: 0 0 34px rgba(255,77,64,0.58), inset 0 0 16px rgba(248,216,133,0.3);
+}
+.lantern-btn .nav-ico { width: 32px; height: 32px; }
+.lantern-btn .nav-lbl { font-family: var(--serif); font-size: 22px; font-weight: 900; letter-spacing: 4px; }
+.lantern-btn::after {
+  content: ""; position: absolute; bottom: -14px; left: 50%; width: 2px; height: 14px;
+  background: var(--vermilion); opacity: 0.7;
+}
+
+/* 顶栏 */
+.top-bar-hud {
+  position: absolute; left: 178px; right: 40px; top: 28px; height: 68px; z-index: 25;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.title-mark { display: flex; align-items: baseline; gap: 16px; }
+.title-mark h1 { font-family: var(--serif); font-size: 38px; color: var(--gold-bright); letter-spacing: 6px; text-shadow: 0 0 22px rgba(248,216,133,0.35); }
+.title-mark span { font-size: 13px; color: var(--ghost-jade); letter-spacing: 2px; }
+.res-row { display: flex; gap: 14px; }
+.res-gem {
+  padding: 8px 20px; background: rgba(20, 11, 13, 0.9);
+  border: 1px solid rgba(207,160,71,0.5);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted);
+}
+.res-gem b { font-family: var(--serif); font-size: 18px; color: var(--gold-bright); }
+
+.view { display: none; position: absolute; inset: 0; z-index: 12; }
+.view.on { display: block; }
+.el { position: absolute; }
+
+/* 黑漆错金雕板 */
+.lacq-panel {
+  background: var(--lacquer-panel);
+  border: 1.5px solid rgba(207,160,71,0.48);
+  box-shadow: 0 18px 46px rgba(0,0,0,0.78), inset 0 0 24px rgba(196,43,37,0.08);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  backdrop-filter: blur(8px);
+}
+.lacq-hdr {
+  display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 14px;
+  border-bottom: 1px solid rgba(207,160,71,0.32);
+  font-family: var(--serif); font-size: 19px; color: var(--gold-bright); letter-spacing: 3px;
+}
+.lacq-hdr::before { content: ""; width: 8px; height: 8px; background: var(--vermilion-glow); transform: rotate(45deg); box-shadow: 0 0 10px var(--vermilion-glow); }
+
+.btn-lacq {
+  appearance: none; cursor: pointer; font-family: var(--serif); font-weight: 900; letter-spacing: 4px;
+  background: linear-gradient(135deg, #D93129 0%, #801513 100%); color: #FFF8EA;
+  border: 1.5px solid var(--gold-bright); font-size: 18px;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  box-shadow: 0 0 24px rgba(196,43,37,0.45); transition: all 0.14s;
+}
+.btn-lacq:hover { filter: brightness(1.16); box-shadow: 0 0 32px rgba(255,77,64,0.68); }
+.btn-lacq.gold { background: linear-gradient(135deg, #E2B24E 0%, #8A5D1B 100%); color: #160D09; }
+.btn-lacq.dark { background: rgba(24,14,17,0.92); border-color: rgba(207,160,71,0.4); color: var(--ivory); box-shadow: none; }
+
+.rar-tag { font-family: var(--serif); font-size: 11px; font-weight: 900; padding: 2px 8px; }
+.rar-tag.rar-gold { background: linear-gradient(90deg, #F6D27B, #C98B22); color: #180D08; }
+.rar-tag.rar-jade { background: #1D7563; color: #E4FFF7; }
+.rar-tag.rar-blue { background: #22546A; color: #E4F7FF; }
+
+@keyframes floatNight { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes popFloat { 0% { opacity: 0; transform: translateY(16px) scale(0.8); } 25% { opacity: 1; transform: translateY(-10px) scale(1.1); } 100% { opacity: 0; transform: translateY(-48px) scale(1); } }
+.float-night { animation: floatNight 3.6s ease-in-out infinite; }
+.spin-slow { animation: spinSlow 60s linear infinite; transform-origin: 360px 360px; }
+.qi-burst { opacity: 0; pointer-events: none; font-family: var(--serif); font-size: 28px; color: var(--gold-bright); text-shadow: 0 0 18px var(--vermilion-glow); }
+.qi-burst.pop { animation: popFloat 1.1s ease-out forwards; }
+
+/* 仙途装备/功法/灵宠 */
+.eq-slot {
+  display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer;
+  background: rgba(26,15,18,0.88); border: 1px solid rgba(207,160,71,0.35);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: all 0.14s;
+}
+.eq-slot:hover { border-color: var(--gold-bright); background: rgba(45,20,24,0.92); }
+.eq-slot.selected { border-color: var(--vermilion-glow); background: linear-gradient(90deg, rgba(196,43,37,0.32), rgba(26,15,18,0.95)); box-shadow: 0 0 22px rgba(196,43,37,0.35); }
+.eq-ico { width: 52px; height: 52px; flex: 0 0 auto; border: 1.5px solid var(--gold-mid); padding: 6px; background: #10090B; color: var(--gold-bright); }
+.eq-meta { flex: 1; min-width: 0; }
+.eq-slot-lbl { font-size: 11px; color: var(--muted); }
+.eq-slot-lbl em { font-style: normal; color: var(--vermilion-glow); font-weight: 700; margin-left: 6px; }
+.eq-name { font-family: var(--serif); font-size: 17px; color: var(--ivory); margin-top: 2px; }
+.eq-stat { font-size: 12px; color: var(--ghost-jade); margin-top: 2px; }
+
+.mini-card {
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(207,160,71,0.28); transition: all 0.14s;
+}
+.mini-card:hover { border-color: var(--gold-bright); }
+.mini-card.selected { border-color: var(--vermilion-glow); background: rgba(196,43,37,0.2); }
+.mini-svg, .mini-img { width: 52px; height: 52px; flex: 0 0 auto; border: 1.5px solid var(--gold-mid); background: #140B0D; color: var(--gold-bright); padding: 4px; object-fit: cover; }
+.mini-img { padding: 0; }
+.mini-sub { font-size: 11px; color: var(--gold-mid); }
+.mini-name { font-family: var(--serif); font-size: 16px; color: var(--ivory); }
+.mini-desc { font-size: 12px; color: var(--muted); }
+
+.stat-pill { display: flex; justify-content: space-between; padding: 8px 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(207,160,71,0.2); font-size: 13px; color: var(--muted); }
+.stat-pill b { font-family: var(--serif); font-size: 16px; color: var(--ivory); }
+.stat-pill.hi { border-color: var(--gold-mid); background: rgba(196,43,37,0.16); }
+.stat-pill.hi b { color: var(--gold-bright); }
+
+.insp-bar {
+  display: flex; align-items: center; gap: 18px; padding: 16px 26px;
+  background: linear-gradient(90deg, rgba(196,43,37,0.24), rgba(18,10,12,0.95));
+  border: 1.5px solid var(--gold-mid);
+}
+.insp-t { font-family: var(--serif); font-size: 19px; color: var(--gold-bright); }
+.insp-t span { font-family: var(--sans); font-size: 13px; color: var(--ghost-jade); margin-left: 12px; }
+.insp-d { font-size: 13px; color: #D4C1B2; margin-top: 4px; }
+
+/* 战斗玩法 */
+.bmode-switch { display: flex; gap: 10px; }
+.bmode-btn {
+  padding: 8px 22px; font-family: var(--serif); font-size: 16px; cursor: pointer;
+  background: rgba(20,12,14,0.9); border: 1px solid var(--gold-dark); color: var(--muted);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.bmode-btn.active { background: var(--vermilion); border-color: var(--gold-bright); color: #FFF; font-weight: 700; }
+
+.slot-card {
+  padding: 14px 12px; text-align: center; cursor: pointer;
+  background: rgba(26,15,18,0.9); border: 1px solid rgba(207,160,71,0.35); transition: all 0.14s;
+}
+.slot-card.focus-slot { border-color: var(--gold-bright); background: rgba(196,43,37,0.24); box-shadow: 0 0 22px rgba(255,77,64,0.3); }
+.slot-role { display: inline-block; font-size: 11px; padding: 2px 8px; background: var(--vermilion); color: #FFF; margin-bottom: 8px; }
+.slot-card img, .slot-svg { width: 76px; height: 76px; margin: 0 auto; border: 1.5px solid var(--gold-mid); display: block; object-fit: cover; background: #140B0D; }
+.slot-svg { color: var(--gold-bright); padding: 8px; }
+.slot-nm { font-family: var(--serif); font-size: 16px; color: var(--ivory); margin-top: 8px; }
+.slot-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.prep-tab {
+  padding: 9px 22px; font-family: var(--serif); font-size: 17px; cursor: pointer;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(207,160,71,0.3); color: var(--muted);
+}
+.prep-tab.active { background: var(--vermilion); border-color: var(--gold-bright); color: #FFF; font-weight: 700; }
+
+.pool-card {
+  display: flex; align-items: center; gap: 14px; padding: 13px 16px; cursor: pointer; position: relative;
+  background: rgba(24,14,17,0.88); border: 1px solid rgba(207,160,71,0.28); transition: all 0.14s;
+}
+.pool-card:hover { border-color: var(--gold-bright); }
+.pool-card.equipped { border-color: var(--vermilion-glow); background: rgba(196,43,37,0.22); }
+.eq-ribbon { position: absolute; right: 10px; top: 0; padding: 2px 9px; background: var(--gold-bright); color: #160A09; font-family: var(--serif); font-size: 11px; font-weight: 900; }
+.pool-img, .pool-svg { width: 66px; height: 66px; flex: 0 0 auto; border: 1.5px solid var(--gold-mid); background: #12090B; object-fit: cover; }
+.pool-svg { color: var(--gold-bright); padding: 6px; }
+.pool-top { display: flex; align-items: center; gap: 8px; }
+.pool-top b { font-family: var(--serif); font-size: 17px; color: var(--ivory); }
+.pool-sub { font-size: 12px; color: var(--ghost-jade); margin-top: 3px; }
+.pool-desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+
+/* 实战顶置错金剑脊队列 + 斩击特效 */
+.q-actor {
+  position: absolute; top: 20px; width: 48px; height: 48px; transform: translateX(-50%) rotate(45deg);
+  border: 2px solid var(--ghost-jade); background: #130B0D; overflow: hidden; transition: left 0.35s ease, transform 0.2s;
+}
+.q-actor.foe { border-color: var(--vermilion-glow); }
+.q-actor.active-turn { transform: translateX(-50%) rotate(45deg) scale(1.24); border-color: var(--gold-bright); box-shadow: 0 0 24px rgba(248,216,133,0.85); z-index: 8; }
+.q-actor img { width: 140%; height: 140%; position: absolute; left: -20%; top: -20%; transform: rotate(-45deg); object-fit: cover; }
+
+@keyframes slashFlash { 0% { opacity: 0; transform: scale(0.5) rotate(-18deg); } 30% { opacity: 1; transform: scale(1.18); } 100% { opacity: 0; transform: scale(1.35) rotate(6deg); } }
+.slash-vfx { position: absolute; width: 360px; height: 220px; opacity: 0; pointer-events: none; z-index: 26; color: var(--vermilion-glow); filter: drop-shadow(0 0 24px var(--gold-bright)); }
+.slash-vfx.on-foe { right: 200px; top: 190px; }
+.slash-vfx.on-ally { left: 260px; top: 210px; }
+.slash-vfx.play { animation: slashFlash 0.45s ease-out forwards; }
+
+.dmg-float {
+  position: absolute; font-family: var(--serif); font-size: 64px; font-weight: 900;
+  color: var(--gold-bright); text-shadow: 0 0 28px var(--vermilion-glow), 3px 3px 0 #1A0808;
+  opacity: 0; pointer-events: none; z-index: 28;
+}
+.dmg-float.foe-hit { right: 240px; top: 130px; }
+.dmg-float.ally-hit { left: 320px; top: 160px; }
+.dmg-float.pop { animation: popFloat 0.95s ease-out forwards; }
+
+/* 图鉴 */
+.codex-tab {
+  padding: 9px 26px; font-family: var(--serif); font-size: 18px; cursor: pointer;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(207,160,71,0.35); color: var(--muted);
+}
+.codex-tab.active { background: var(--vermilion); border-color: var(--gold-bright); color: #FFF; font-weight: 900; box-shadow: 0 0 18px rgba(196,43,37,0.5); }
+
+.cdx-card {
+  position: relative; height: 220px; padding: 10px; cursor: pointer;
+  background: linear-gradient(180deg, #1E1215 0%, #10080A 100%);
+  border: 1.5px solid rgba(207,160,71,0.4);
+  display: flex; flex-direction: column; justify-content: space-between; transition: all 0.15s;
+}
+.cdx-card.rar-gold { border-color: var(--gold-bright); box-shadow: inset 0 0 16px rgba(248,216,133,0.12); }
+.cdx-card:hover { transform: translateY(-5px); }
+.cdx-card.selected { border-color: var(--vermilion-glow); box-shadow: 0 0 26px rgba(255,77,64,0.45); background: linear-gradient(180deg, #3D1617 0%, #150A0B 100%); }
+.cdx-rar { position: absolute; left: 8px; top: 8px; z-index: 4; padding: 2px 7px; font-family: var(--serif); font-size: 11px; font-weight: 900; background: #0C0708; color: var(--gold-bright); border: 1px solid var(--gold-mid); }
+.cdx-art-wrap { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; margin: 4px 0 8px; background: radial-gradient(circle, rgba(196,43,37,0.18), rgba(10,6,7,0.85)); }
+.cdx-img { width: 100%; height: 100%; object-fit: cover; }
+.cdx-svg { width: 84px; height: 84px; color: var(--gold-bright); }
+.cdx-card.locked .cdx-img, .cdx-card.locked .cdx-svg { filter: brightness(0) opacity(0.65); }
+.cdx-lock-ico { position: absolute; width: 46px; height: 46px; color: var(--vermilion-glow); filter: drop-shadow(0 0 12px var(--vermilion-glow)); }
+.cdx-nameplate { background: rgba(196,43,37,0.22); border-top: 1px solid rgba(207,160,71,0.35); color: var(--ivory); text-align: center; padding: 5px; font-family: var(--serif); font-size: 15px; letter-spacing: 2px; }
+
+.cdx-stage-top { display: flex; justify-content: space-between; align-items: center; }
+.cdx-bonus { font-size: 13px; color: var(--ghost-jade); border: 1px solid rgba(63,227,196,0.4); padding: 4px 12px; }
+.cdx-hero-frame { height: 410px; display: flex; align-items: center; justify-content: center; margin: 12px 0; background: radial-gradient(circle, rgba(196,43,37,0.26) 0%, rgba(12,7,9,0) 68%); }
+.cdx-big-img { width: 390px; height: 410px; object-fit: contain; filter: drop-shadow(0 0 28px rgba(255,77,64,0.38)); animation: floatNight 3.8s ease-in-out infinite; }
+.cdx-big-img.sil { filter: brightness(0) opacity(0.75) drop-shadow(0 0 18px rgba(255,77,64,0.55)); }
+.cdx-big-svg { width: 240px; height: 240px; color: var(--gold-bright); }
+.cdx-big-svg.sil { opacity: 0.3; }
+.cdx-title-row { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(207,160,71,0.35); padding-bottom: 10px; }
+.cdx-title-row h3 { font-family: var(--serif); font-size: 34px; color: var(--gold-bright); letter-spacing: 3px; }
+.cdx-title-row span { font-size: 14px; color: var(--ghost-jade); }
+.cdx-lore { font-family: var(--serif); font-size: 15px; color: #DFCBB8; line-height: 1.75; margin: 14px 0; }
+.cdx-skill-box { padding: 14px 18px; background: rgba(196,43,37,0.14); border-left: 3px solid var(--gold-bright); }
+.cdx-skill-box b { color: var(--gold-bright); font-size: 15px; display: block; margin-bottom: 5px; }
+.cdx-skill-box p { font-size: 13px; color: #D4C1B2; line-height: 1.65; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><b>V2 方案二 · 朱漆错金·鬼市夜宴</b> / 赤月宫灯 + 黑漆错金 + 左侧斜切朱漆灯笼柱</div>
+    <button class="top-pill active" data-view="home">1. 洞府</button>
+    <button class="top-pill" data-view="loadout">2. 装备·功法·灵宠</button>
+    <button class="top-pill" data-view="battle">3. 战斗玩法(布阵+实战)</button>
+    <button class="top-pill" data-view="codex">4. 山海图鉴</button>
+    <a class="top-back" href="./index.html">返回 V2 四方案总览对比台 ↗</a>
+    <span id="scaleTxt" style="font-size:11px; color:#9E867B; margin-left:12px;"></span>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage">
+        <!-- 夜宴赤月、飞檐剪影、朱红宫灯背景 SVG -->
+        <svg class="el" style="inset:0; width:1920px; height:1080px; pointer-events:none; z-index:1;" viewBox="0 0 1920 1080">
+          <defs>
+            <radialGradient id="redMoon" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#E6392E" stop-opacity="0.72"/>
+              <stop offset="68%" stop-color="#8C1814" stop-opacity="0.34"/>
+              <stop offset="100%" stop-color="#090607" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="lanternHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FF6D4A" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#090607" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- 巨型赤月与金缮斜切线 -->
+          <circle cx="980" cy="400" r="320" fill="url(#redMoon)"/>
+          <circle cx="980" cy="400" r="240" fill="none" stroke="rgba(248,216,133,0.22)" stroke-width="1.5"/>
+          <line x1="220" y1="1080" x2="1780" y2="120" stroke="rgba(248,216,133,0.14)" stroke-width="1.5"/>
+          <!-- 右上悬挂红灯笼 -->
+          <circle cx="1740" cy="190" r="140" fill="url(#lanternHalo)"/>
+          <line x1="1740" y1="0" x2="1740" y2="145" stroke="#CFA047" stroke-width="2"/>
+          <rect x="1714" y="145" width="52" height="72" rx="18" fill="#C42B25" stroke="#F8D885" stroke-width="2"/>
+          <line x1="1740" y1="217" x2="1740" y2="265" stroke="#FF4D40" stroke-width="3"/>
+          <!-- 远景楼阁飞檐暗影 -->
+          <path d="M120,900 L380,820 L690,890 L1080,800 L1520,880 L1920,760 L1920,1080 L120,1080 Z" fill="#0D0809"/>
+        </svg>
+        <canvas id="ambientCanvas"></canvas>
+
+        <!-- ==================== 左侧四主按钮: 斜切朱漆灯笼柱 ==================== -->
+        <div class="lantern-rail">
+          <div class="lantern-pole"></div>
+          <div class="crest-seal"><span>夜</span></div>
+          <div class="lantern-btn active" data-view="home">
+            <div class="nav-ico" data-nav-icon="home"></div>
+            <div class="nav-lbl">洞府</div>
+          </div>
+          <div class="lantern-btn" data-view="loadout">
+            <div class="nav-ico" data-nav-icon="loadout"></div>
+            <div class="nav-lbl">仙途</div>
+          </div>
+          <div class="lantern-btn" data-view="battle">
+            <div class="nav-ico" data-nav-icon="battle"></div>
+            <div class="nav-lbl">演武</div>
+          </div>
+          <div class="lantern-btn" data-view="codex">
+            <div class="nav-ico" data-nav-icon="codex"></div>
+            <div class="nav-lbl">图鉴</div>
+          </div>
+        </div>
+
+        <!-- 顶栏 -->
+        <div class="top-bar-hud">
+          <div class="title-mark">
+            <h1 id="hdrTitle">赤月聚灵夜坛</h1>
+            <span id="hdrSub">◆ 太清剑修 · 筑基三层 · 鬼市赤灯长明</span>
+          </div>
+          <div class="res-row">
+            <div class="res-gem">灵石<b id="globalStone">12,480</b></div>
+            <div class="res-gem">妖丹<b style="color:#FF6D5A;">36</b></div>
+            <div class="res-gem">灵材<b style="color:var(--ghost-jade);">214</b></div>
+            <div class="res-gem" style="border-color:var(--gold-bright);">道行<b>12,480</b></div>
+          </div>
+        </div>
+
+        <!-- ==================== PAGE 1: 洞府 (全屏赤月夜坛留景 + 左右轻悬错金翼) ==================== -->
+        <div class="view on" id="view-home">
+          <!-- 中轴全屏聚灵坛 -->
+          <div class="el" style="left:600px; top:126px; width:760px; height:780px;">
+            <svg class="el" style="left:20px; top:10px; width:720px; height:720px;" viewBox="0 0 720 720">
+              <g class="spin-slow">
+                <circle cx="360" cy="360" r="292" fill="none" stroke="rgba(248,216,133,0.28)" stroke-width="1.5" stroke-dasharray="14 8"/>
+                <polygon points="360,82 556,164 638,360 556,556 360,638 164,556 82,360 164,164" fill="none" stroke="rgba(255,77,64,0.32)" stroke-width="1.5"/>
+              </g>
+              <circle cx="360" cy="360" r="244" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
+              <circle id="homeQiArc" data-circ="1533" cx="360" cy="360" r="244" fill="none" stroke="#FF4D40" stroke-width="10" stroke-linecap="round" stroke-dasharray="950 1533" transform="rotate(-90 360 360)"/>
+              <ellipse cx="360" cy="560" rx="250" ry="50" fill="rgba(196,43,37,0.16)" stroke="#F8D885" stroke-width="1.5"/>
+            </svg>
+            <div class="el" style="left:200px; top:125px; width:360px; text-align:center;">
+              <div style="font-size:12px; color:var(--ghost-jade); letter-spacing:4px;">◆ 赤月吐纳 +128 / 秒 ◆</div>
+              <div style="font-family:var(--serif); font-size:40px; color:var(--gold-bright); letter-spacing:8px; margin-top:4px;">练气 · 玖层</div>
+              <div style="font-family:var(--serif); font-size:22px; color:var(--vermilion-glow);" id="homePctNum">62%</div>
+            </div>
+            <img class="el float-night" src="../../Content/Art/frames/players/140501/idle/0000.png" alt="主角"
+              style="left:240px; top:245px; width:285px; height:285px; object-fit:contain; filter:drop-shadow(0 0 32px rgba(255,77,64,0.42));">
+            <img class="el float-night" src="../../Content/Art/frames/pets/111001/stand/0000.png" alt="白狐"
+              style="left:488px; top:390px; width:170px; height:170px; object-fit:contain; animation-delay:-1.5s; filter:drop-shadow(0 0 18px rgba(248,216,133,0.35));">
+            <div class="el qi-burst" id="homeQiBurst" style="left:240px; top:200px; width:280px; text-align:center;">+720 修为</div>
+          </div>
+
+          <!-- 左悬翼: 灵脉日产 -->
+          <div class="el lacq-panel" style="left:178px; top:146px; width:416px; padding:24px 26px;">
+            <div class="lacq-hdr">幽灯灵脉 · 昼夜产出</div>
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              <div style="display:flex; justify-content:space-between; padding:12px 14px; background:rgba(255,255,255,0.03); border-left:3px solid var(--gold-bright);"><span>极品灵石髓</span><span><b style="color:var(--gold-bright); font-family:var(--serif); font-size:18px;">12,480</b> <small style="color:var(--ghost-jade);">+36/秒</small></span></div>
+              <div style="display:flex; justify-content:space-between; padding:12px 14px; background:rgba(255,255,255,0.03); border-left:3px solid var(--vermilion-glow);"><span>赤焰聚气丹</span><span><b style="color:var(--gold-bright); font-family:var(--serif); font-size:18px;">36</b> <small style="color:var(--ghost-jade);">+3/时</small></span></div>
+              <div style="display:flex; justify-content:space-between; padding:12px 14px; background:rgba(255,255,255,0.03); border-left:3px solid var(--ghost-jade);"><span>玄铁赤金材</span><span><b style="color:var(--gold-bright); font-family:var(--serif); font-size:18px;">214</b> <small style="color:var(--ghost-jade);">+12/时</small></span></div>
+            </div>
+          </div>
+
+          <!-- 左下快捷卡 -->
+          <div class="el lacq-panel" style="left:178px; top:514px; width:416px; padding:24px 26px; display:flex; flex-direction:column; gap:12px;">
+            <div class="lacq-hdr">鬼市夜宴 · 快捷直达</div>
+            <button class="btn-lacq gold" style="height:50px; font-size:16px;" data-goto="loadout">查看当前装备·功法·灵宠</button>
+            <button class="btn-lacq dark" style="height:50px; font-size:16px;" data-goto="codex">翻阅《百鬼山海图鉴》</button>
+            <button class="btn-lacq" style="height:50px; font-size:16px;" data-goto="battle">直奔寒潭迎战孔雀明王</button>
+          </div>
+
+          <!-- 右悬翼: 错金离线秘匣 -->
+          <div class="el lacq-panel" style="right:40px; top:146px; width:440px; padding:26px; border-color:var(--vermilion-glow);">
+            <div class="lacq-hdr">朱漆错金匣 · 离线收益</div>
+            <div style="font-size:13px; color:var(--muted);">离线云游 3 时辰 12 刻 · 博山灵炉未熄</div>
+            <div style="font-family:var(--serif); font-size:48px; color:var(--gold-bright); margin:16px 0 6px; text-shadow:0 0 24px rgba(255,77,64,0.45);" id="homeBagReward">+12,400</div>
+            <div style="font-size:13px; color:var(--ghost-jade);">精纯修为 · 另附灵石 ×840 · 赤焰丹 ×6</div>
+            <button class="btn-lacq" style="width:100%; height:50px; margin-top:22px;" id="btnHomeClaim">开启朱漆秘匣</button>
+          </div>
+
+          <!-- 右下: 宗门悬赏 -->
+          <div class="el lacq-panel" style="right:40px; top:480px; width:440px; padding:24px 26px;">
+            <div class="lacq-hdr">寒潭妖王急报</div>
+            <div style="display:flex; align-items:center; gap:16px; cursor:pointer;" data-goto="battle">
+              <img src="../../Content/Art/icons/occultisms/124002.png" alt="" style="width:80px; height:80px; border:2px solid var(--vermilion-glow);">
+              <div>
+                <div style="font-family:var(--serif); font-size:21px; color:var(--gold-bright);">大孔雀明王法相</div>
+                <div style="font-size:12px; color:var(--muted); margin-top:4px;">凶威 12,100 · 首通掉落仙品残卷</div>
+                <div style="font-size:13px; color:var(--vermilion-glow); margin-top:8px; font-weight:700;">点击排兵布阵 &raquo;</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部中轴突破条 -->
+          <div class="el lacq-panel" style="left:510px; right:40px; bottom:32px; height:128px; padding:20px 30px; display:flex; align-items:center; justify-content:space-between; gap:26px;">
+            <div style="flex:1;">
+              <div style="display:flex; justify-content:space-between; font-size:14px;">
+                <span>当前气海修为 <b style="color:var(--gold-bright); font-size:20px; font-family:var(--serif);" id="homeExpNum">4,850</b> / 7,820 · 参悟 312 / 500</span>
+                <span style="color:var(--ghost-jade);">下一境: 筑基一层 (+1,240 道行)</span>
+              </div>
+              <div style="height:14px; background:#0B0708; border:1px solid var(--gold-dark); margin-top:12px; padding:2px;">
+                <div id="homeExpBar" style="width:62%; height:100%; background:linear-gradient(90deg, #B82522, #F8D885); transition:width 0.25s;"></div>
+              </div>
+            </div>
+            <button class="btn-lacq" style="width:220px; height:64px; font-size:20px;" id="btnHomeCultivate">燃灯闭关破境</button>
+          </div>
+        </div>
+
+        <!-- ==================== PAGE 2: 仙途 (装备 + 功法 + 灵宠) ==================== -->
+        <div class="view" id="view-loadout">
+          <div class="el lacq-panel" style="left:178px; top:118px; width:1080px; height:786px; padding:24px 28px;">
+            <div class="lacq-hdr">赤月法相 · 穿戴六宝与道体属性</div>
+            <div style="display:grid; grid-template-columns: 318px 1fr 318px; gap:18px; height:682px; align-items:center;">
+              <div id="loadoutEqLeft" style="display:flex; flex-direction:column; gap:16px;"></div>
+              <div style="position:relative; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                <img class="float-night" src="../../Content/Art/frames/players/140501/idle/0000.png" alt="主角"
+                  style="width:295px; height:295px; object-fit:contain; filter:drop-shadow(0 0 32px rgba(255,77,64,0.45));">
+                <div style="font-family:var(--serif); font-size:28px; color:var(--gold-bright); margin-top:16px;">无名剑修 · 筑基三层</div>
+                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:14px; width:100%;" id="loadoutStats"></div>
+              </div>
+              <div id="loadoutEqRight" style="display:flex; flex-direction:column; gap:16px;"></div>
+            </div>
+          </div>
+
+          <div class="el lacq-panel" style="right:40px; top:118px; width:600px; height:786px; padding:24px 28px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div class="lacq-hdr">当前修习功法 · 绝技心经</div>
+              <div id="loadoutTechList" style="display:flex; flex-direction:column; gap:12px;"></div>
+              <div class="lacq-hdr" style="margin-top:26px;">当前契约灵宠 · 随行护道</div>
+              <div id="loadoutPetList" style="display:flex; flex-direction:column; gap:12px;"></div>
+            </div>
+            <button class="btn-lacq" style="width:100%; height:54px;" data-goto="battle">前往演武调整阵容 &raquo;</button>
+          </div>
+
+          <div class="el insp-bar" id="loadoutInspectBar" style="left:178px; right:40px; bottom:30px; height:118px;"></div>
+        </div>
+
+        <!-- ==================== PAGE 3: 战斗玩法 (选功法/灵宠/精怪 + 电影级夜战 HUD) ==================== -->
+        <div class="view" id="view-battle">
+          <div class="el bmode-switch" style="left:740px; top:38px; z-index:32;">
+            <button class="bmode-btn active" data-bmode="prep">一 · 选功法/灵宠/精怪出战</button>
+            <button class="bmode-btn" data-bmode="combat">二 · 战斗内夜战演武</button>
+          </div>
+
+          <div id="battlePrepStage" style="position:absolute; inset:0;">
+            <div class="el lacq-panel" style="left:178px; top:118px; width:754px; height:930px; padding:24px 28px; display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div style="display:flex; align-items:center; gap:20px; padding:18px 22px; background:linear-gradient(120deg, rgba(196,43,37,0.34), rgba(14,8,10,0.9)); border:1.5px solid var(--vermilion-glow);">
+                  <img src="../../Content/Art/frames/occultisms/124002/idle/0000.png" alt="" style="width:152px; height:152px; object-fit:contain; filter:drop-shadow(0 0 20px rgba(255,77,64,0.5));">
+                  <div>
+                    <div style="font-size:12px; color:var(--vermilion-glow); letter-spacing:2px;">◆ 寒潭妖王对峙 ◆</div>
+                    <div style="font-family:var(--serif); font-size:30px; color:var(--gold-bright); margin-top:4px;">大孔雀明王 + 幽冥紫麟</div>
+                    <div style="font-size:13px; color:var(--muted); margin-top:6px;">敌方凶威 12,100 · 我方当前道行 <b style="color:var(--ghost-jade); font-size:19px;" id="prepAllyPower">12,480</b></div>
+                  </div>
+                </div>
+                <div class="lacq-hdr" style="margin-top:24px;">已装配出战槽 (点击右侧切换灵宠/功法/精怪)</div>
+                <div id="prepActiveSlots" style="display:grid; grid-template-columns:repeat(3,1fr); gap:16px;"></div>
+              </div>
+              <button class="btn-lacq" id="btnEnterCombat" style="width:100%; height:68px; font-size:24px;">赤月开战 · 步入演武场</button>
+            </div>
+
+            <div class="el lacq-panel" style="left:962px; right:40px; top:118px; height:930px; padding:24px 30px; display:flex; flex-direction:column;">
+              <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(207,160,71,0.35); padding-bottom:14px;">
+                <div style="display:flex; gap:10px;">
+                  <button class="prep-tab active" data-preptab="pets">选灵宠</button>
+                  <button class="prep-tab" data-preptab="techniques">选功法</button>
+                  <button class="prep-tab" data-preptab="occultisms">选精怪</button>
+                </div>
+                <span style="font-size:13px; color:var(--ghost-jade);">点选任意卡片即刻换阵</span>
+              </div>
+              <div id="prepPoolGrid" style="display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-top:20px; overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <!-- 电影级底置血条 + 顶置剑脊序轨实战 HUD -->
+          <div id="battleCombatStage" style="display:none; position:absolute; inset:0;">
+            <!-- 顶置错金剑脊行动队列 (留出完整赤月天幕给 Boss 光轮!) -->
+            <div class="el lacq-panel" style="left:580px; top:102px; width:860px; height:104px; padding:10px 30px; z-index:22;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:12px; color:var(--muted); letter-spacing:2px;">◆ 错金剑脊行动队列 (ActionQueue)</span>
+                <span style="font-family:var(--serif); font-size:18px; color:var(--gold-bright);">第 <b style="font-size:26px;" id="combatRoundNum">01</b> / 30 回合 · <span id="combatStateTxt" style="color:var(--ghost-jade);">待命</span></span>
+              </div>
+              <div style="position:relative; height:52px; margin-top:4px;">
+                <div style="position:absolute; left:24px; right:24px; top:42px; height:3px; background:linear-gradient(90deg, #3D1C1C, var(--ghost-jade) 60%, var(--gold-bright));"></div>
+                <div class="q-actor active-turn" id="q0" style="left:86%;"><img src="../../Content/Art/frames/players/140501/idle/0000.png" alt=""></div>
+                <div class="q-actor" id="q1" style="left:65%;"><img id="qPetImg" src="../../Content/Art/icons/pets/111001.png" alt=""></div>
+                <div class="q-actor foe" id="q2" style="left:45%;"><img src="../../Content/Art/icons/occultisms/124002.png" alt=""></div>
+                <div class="q-actor foe" id="q3" style="left:24%;"><img src="../../Content/Art/icons/pets/116001.png" alt=""></div>
+              </div>
+            </div>
+
+            <!-- 宽阔夜战演武舞台 -->
+            <div class="el" style="left:190px; right:44px; top:214px; bottom:186px; pointer-events:none; z-index:12;">
+              <div class="el" id="combatSkillBanner" style="left:460px; top:18px; width:760px; text-align:center; font-family:var(--serif); font-size:36px; color:var(--gold-bright); letter-spacing:8px; text-shadow:0 0 28px var(--vermilion-glow);">【 青莲断岳剑诀 】</div>
+              <div class="slash-vfx" id="combatSlashVfx"></div>
+              <div class="dmg-float" id="combatDmgFloat">-2,680 暴击!</div>
+
+              <img id="combatStageOcc" class="el float-night" src="../../Content/Art/frames/occultisms/123003/idle/0000.png" alt="" style="left:100px; bottom:128px; width:190px; height:190px; object-fit:contain; opacity:0.86;">
+              <img id="combatStageHero" class="el" src="../../Content/Art/frames/players/140501/idle/0000.png" alt="" style="left:330px; bottom:58px; width:285px; height:285px; object-fit:contain; filter:drop-shadow(0 0 28px rgba(63,227,196,0.36));">
+              <img id="combatStagePet" class="el float-night" src="../../Content/Art/frames/pets/111001/stand/0000.png" alt="" style="left:190px; bottom:38px; width:170px; height:170px; object-fit:contain; animation-delay:-1.2s;">
+
+              <img id="combatStageBoss" class="el" src="../../Content/Art/frames/occultisms/124002/idle/0000.png" alt="" style="right:210px; bottom:32px; width:430px; height:430px; object-fit:contain; transform:scaleX(-1); filter:drop-shadow(0 0 38px rgba(255,77,64,0.48));">
+              <img class="el float-night" src="../../Content/Art/icons/pets/116001.png" alt="" style="right:72px; bottom:58px; width:126px; height:126px; border:2px solid var(--vermilion-glow);">
+            </div>
+
+            <!-- 底部左: 我方黑漆错金装甲血槽 -->
+            <div class="el lacq-panel" style="left:178px; bottom:28px; width:530px; height:138px; padding:16px 22px; z-index:24;">
+              <div style="display:flex; align-items:center; gap:14px;">
+                <img src="../../Content/Art/frames/players/140501/idle/0000.png" alt="" style="width:76px; height:76px; border:2px solid var(--ghost-jade); background:#140B0D; object-fit:contain;">
+                <div style="flex:1;">
+                  <div style="display:flex; justify-content:space-between;"><span style="font-family:var(--serif); font-size:20px; color:var(--gold-bright);">无名剑修</span><span style="color:var(--ghost-jade); font-size:15px;" id="combatAllyHp">12,000 / 12,000</span></div>
+                  <div style="height:16px; background:#090607; border:1px solid var(--gold-dark); margin-top:10px; padding:2px;"><div id="combatAllyBar" style="width:100%; height:100%; background:linear-gradient(90deg, #1E8A78, var(--ghost-jade)); transition:width 0.22s;"></div></div>
+                </div>
+                <div style="text-align:center; border-left:1px solid rgba(207,160,71,0.3); padding-left:12px;">
+                  <img id="combatPetHudImg" src="../../Content/Art/icons/pets/111001.png" alt="" style="width:48px; height:48px; border:1.5px solid var(--gold-mid);">
+                  <div id="combatPetHudName" style="font-size:11px; color:var(--gold-bright); margin-top:2px;">涂山白狐</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 底部中: 演武指令台 -->
+            <div class="el lacq-panel" style="left:726px; bottom:28px; width:606px; height:102px; display:flex; align-items:center; justify-content:center; gap:10px; padding:0 16px; z-index:24;">
+              <button class="btn-lacq" style="width:128px; height:50px; font-size:16px;" id="btnCombatStart">开战</button>
+              <button class="btn-lacq dark" style="width:86px; height:50px; font-size:14px;" id="btnCombatPause">暂停</button>
+              <button class="btn-lacq dark" style="width:104px; height:50px; font-size:14px;" id="btnCombatSpeed">倍速 ×1</button>
+              <button class="btn-lacq dark" style="width:82px; height:50px; font-size:14px;" id="btnCombatAbort">中止</button>
+              <button class="btn-lacq gold" style="width:100px; height:50px; font-size:14px;" id="btnBackToPrep">换阵</button>
+              <button class="btn-lacq dark" style="width:78px; height:50px; font-size:14px;" id="btnCombatLog">战报</button>
+            </div>
+
+            <!-- 底部右: 敌方血槽 -->
+            <div class="el lacq-panel" style="right:40px; bottom:28px; width:530px; height:138px; padding:16px 22px; z-index:24; border-color:rgba(255,77,64,0.5);">
+              <div style="display:flex; align-items:center; gap:14px;">
+                <div style="text-align:center; border-right:1px solid rgba(255,77,64,0.3); padding-right:12px;">
+                  <img src="../../Content/Art/icons/pets/116001.png" alt="" style="width:48px; height:48px; border:1.5px solid var(--vermilion-glow);">
+                  <div style="font-size:11px; color:#FF9B8E; margin-top:2px;">幽冥紫麟</div>
+                </div>
+                <div style="flex:1; text-align:right;">
+                  <div style="display:flex; justify-content:space-between;"><span style="color:#FF8B7D; font-size:15px;" id="combatFoeHp">11,200 / 11,200</span><span style="font-family:var(--serif); font-size:20px; color:#FFF;">大孔雀明王</span></div>
+                  <div style="height:16px; background:#090607; border:1px solid #6E2320; margin-top:10px; padding:2px; display:flex;"><div id="combatFoeBar" style="width:100%; height:100%; margin-left:auto; background:linear-gradient(270deg, #A11D18, #FF604F); transition:width 0.22s;"></div></div>
+                </div>
+                <img src="../../Content/Art/icons/occultisms/124002.png" alt="" style="width:76px; height:76px; border:2px solid var(--vermilion-glow); object-fit:cover;">
+              </div>
+            </div>
+
+            <div class="el lacq-panel" id="combatLogPanel" style="display:none; right:40px; bottom:182px; width:510px; height:280px; padding:18px 22px; z-index:28;">
+              <div class="lacq-hdr">夜战交锋密录</div>
+              <div id="combatLogLines" style="font-size:13px; color:var(--muted); line-height:1.85;"></div>
+            </div>
+
+            <div class="el" id="resultModal" style="display:none; inset:0; background:rgba(5,3,4,0.82); z-index:45; align-items:center; justify-content:center;">
+              <div class="lacq-panel" style="width:540px; padding:42px; text-align:center; border-color:var(--gold-bright);">
+                <div style="font-family:var(--serif); font-size:40px; color:var(--gold-bright);" id="resultTitle">✦ 斩妖大捷 ✦</div>
+                <div style="font-size:15px; color:var(--muted); margin-top:10px;" id="resultSub">第 06 / 30 回合破敌</div>
+                <div style="display:flex; justify-content:center; gap:16px; margin-top:28px;">
+                  <button class="btn-lacq" style="width:176px; height:50px;" id="btnResultRematch">再战一场</button>
+                  <button class="btn-lacq dark" style="width:130px; height:50px;" id="btnResultClose">收起</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== PAGE 4: 百鬼山海图鉴 ==================== -->
+        <div class="view" id="view-codex">
+          <div class="el lacq-panel" style="left:178px; top:118px; width:1040px; height:930px; padding:26px 30px; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(207,160,71,0.35); padding-bottom:14px;">
+              <div style="display:flex; gap:12px;">
+                <button class="codex-tab active" data-codextab="pets">灵宠图鉴</button>
+                <button class="codex-tab" data-codextab="occultisms">百妖精怪</button>
+                <button class="codex-tab" data-codextab="techniques">功法密典</button>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:13px; color:var(--ghost-jade);" id="codexProgTxt">本卷已收录 5 / 6</div>
+                <div style="width:260px; height:8px; background:#0A0607; border:1px solid var(--gold-dark); margin-top:6px; margin-left:auto;">
+                  <div id="codexProgBar" style="width:75%; height:100%; background:linear-gradient(90deg, var(--vermilion), var(--gold-bright));"></div>
+                </div>
+              </div>
+            </div>
+            <div id="codexGrid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:18px; margin-top:22px; overflow-y:auto; padding:4px 6px 12px 0;"></div>
+          </div>
+
+          <div class="el lacq-panel" id="codexShowcase" style="right:40px; top:118px; width:634px; height:930px; padding:28px 34px; display:flex; flex-direction:column; justify-content:space-between;"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./v2-core.js"></script>
+<script>
+CST_V2.boot({
+  particleMode: 'embers',
+  onViewChange: function (v) {
+    var map = {
+      home: ['赤月聚灵夜坛', '◆ 太清剑修 · 筑基三层 · 鬼市红灯长明'],
+      loadout: ['错金宝匣 · 仙途', '◆ 穿戴六宝 · 所修功法与随行灵宠总览'],
+      battle: ['赤月夜战演武', '◆ 先选功法/灵宠/精怪上阵, 再观底置装甲演武'],
+      codex: ['百鬼夜行 · 山海图鉴', '◆ 收录洪荒异兽、梨园精怪与太清功法']
+    };
+    document.getElementById('hdrTitle').textContent = map[v][0];
+    document.getElementById('hdrSub').textContent = map[v][1];
+  },
+  updateQueueLayout: function (activeIdx, step) {
+    ['q0', 'q1', 'q2', 'q3'].forEach(function (id, i) {
+      var dom = document.getElementById(id);
+      if (dom) dom.style.left = (i === activeIdx ? 88 : (((i * 22 + step * 19) % 72) + 12)) + '%';
+    });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# CleanSoftTissue editor config.
+# Purpose: keep encoding and line endings identical on every machine.
+# UTF-8 without BOM is mandatory: a UTF-16 .uproject makes UBT fail with "invalid start of value".
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{md,markdown}]
+# Markdown uses two trailing spaces for hard line breaks.
+trim_trailing_whitespace = false
+
+[*.{json,uproject,uplugin}]
+# JSON parsers tolerate both, but keep them stable and ASCII friendly.
+insert_final_newline = true
+
+[*.{py,ps1}]
+end_of_line = crlf

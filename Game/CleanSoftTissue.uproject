@@ -1,0 +1,31 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "CSTEngine58",
+	"Category": "",
+	"Description": "CleanSoftTissue - 修仙放置挂机 MVP (UE5.8 + UnLua, AI 主导开发)",
+	"Modules": [
+		{
+			"Name": "CleanSoftTissue",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "UnLua",
+			"Enabled": true
+		},
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		},
+		{
+			"Name": "UnrealMCP",
+			"Enabled": true
+		},
+		{
+			"Name": "SpinePlugin",
+			"Enabled": true
+		}
+	]
+}

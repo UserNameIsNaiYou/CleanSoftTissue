@@ -1,0 +1,216 @@
+{
+  "cls_UCleanSoftTissueGMCheatManager": {
+    "x": -790,
+    "y": 1700
+  },
+  "cls_FGMParamDefinition": {
+    "x": 440,
+    "y": 1760,
+    "w": 630,
+    "h": 320
+  },
+  "cls_FGMCommandDesc": {
+    "x": 80,
+    "y": 1460
+  },
+  "cls_FGMCommandEntry": {
+    "x": -540,
+    "y": 1130
+  },
+  "enum_EGMParamType": {
+    "x": -400,
+    "y": 1770
+  },
+  "cls_UCleanSoftTissueGMLibrary": {
+    "x": -50,
+    "y": 1110
+  },
+  "cls_UCleanSoftTissueCommonLibrary": {
+    "x": -40,
+    "y": 710
+  },
+  "cls_UCleanSoftTissueLogLibrary": {
+    "x": -430,
+    "y": 1120
+  },
+  "enum_ECleanSoftTissueLogFlow": {
+    "x": 340,
+    "y": 710
+  },
+  "enum_ECleanSoftTissueLogLevel": {
+    "x": 730,
+    "y": 710
+  },
+  "cls_ACleanSoftTissueScenarioBase": {
+    "x": -510,
+    "y": 1160
+  },
+  "cls_UCleanSoftTissueScenarioSubsystem": {
+    "x": 340,
+    "y": 1120
+  },
+  "cls_FCleanSoftTissueScenarioTimeRecord": {
+    "x": 730,
+    "y": 1120
+  },
+  "cls_UCleanSoftTissueUISubsystem": {
+    "x": -430,
+    "y": 1570
+  },
+  "cls_FUIListRow": {
+    "x": 340,
+    "y": 1570
+  },
+  "cls_FCurrentEnabledUI": {
+    "x": -40,
+    "y": 1570
+  },
+  "file_Private_Z_Tests_CleanSoftTissueBattleFlowTests_cpp": {
+    "x": 550,
+    "y": -60
+  },
+  "file_Private_Z_Tests_CleanSoftTissueBattleActionQueueTests_cpp": {
+    "x": -650,
+    "y": 370
+  },
+  "cls_ACleanSoftTissueGameMode": {
+    "x": -220,
+    "y": -230
+  },
+  "cls_ACleanSoftTissuePlayerController": {
+    "x": 200,
+    "y": -180
+  },
+  "cls_ACleanSoftTissueCharacter": {
+    "x": 1490,
+    "y": 520
+  },
+  "cls_ACleanSoftTissueEnemyCharacter": {
+    "x": 1890,
+    "y": 990
+  },
+  "cls_ACleanSoftTissueFriendlyCharacter": {
+    "x": 1190,
+    "y": 960
+  },
+  "cls_ACleanSoftTissueUnit": {
+    "x": 800,
+    "y": -370,
+    "w": 900,
+    "h": 580
+  },
+  "cls_UCleanSoftTissueAbilitySystemComponent": {
+    "x": 2130,
+    "y": -130,
+    "w": 650,
+    "h": 160
+  },
+  "cls_UCleanSoftTissueUnitVisualComponent": {
+    "x": 2110,
+    "y": -770,
+    "w": 900,
+    "h": 590
+  },
+  "cls_ACleanSoftTissuePet": {
+    "x": 730,
+    "y": 490
+  },
+  "cls_UCleanSoftTissueSpineRegistryAsset": {
+    "x": 2110,
+    "y": 140,
+    "w": 630,
+    "h": 230
+  },
+  "cls_FUnitSpineAssetEntry": {
+    "x": 2940,
+    "y": 130,
+    "w": 680,
+    "h": 250
+  },
+  "cls_UCleanSoftTissueBattleAttackGA": {
+    "x": -1120,
+    "y": 1340
+  },
+  "cls_UCleanSoftTissueBattleDeathGA": {
+    "x": -730,
+    "y": 1340
+  },
+  "cls_UCleanSoftTissueBattleAttributeSet": {
+    "x": -1120,
+    "y": 1340
+  },
+  "cls_UCleanSoftTissueBattleDamageExec": {
+    "x": -730,
+    "y": 1340
+  },
+  "cls_UCleanSoftTissueBattleDamageGE": {
+    "x": -350,
+    "y": 1340
+  },
+  "cls_UCleanSoftTissueBattleGA": {
+    "x": 40,
+    "y": 1340
+  },
+  "ns_CleanSoftTissueBattleGameplayTags": {
+    "x": -1120,
+    "y": 1800
+  },
+  "ns_CleanSoftTissueBattleHelper": {
+    "x": -730,
+    "y": 1800
+  },
+  "cls_FBattleMainAttackResult": {
+    "x": -730,
+    "y": 2270
+  },
+  "cls_FBattleAttributeValues": {
+    "x": -1120,
+    "y": 2270
+  },
+  "cls_FBattleTeamData": {
+    "x": 40,
+    "y": 2270
+  },
+  "cls_FStartBattleData": {
+    "x": -1120,
+    "y": 2580
+  },
+  "cls_FBattleResult": {
+    "x": -350,
+    "y": 2270
+  },
+  "enum_EBattleTeam": {
+    "x": 40,
+    "y": 1800
+  },
+  "enum_EBattleEndReason": {
+    "x": -350,
+    "y": 1800
+  },
+  "cls_UCleanSoftTissueBattleComponent": {
+    "x": -730,
+    "y": 2580
+  },
+  "cls_ACleanSoftTissueScenarioBattle": {
+    "x": -1400,
+    "y": 860
+  },
+  "cls_UCleanSoftTissueBattleFlowComponent": {
+    "x": -840,
+    "y": 800,
+    "w": 900,
+    "h": 540
+  },
+  "cls_FBattleUnitGroup": {
+    "x": -1290,
+    "y": 1200
+  },
+  "cls_FBattleActionQueueEntry": {
+    "x": -560,
+    "y": 1460
+  },
+  "enum_ECleanSoftTissueUnitFacing": {
+    "x": 3260,
+    "y": -580
+  }
+}

@@ -1,0 +1,316 @@
+{
+  "cls_ACleanSoftTissueGameMode": {
+    "var:ScenarioClassTable": "游戏玩法",
+    "func:InitializeScenarios()": "初始化游戏玩法"
+  },
+  "cls_UCleanSoftTissueGMCheatManager": {
+    "var:Registry": "GM命令注册TMap",
+    "func:RegisterCommand(Desc: FGMCommandDesc,Handler: FGMCommandHandlerSig,OwnerObject: UObject)": "注册入口",
+    "func:ExecuteCommand(GMGamePlayTag: FGameplayTag,Args: TArray<FString>)": "执行命令",
+    "func:UnregisterAllCommand()": "清空GM命令",
+    "func:GetCommandList()": "返回展示所需的数据",
+    "func:ValidateArgs(Desc: FGMCommandDesc,Args: TArray<FString>,OutNormalized: TArray<FString>,OutError: FString)": "逐项校验输入的GM参数"
+  },
+  "cls_FGMParamDefinition": {
+    "var:Name": "参数名",
+    "var:Type": "参数类型",
+    "var:bRequired": "执行时必须给值且非空",
+    "var:DefaultValue": "可选参数的默认值",
+    "var:bHasRange": "是否检查区间",
+    "var:Min": "区间最小值",
+    "var:Max": "区间最大值",
+    "var:EnumValues": "枚举数组",
+    "func:ValidateRaw(Raw: FString,OutNormalized: FString,OutError: FString)": "检查参数是否规范 Raw原始文本 OutNormalized规范化后的参数结果 OutError错误描述",
+    "func:GetPrefillValue(OutValue: FString)": "获取默认值"
+  },
+  "cls_UCleanSoftTissueCommonLibrary": {
+    "func:LoadPNG(FilePath: FString)": "从磁盘加载 PNG 为 UTexture2D(运行时, 无需编辑器导入)",
+    "func:SaveRead()": "读存档文件(Saved/CleanSoftTissue/save.json), 不存在返回空串",
+    "func:SaveWrite(Content: FString)": "写存档文件",
+    "func:ArtDir()": "项目 Content/Art 绝对路径",
+    "func:SavedDir()": "项目 Saved 目录绝对路径",
+    "func:GetUnixTimestamp()": "Unix 秒级时间戳",
+    "func:ShowMouse(WorldContext: UObject,bShow: bool)": "显示/隐藏鼠标",
+    "func:QuitGame(WorldContext: UObject)": "退出游戏",
+    "func:ExecCmd(Command: FString)": "执行控制台命令(自动化截图等)",
+    "func:GetMapName(WorldContext: UObject)": "当前地图短名(Entry / TestBattle...), 启动时据此分流界面",
+    "func:CopyToClipboard(Text: FString)": "把文本写进系统剪贴板(战报 logcopy 用)",
+    "func:SaveTextToSaved(FileName: FString,Text: FString)": "把文本写到 Saved 目录下某文件(战报 logexport 用; FileName 只认文件名, 写到 Saved 根)"
+  },
+  "cls_UCleanSoftTissueLogLibrary": {
+    "func:Log(Flow: ECleanSoftTissueLogFlow,Level: ECleanSoftTissueLogLevel,Message: FString)": "重载",
+    "func:Log(Flow: ECleanSoftTissueLogFlow,Level: ECleanSoftTissueLogLevel,Format: TCHAR,Args: ArgTypes...)": "模板"
+  },
+  "cls_ACleanSoftTissueScenarioBase": {
+    "func:ACleanSoftTissueScenarioBase()": "构造",
+    "func:GetScenarioSubsystem()": "玩法",
+    "func:SetupGMCommands()": "设置GM命令",
+    "func:ShowUI(KeyName: FName)": "UI"
+  },
+  "cls_UCleanSoftTissueScenarioSubsystem": {
+    "var:OnScenarioChanged": "事件",
+    "var:ScenarioTable": "玩法tag->用哪个类",
+    "var:ActiveScenarioTag": "当前在跑的玩法",
+    "var:ActiveScenarioInstance": "当前在跑的实例",
+    "var:ScenarioTimeTable": "进出记录",
+    "var:CurrentTimeRecordIndex": "进玩法时++",
+    "func:Initialize(Collection: FSubsystemCollectionBase)": "子系统生命周期",
+    "func:GetScenarioSubsystem(WorldContextObject: UObject)": "获取子系统",
+    "func:RegisterScenario(ScenarioTag: FGameplayTag,Class: TSubclassOf<ACleanSoftTissueScenarioBase>)": "注册玩法",
+    "func:IsRegistered(ScenarioTag: FGameplayTag)": "查询",
+    "func:EnterScenario(ScenarioTag: FGameplayTag,OutError: FString)": "进 退 运行 切换",
+    "func:GetActiveScenarioTag()": "当前在跑的玩法",
+    "func:GetActiveScenarioInstance()": "当前在跑的玩法实例",
+    "func:IsScenarioActive(ScenarioTag: FGameplayTag)": "当前在跑的是不是这个玩法",
+    "func:CreateScenarioInstance(ScenarioTag: FGameplayTag)": "按注册表在当前世界 SpawnActor 一个玩法实例",
+    "func:DestroyScenarioInstance(Instance: ACleanSoftTissueScenarioBase)": "销毁玩法实例",
+    "func:BroadcastScenarioChanged(OldScenarioTag: FGameplayTag,NewScenarioTag: FGameplayTag)": "事件广播"
+  },
+  "cls_FCleanSoftTissueScenarioTimeRecord": {
+    "var:ScenarioTag": "哪个玩法",
+    "var:EnterTimeSeconds": "进入时刻",
+    "var:ExitTimeSeconds": "退出时刻"
+  },
+  "cls_UCleanSoftTissueUISubsystem": {
+    "var:UIListTable": "UIList数据表实例",
+    "var:CurrentEnabledUI": "当前使用的所有UI",
+    "var:UIListPath": "UIList数据表资产路径",
+    "func:Get(WorldContextObject: UObject)": "获取UI子系统",
+    "func:SetUIListPath(InPath: FString)": "UIList数据表",
+    "func:ShowUI(KeyName: FName)": "增删改查",
+    "func:DebugDump()": "Debug",
+    "func:Initialize(Collection: FSubsystemCollectionBase)": "子系统生命周期",
+    "func:FindUIListRow(KeyName: FName)": "工具函数"
+  },
+  "cls_FUIListRow": {
+    "var:Path": "控件资产路径",
+    "var:ZOrder": "视口层级"
+  },
+  "cls_ACleanSoftTissueCharacter": {
+    "var:CompanionPet": "随行灵宠弱引用",
+    "func:SetCompanionPet(InCompanionPet: ACleanSoftTissuePet)": "绑定随行灵宠",
+    "func:GetCompanionPet()": "获取随行灵宠"
+  },
+  "cls_ACleanSoftTissueEnemyCharacter": {
+    "func:GetDefaultFacingRight()": "敌方角色默认朝左"
+  },
+  "cls_ACleanSoftTissueFriendlyCharacter": {
+    "func:GetDefaultFacingRight()": "友方角色默认朝右"
+  },
+  "cls_ACleanSoftTissueUnit": {
+    "var:VisualComponent": "2D视觉表现组件",
+    "var:SpineRegistry": "全局唯一的GameplayTag到Spine骨骼总表(在固定配置壳蓝图中拖入DA_BattleSpineRegistry)",
+    "var:UnitDisplayName": "显示名",
+    "var:SpineTag": "当前传入的原始骨骼标签",
+    "var:CachedAbilitySystemComponent": "上层玩法动态注入的ASC弱缓存",
+    "func:GetAbilitySystemComponent()": "返回动态挂接在该单位上的技能系统组件, 非战斗玩法未挂载时返回nullptr",
+    "func:SetCachedAbilitySystemComponent(InAbilitySystemComponent: UAbilitySystemComponent)": "由上层玩法组件在动态注册或卸载ASC时同步缓存, 保持O(1)查询",
+    "func:ApplySpineByTag(InSpineTag: FGameplayTag)": "按GameplayTag沿总表父级链回退解析并应用Spine骨骼, 所有玩法均可直接调用显示角色与宠物",
+    "func:PlayAnimationByName(AnimationName: FName,bLoop: bool)": "按统一约定名称播放2D动作(idle/attack/hit/dead)",
+    "func:SetUnitDisplayName(InDisplayName: FString)": "设置单位显示名",
+    "func:GetUnitDisplayName()": "获取单位显示名",
+    "func:GetSpineTag()": "获取当前记录的骨骼标签",
+    "func:GetVisualComponent()": "获取2D视觉表现组件",
+    "func:GetDefaultFacingRight()": "返回该单位类型的默认2D朝向(true朝右, false朝左)",
+    "func:BeginPlay()": "生成后同步该单位类型的默认2D朝向"
+  },
+  "cls_ACleanSoftTissuePet": {
+    "var:OwnerCharacter": "所属主人角色弱引用",
+    "func:SetOwnerCharacter(InOwnerCharacter: ACleanSoftTissueCharacter)": "绑定该灵宠所属的主人角色",
+    "func:GetOwnerCharacter()": "获取该灵宠所属的主人角色",
+    "func:GetDefaultFacingRight()": "灵宠默认朝向与主人保持一致, 未绑定主人时默认朝右"
+  },
+  "cls_UCleanSoftTissueSpineRegistryAsset": {
+    "var:SpineAssetMap": "骨骼标签到Spine资源配对的哈希表, 编辑器限定在Unit.Spine层级下避免混入无关标签",
+    "func:ResolveSpineAssetByTag(InSpineTag: FGameplayTag,OutEntry: FUnitSpineAssetEntry,OutMatchedTag: FGameplayTag)": "沿GameplayTag父级链逐级向上查找可用骨骼, 精确命中优先, 未配置时回退父级通用骨骼"
+  },
+  "cls_UCleanSoftTissueUnitVisualComponent": {
+    "var:OnAnimationFinished": "非循环动画播完通知",
+    "var:SpineAnimationComponent": "不透明指针隔离Spine动画组件",
+    "var:SpineRendererComponent": "不透明指针隔离Spine渲染组件",
+    "var:ActiveAnimationName": "当前播放中的非循环动作名",
+    "var:bFaceRight": "当前朝向",
+    "var:bHasLoadedSpine": "是否已成功加载骨骼",
+    "func:EndPlay(EndPlayReason: EEndPlayReason::Type)": "组件销毁前解绑Spine动态委托并清理动态创建的运行组件",
+    "func:ApplySpineAsset(SpineEntry: FUnitSpineAssetEntry)": "应用一条Spine骨骼与图集配对并自动进入待机动画",
+    "func:PlayAnimationByName(AnimationName: FName,bLoop: bool)": "按统一约定的动画名播放动作, 缺失动作时回退待机并保底通知完成以防上层流程卡死",
+    "func:PlayIdleAnimation()": "播放默认待机循环动画",
+    "func:SetFacingRight(bInFaceRight: bool)": "切换2D朝向, 内部走Spine骨骼ScaleX翻转以避免负Actor缩放破坏渲染与碰撞",
+    "func:IsFacingRight()": "查询当前是否朝右",
+    "func:HasLoadedSpineAsset()": "判断当前是否已成功加载可用Spine骨骼",
+    "func:ResetVisual()": "清理当前挂接的Spine运行组件",
+    "func:EnsureSpineComponentsReady()": "确保宿主Actor上已创建并注册Spine动画与渲染组件",
+    "func:HandleSpineAnimationComplete(TrackEntry: UTrackEntry)": "直接承接Spine的AnimationComplete动态委托",
+    "func:HandleSpineAnimationInterrupt(TrackEntry: UTrackEntry)": "直接承接Spine的AnimationInterrupt动态委托"
+  },
+  "cls_FUnitSpineAssetEntry": {
+    "var:SkeletonDataAsset": "Spine骨骼数据资产, 使用UObject软引用隔离SpinePlugin头文件并在编辑器限定资产类型",
+    "var:AtlasDataAsset": "Spine图集资产, 使用UObject软引用隔离SpinePlugin头文件并在编辑器限定资产类型",
+    "var:VisualScale": "基础视觉缩放, 用于统一舞台上不同体型的显示大小",
+    "func:IsConfigured()": "判断该条目是否已同时配置骨骼与图集"
+  },
+  "cls_UCleanSoftTissueBakeUICommandlet": {
+    "func:Main(Params: FString)": "执行无头烤制并保存全部目标WBP资产"
+  },
+  "cls_UCleanSoftTissueBattleAssetMigrationCommandlet": {
+    "func:CollectRenameData(SourceDirectory: FString,TargetDirectory: FString,OutRenameData: TArray<FAssetRenameData>,OutOldPackageNames: TArray<FString>,OutSkippedCount: int32)": "收集一个源目录下的全部资产重命名数据(递归), 返回待迁移条数",
+    "func:SavePackageOfAsset(Asset: UObject)": "保存资产所在包(地图用 .umap 扩展名), 失败返回 false",
+    "func:FixupRedirectors(OldPackageNames: TArray<FString>)": "清理重命名产生的重定向器, 并把引用方(地图/数据表)改指到新路径"
+  },
+  "cls_UCleanSoftTissueBattleBlueprintBuilder": {
+    "func:ValidateBattleBlueprints()": "校验战斗玩法蓝图是否存在且父类正确",
+    "func:BuildBattleBlueprints()": "兼容历史构建入口, 当前仅转发到只读校验"
+  },
+  "cls_UCleanSoftTissueBattleFlowComponent": {
+    "var:OnBattleStarted": "战斗开始广播",
+    "var:OnBattleRoundChanged": "回合数变更广播",
+    "var:OnBattleResultReturned": "战斗结果广播",
+    "var:FriendlyCharacterClass": "友方固定角色类",
+    "var:EnemyCharacterClass": "敌方固定角色类",
+    "var:PetClass": "固定灵宠类",
+    "var:DefaultBattleAbilities": "默认战斗技能",
+    "var:bBattleStart": "战斗是否运行",
+    "var:BattleUnits": "Key为阵营, Value为主角与宠物",
+    "var:ActionQueue": "行动队列, 每条行动自带阵营, 单位与技能标签",
+    "var:CurrentActiveBattleTeam": "当前行动所属阵营",
+    "var:CurrentActiveUnit": "当前行动所属战斗组件",
+    "var:CurrentActiveActionTag": "当前正在激活的技能标签",
+    "var:CurrentDistance": "当前累计路程",
+    "var:CurrentRound": "当前回合",
+    "var:MaxRound": "本场回合上限",
+    "var:NextQueueSequence": "下一条行动的入队序号",
+    "func:TryStartBattle(InStartBattleData: FStartBattleData)": "开始战斗",
+    "func:TryStopBattle(InAbortReason: FString,Reason: EBattleEndReason,Winner: EBattleTeam)": "停止战斗",
+    "func:AddActionQueue(BattleTeam: EBattleTeam,BattleUnit: UCleanSoftTissueBattleUnitComponent,ActionTag: FGameplayTag,bImmediately: bool,ActionSpeed: float)": "加入队列",
+    "func:BattleActionFinished(BattleTeam: EBattleTeam,BattleUnit: UCleanSoftTissueBattleUnitComponent,ActionTag: FGameplayTag)": "行动结束后回调",
+    "func:ResolveCharacterClass(BattleTeam: EBattleTeam)": "按阵营解析固定角色类",
+    "func:SpawnBattleUnits(InStartBattleData: FStartBattleData)": "生成双方战斗单位并注入敌对主角",
+    "func:FindNextAction(OutActionIndex: int32)": "查找排序最优的行动下标",
+    "func:ExecuteNextActionQueue()": "进行下一次行动",
+    "func:ReturnBattleResult(Reason: EBattleEndReason,Winner: EBattleTeam)": "结算",
+    "func:ClearPreviousBattle()": "清理上一场战斗残留"
+  },
+  "cls_ACleanSoftTissueScenarioBattle": {
+    "var:BattleFlowComponent": "战斗流程组件",
+    "var:BattleInput": "战斗输入",
+    "var:LastBattleResult": "战斗结果",
+    "func:OnEnter()": "重写",
+    "func:BeginBattle()": "开始战斗",
+    "func:FinishBattle(AbortedReason: FString)": "结束战斗",
+    "func:GetStartBattleData()": "获取当前战斗输入",
+    "func:ReceiveBattleResult(InResult: FBattleResult)": "接收战斗结果"
+  },
+  "cls_UCleanSoftTissueBattleAttackGA": {
+    "var:DamageMultiplier": "普通攻击伤害倍率",
+    "func:ActivateAbility(Handle: FGameplayAbilitySpecHandle,ActorInfo: FGameplayAbilityActorInfo,ActivationInfo: FGameplayAbilityActivationInfo,TriggerEventData: FGameplayEventData)": "校验对手并通过现有DamageGE执行一次普通攻击"
+  },
+  "cls_UCleanSoftTissueBattleDeathGA": {
+    "func:ActivateAbility(Handle: FGameplayAbilitySpecHandle,ActorInfo: FGameplayAbilityActorInfo,ActivationInfo: FGameplayAbilityActivationInfo,TriggerEventData: FGameplayEventData)": "校验死亡后先结束自身, 再回传终局结果"
+  },
+  "cls_UCleanSoftTissueBattleAttributeSet": {
+    "var:Attack": "攻击力",
+    "var:Defense": "防御力",
+    "var:MaxHP": "最大生命值",
+    "var:Speed": "速度",
+    "var:FinalDamageBonus": "最终增伤",
+    "var:FinalDamageReduction": "最终减伤",
+    "var:IncomingDamage": "伤害入口",
+    "var:OnUnitDied": "单次死亡通知",
+    "var:bDeathBroadcast": "防止重复死亡通知",
+    "func:PreAttributeChange(Attribute: FGameplayAttribute,NewValue: float)": "钳制生命与伤害入口的输入值",
+    "func:PostGameplayEffectExecute(Data: FGameplayEffectModCallbackData)": "将伤害结算到生命值并广播单次死亡"
+  },
+  "cls_UCleanSoftTissueBattleDamageExec": {
+    "var:DamageConstantK": "防御减伤公式常量",
+    "func:Execute_Implementation(ExecutionParams: FGameplayEffectCustomExecutionParameters,OutExecutionOutput: FGameplayEffectCustomExecutionOutput)": "按攻击, 防御, 倍率与最终增减伤计算普通攻击伤害"
+  },
+  "cls_UCleanSoftTissueBattleGA": {
+    "var:BaseActionTag": "不含阵营的基础技能标签",
+    "var:InstanceActionTag": "当前单位实例的技能标签",
+    "var:BattleFlowComponent": "所属战斗流程弱引用",
+    "var:BattleUnitComponent": "所属战斗行为组件弱引用",
+    "func:InitializeBattleAction(InBaseActionTag: FGameplayTag,InInstanceActionTag: FGameplayTag,InBattleFlowComponent: UCleanSoftTissueBattleFlowComponent,InBattleUnitComponent: UCleanSoftTissueBattleUnitComponent)": "初始化战斗技能实例的基础标签, 阵营实例标签, 流程弱引用与战斗组件弱引用",
+    "func:GetBaseActionTag()": "获取不包含阵营的基础技能标签",
+    "func:GetInstanceActionTag()": "获取包含阵营的战斗单位技能实例标签",
+    "func:GetActionSpeed()": "读取战斗单位当前属性速度作为技能排程速度",
+    "func:GetOwnerUnit()": "获取当前技能所属的通用Unit实体(用于触发Spine演出动画)",
+    "func:GetBattleUnitComponent()": "获取当前技能所属的战斗行为组件(O(1)缓存引用)",
+    "func:FinishBattleAction(bWasCancelled: bool)": "结束当前技能并通知流程组件继续排程"
+  },
+  "cls_FBattleMainAttackResult": {
+    "var:bHit": "是否命中",
+    "var:Damage": "本次伤害值"
+  },
+  "cls_UCleanSoftTissueBattleUnitComponent": {
+    "var:OnDied": "战斗单位死亡通知",
+    "var:AbilitySystemComponent": "战斗ASC",
+    "var:AttributeSet": "战斗属性集",
+    "var:BattleFlowComponent": "所属战斗流程弱引用",
+    "var:EnemyCharacterBattleComponent": "敌对主角战斗组件弱引用",
+    "var:BattleFaction": "战斗单位阵营",
+    "func:EndPlay(EndPlayReason: EEndPlayReason::Type)": "销毁前清理已授予技能并清空宿主Unit上的ASC缓存, 避免悬垂指针",
+    "func:InitializeBattleUnit(Faction: EBattleTeam,SideInput: FBattleTeamData,InBattleFlowComponent: UCleanSoftTissueBattleFlowComponent,InEnemyCharacterBattleComponent: UCleanSoftTissueBattleUnitComponent,InDefaultBattleAbilities: TArray<TSubclassOf<UCleanSoftTissueBattleGA>>)": "初始化战斗阵营, GAS与属性, 战斗技能, Spine外观及初始普攻入队",
+    "func:InitAttributes(Attributes: FBattleAttributeValues)": "将战斗输入写入战斗单位属性集",
+    "func:LearnBattleAbilities(InBattleFlowComponent: UCleanSoftTissueBattleFlowComponent,InDefaultBattleAbilities: TArray<TSubclassOf<UCleanSoftTissueBattleGA>>)": "按配置授予战斗技能, 并为每个实例生成带阵营的实例标签",
+    "func:TryActivateBattleActionByTag(AbilityTag: FGameplayTag)": "按实例标签尝试激活对应技能",
+    "func:QueueInitialBattleAction()": "把自己的初始普通攻击按当前速度加入行动队列",
+    "func:ClearBattleAbilities()": "取消并清除当前战斗单位全部战斗技能",
+    "func:SetEnemyCharacterBattleComponent(InEnemyCharacterBattleComponent: UCleanSoftTissueBattleUnitComponent)": "设置敌对主角的战斗组件指针",
+    "func:GetEnemyCharacterBattleComponent()": "获取敌对主角的战斗组件指针",
+    "func:GetOwnerUnit()": "获取宿主通用Unit实体",
+    "func:GetBattleFlowComponent()": "获取所属战斗流程组件",
+    "func:GetAbilitySystemComponent()": "获取本战斗组件管理的技能系统组件",
+    "func:GetAttributeSet()": "获取本战斗组件管理的战斗属性集",
+    "func:GetSpeed()": "读取包含Modifier影响的当前速度",
+    "func:GetHP()": "读取当前生命值",
+    "func:GetMaxHP()": "读取最大生命值",
+    "func:GetAttack()": "读取当前攻击力",
+    "func:GetDefense()": "读取当前防御力",
+    "func:IsAlive()": "判断战斗单位是否仍可行动",
+    "func:GetBattleFaction()": "获取战斗单位阵营",
+    "func:ShouldTriggerBattleSettlementOnDeath()": "判断该单位死亡时是否触发整场战斗胜负结算(Character为true, Pet为false)",
+    "func:EnsureAbilitySystemReady()": "在宿主Unit上按需创建并注册战斗用ASC与AttributeSet",
+    "func:HandleUnitDied(DeadAttributeSet: UCleanSoftTissueBattleAttributeSet)": "转发自身属性集的死亡通知, 清理残留行动并把死亡行动以立即优先级排入队列"
+  },
+  "cls_FSkillConfigRow": {
+    "var:SkillType": "active / passive",
+    "var:IconPath": "图标 PNG 磁盘路径(LoadPNG 用)",
+    "var:EnergyCost": "消耗能量",
+    "var:Damage": "伤害基础值"
+  },
+  "lua_Lua_common_ui_lua": {
+    "func:srgb(c)": "Plan D 青岚Bento主题色(sRGB 0-255 -> 线性 0-1)",
+    "func:M.Col(r,g,b,a)": "用sRGB十六进制三元组建线性色",
+    "func:M.W(host,name)": "按名找控件(找不到返回nil)",
+    "func:M.Show(w,b)": "显隐开关: 按钮走Visible, 其余控件走SelfHitTestInvisible, 隐藏统一Collapsed",
+    "func:M.SetTextColor(w,color)": "设文字颜色(包装FSlateColor供UnLua调用)",
+    "func:M.Group(v)": "千分位整数(12480 -> \"12,480\")",
+    "func:M.Notify(Message)": "推一条战报或GM通知",
+    "func:M.GetRecentNotices(Count)": "取最近Count条通知(按时间先后排列)",
+    "func:M.Throttle(State,Dt,Interval)": "刷新节流",
+    "func:M.ActiveScenario(host)": "玩法访问"
+  },
+  "lua_Lua_UserWidget_Battle_WBP_BattleHUD_lua": {
+    "func:SetLabelText(widget,text)": "职责: 安全写入文本控件内容",
+    "func:RefreshSideFromTeamData(teamData,fallbackName,nameWidget,tagWidget,hpWidget,pctWidget,barWidget)": "职责: 根据FStartBattleData的阵营输入刷新顶部卡片基础信息",
+    "func:RefreshBattleLogs()": "职责: 刷新可折叠战报面板里的最近8条通知",
+    "func:SetLogPanelVisible(visible)": "职责: 设置战报面板开关状态",
+    "func:ApplyTimeDilation(self)": "职责: 同步游戏倍速与暂停状态",
+    "func:RefreshHUD(self)": "职责: 从ScenarioBattle原版公开接口读取输入配置并刷新HUD",
+    "func:StartNewBattle(self)": "职责: 触发一场新的战斗",
+    "func:Bind(self)": "职责: 一次性收集控件引用并绑定全部战斗HUD按钮事件",
+    "func:M:Construct()": "职责: 构造期完成绑定并刷新首帧战斗界面状态",
+    "func:M:Tick(MyGeometry,InDeltaTime)": "职责: 按0.2秒节拍刷新HUD状态",
+    "func:M:Destruct()": "职责: 界面销毁时复位状态"
+  },
+  "lua_Lua_UserWidget_Dev_WBP_GM_lua": {
+    "func:Text(name)": "可编辑文本取值(缺控件返回空串)",
+    "func:Exec(commandTag,...)": "执行一条 GM 命令(tag 相对 GM. 前缀或全名都行), 结果经 C++ ReportGMResult 回流到反馈区",
+    "func:RefreshGmLines()": "反馈区(页 0 下方 3 行, 新的在后)重画",
+    "func:M.ShowPage(page)": "页面切换(0 战斗 1 我方 2 敌方 3 进度)",
+    "func:M.ToggleWindow()": "开合 GM 窗口(常驻小按钮语义)",
+    "func:BindRosterTeam(self,team)": "页 1/2 阵容编辑绑定(灵宠/功法/招式 + 属性行应用; 字段名与 GM stat 命令同键)",
+    "func:BindCmd(name,tag,...)": "页 0: 战斗命令快捷按钮",
+    "func:RegisterCppBridge(self)": "注册 C++ ReportGMResult 的全域桥(面板不在时 C++ 侧静默跳过)"
+  }
+}

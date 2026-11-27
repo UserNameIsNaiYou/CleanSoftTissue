@@ -1,0 +1,80 @@
+# ============================================================
+# CleanSoftTissue .gitignore
+# 原则：只入库「源文件」——编译/运行能自动重新生成的一律排除
+# ============================================================
+
+# ---- UE 编译与运行产物（新机器编译自动重生） ----
+Game/Binaries/
+Game/Intermediate/
+Game/DerivedDataCache/
+Game/Saved/
+Game/.vs/
+Game/.idea/
+Game/obj/
+*.sln
+*.slnx
+*.suo
+*.VC.db
+*.VC.opendb
+*.VC.db-shm
+*.VC.db-wal
+*.vcxproj
+*.vcxproj.filters
+
+# ---- 插件自带的编译产物（各自可重生，不随主仓库走） ----
+Game/Plugins/*/Binaries/
+Game/Plugins/*/Intermediate/
+Game/Plugins/*/Logs/
+Game/Plugins/*/Source/*/obj/
+
+# ---- UnLua ThirdParty Win64/Release 的 Lua.dll / Lua.pdb（本机编译产出，不入库；.exp/.lib 保持入库） ----
+Game/Plugins/UnLua/Source/ThirdParty/Lua/lua-5.4.3/lib-c/Win64/Release/Lua.dll
+Game/Plugins/UnLua/Source/ThirdParty/Lua/lua-5.4.3/lib-c/Win64/Release/Lua.pdb
+
+# ---- 美术管线大体积输出（866MB，走移动硬盘备份，不入库） ----
+Game/pipeline/out/
+# Content/Art 下的 frames/icons 走 Git LFS 入库（见 .gitattributes）
+
+# ---- WorkBuddy 调试日志与临时文件（含 734MB 的 run_verify 系列） ----
+.workbuddy/build-logs/
+.workbuddy/tmp*
+
+# ---- .workbuddy 一次性调试脚本（迁移期会话残留，含旧机器盘符路径；2026-10-15 W 拍板移出版本控制，文件保留在盘） ----
+.workbuddy/*.ps1
+.workbuddy/*.py
+.workbuddy/*.js
+.workbuddy/*.png
+!.workbuddy/recompile_gamemode_bp.py
+.workbuddy/wnd_info.txt
+.workbuddy/*.txt
+.workbuddy/ui-design/
+*.log
+build_log.txt
+proc_flag.txt
+proc_list.txt
+_t.log
+
+# ---- VSCode 工程文件（UBT -projectfiles 生成物，含各机器本机绝对路径，不入库） ----
+Game/.vscode/
+Game/Source/CleanSoftTissue/.vscode/
+Game/*.code-workspace
+# clangd 编译数据库（从 .vscode/compileCommands_*.json 复制，含本机绝对路径）
+Game/compile_commands.json
+
+# ---- 本地 IDE 工程目录（Rider 打开 Source 模块生成，机器相关，不入库） ----
+Game/Source/CleanSoftTissue/.idea/
+
+# ---- 一次性验证页面（字体渲染检查等，不入库） ----
+.workbuddy/*.html
+
+# ---- 其他杂项 ----
+__pycache__/
+
+# ---- AI tool directories: ignore everything, whitelist declarative config ----
+.workbuddy/
+.codebuddy/*
+!.codebuddy/rules/
+.agents/*
+!.agents/rules/
+!.agents/skills/
+.agents/handoff/

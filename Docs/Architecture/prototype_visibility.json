@@ -1,0 +1,14 @@
+{
+  "cls_ACleanSoftTissueCharacter": true,
+  "cls_ACleanSoftTissueEnemyCharacter": true,
+  "cls_ACleanSoftTissueFriendlyCharacter": true,
+  "cls_ACleanSoftTissueGameMode": true,
+  "cls_ACleanSoftTissuePet": true,
+  "cls_ACleanSoftTissuePlayerController": true,
+  "cls_ACleanSoftTissueUnit": true,
+  "cls_FUnitSpineAssetEntry": true,
+  "cls_UCleanSoftTissueAbilitySystemComponent": true,
+  "cls_UCleanSoftTissueSpineRegistryAsset": true,
+  "cls_UCleanSoftTissueUnitVisualComponent": true,
+  "enum_ECleanSoftTissueUnitFacing": true
+}

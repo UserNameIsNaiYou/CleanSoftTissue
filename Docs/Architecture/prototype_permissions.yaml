@@ -1,0 +1,102 @@
+# AI edit permissions (source of truth: Docs/Architecture/prototype_permissions.yaml)
+# Ctrl+S saves both prototype_layout.json and prototype_permissions.yaml to Docs/Architecture/
+nodes:
+  # --- (root) ---
+  file_CleanSoftTissue.Build.cs: YES
+  # --- Lua ---
+  lua_Lua_MainEntry_lua: YES
+  # --- Lua/UserWidget/Battle ---
+  lua_Lua_UserWidget_Battle_WBP_BattleHUD_lua: YES
+  # --- Lua/UserWidget/Dev ---
+  lua_Lua_UserWidget_Dev_WBP_GM_lua: YES
+  # --- Lua/UserWidget/Main ---
+  lua_Lua_UserWidget_Main_PageBattlePrep_lua: YES
+  lua_Lua_UserWidget_Main_PageCodex_lua: YES
+  lua_Lua_UserWidget_Main_PageHome_lua: YES
+  lua_Lua_UserWidget_Main_PageLoadout_lua: YES
+  lua_Lua_UserWidget_Main_WBP_MainShell_lua: YES
+  # --- Lua/common ---
+  lua_Lua_common_data_lua: YES
+  lua_Lua_common_ui_lua: YES
+  # --- Lua/gameplay/battle ---
+  lua_Lua_gameplay_battle_main_lua: YES
+  # --- Private/Z_Tests ---
+  file_Private_Z_Tests_CleanSoftTissueBattleActionQueueTests_cpp: YES
+  file_Private_Z_Tests_CleanSoftTissueBattleFlowTests_cpp: YES
+  # --- Public ---
+  cls_CleanSoftTissueModule: YES
+  # --- Public/Base/Core ---
+  cls_ACleanSoftTissueGameMode: NO
+  cls_ACleanSoftTissuePlayerController: NO
+  # --- Public/Base/Core/Unit ---
+  cls_ACleanSoftTissueUnit: YES
+  # --- Public/Base/Core/Unit/Character ---
+  cls_ACleanSoftTissueCharacter: YES
+  cls_ACleanSoftTissueEnemyCharacter: YES
+  cls_ACleanSoftTissueFriendlyCharacter: YES
+  # --- Public/Base/Core/Unit/Component ---
+  cls_UCleanSoftTissueAbilitySystemComponent: YES
+  cls_UCleanSoftTissueUnitVisualComponent: YES
+  enum_ECleanSoftTissueUnitFacing: NO
+  # --- Public/Base/Core/Unit/Pet ---
+  cls_ACleanSoftTissuePet: YES
+  # --- Public/Base/Core/Unit/Visual ---
+  cls_FUnitSpineAssetEntry: NO
+  cls_UCleanSoftTissueSpineRegistryAsset: NO
+  # --- Public/Base/Support/GM ---
+  cls_FGMCommandDesc: NO
+  cls_FGMCommandEntry: NO
+  cls_FGMParamDefinition: NO
+  cls_UCleanSoftTissueGMCheatManager: NO
+  cls_UCleanSoftTissueGMLibrary: NO
+  enum_EGMParamType: NO
+  # --- Public/Base/Support/Library ---
+  cls_UCleanSoftTissueCommonLibrary: YES
+  # --- Public/Base/Support/Log ---
+  cls_UCleanSoftTissueLogLibrary: NO
+  enum_ECleanSoftTissueLogFlow: NO
+  enum_ECleanSoftTissueLogLevel: NO
+  # --- Public/Base/Support/Scenario ---
+  cls_ACleanSoftTissueScenarioBase: NO
+  cls_FCleanSoftTissueScenarioTimeRecord: NO
+  cls_UCleanSoftTissueScenarioSubsystem: NO
+  # --- Public/Base/Support/UI ---
+  cls_FCurrentEnabledUI: NO
+  cls_FUIListRow: NO
+  cls_UCleanSoftTissueUISubsystem: NO
+  # --- Public/Gameplay ---
+  cls_FMonsterConfigRow: YES
+  cls_FSkillConfigRow: YES
+  # --- Public/Gameplay/Battle ---
+  cls_ACleanSoftTissueScenarioBattle: NO
+  cls_FBattleActionQueueEntry: NO
+  cls_FBattleUnitGroup: NO
+  cls_UCleanSoftTissueBattleFlowComponent: NO
+  # --- Public/Gameplay/Battle/Abilities ---
+  cls_UCleanSoftTissueBattleAttackGA: YES
+  cls_UCleanSoftTissueBattleDeathGA: YES
+  # --- Public/Gameplay/Battle/Framework/AbilitySystem ---
+  cls_UCleanSoftTissueBattleAttributeSet: YES
+  cls_UCleanSoftTissueBattleDamageExec: YES
+  cls_UCleanSoftTissueBattleDamageGE: YES
+  cls_UCleanSoftTissueBattleGA: YES
+  ns_CleanSoftTissueBattleGameplayTags: YES
+  # --- Public/Gameplay/Battle/Framework/Common ---
+  cls_FBattleAttributeValues: YES
+  cls_FBattleMainAttackResult: YES
+  cls_FBattlePlaybackEvent: YES
+  cls_FBattleResult: YES
+  cls_FBattleTeamData: YES
+  cls_FStartBattleData: YES
+  enum_EBattleEndReason: YES
+  enum_EBattleTeam: YES
+  ns_CleanSoftTissueBattleHelper: YES
+  # --- Public/Gameplay/Battle/Framework/Component ---
+  cls_UCleanSoftTissueBattleComponent: YES
+  # --- Public/Gameplay/Default ---
+  cls_ACleanSoftTissueScenarioDefault: YES
+  # --- Public/Z_Editor ---
+  cls_UCleanSoftTissueAssetSetupCommandlet: YES
+  cls_UCleanSoftTissueBakeUICommandlet: YES
+  cls_UCleanSoftTissueBattleAssetMigrationCommandlet: YES
+  cls_UCleanSoftTissueBattleBlueprintBuilder: YES
