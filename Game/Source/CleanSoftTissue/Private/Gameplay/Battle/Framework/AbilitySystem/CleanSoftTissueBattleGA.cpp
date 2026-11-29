@@ -1,8 +1,34 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGA.h"
 
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
+#include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
+#include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
+#include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleBuffComponent.h"
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
+#include "Gameplay/CleanSoftTissueConfigRows.h"
+#include "UnLua.h"
+
+namespace
+{
+	const FName HitFrameEventName(TEXT("show")); //Spine内嵌打击帧事件名
+	const char* BattleSkillDispatcherModule = "gameplay.battle.skills.dispatcher"; //Lua战斗技能统一分发器模块名
+
+	//获取当前已启动的主Lua虚拟机状态, 无头测试未启动UnLua时返回空
+	lua_State* FindActiveLuaState()
+	{
+		const TMap<lua_State*, UnLua::FLuaEnv*>& AllEnvs = UnLua::FLuaEnv::GetAll();
+		for (const TPair<lua_State*, UnLua::FLuaEnv*>& EnvEntry : AllEnvs)
+		{
+			if (EnvEntry.Key)
+			{
+				return EnvEntry.Key;
+			}
+		}
+		return nullptr;
+	}
+}
 
 //构造本地逐单位实例化的单次战斗技能
 UCleanSoftTissueBattleGA::UCleanSoftTissueBattleGA()
@@ -11,43 +37,89 @@ UCleanSoftTissueBattleGA::UCleanSoftTissueBattleGA()
 	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalOnly;
 }
 
-//初始化战斗技能实例的基础标签, 阵营实例标签, 流程弱引用与战斗组件弱引用
-void UCleanSoftTissueBattleGA::InitializeBattleAction(const FGameplayTag& InBaseActionTag,
-	const FGameplayTag& InInstanceActionTag, UCleanSoftTissueBattleFlowComponent* InBattleFlowComponent,
+//授技完成后缓存上下文与LuaModulePath, 并触发GA自主入队或事件订阅
+void UCleanSoftTissueBattleGA::OnBattleAbilityGranted(const FGameplayTag& InSkillTag,
+	UCleanSoftTissueBattleFlowComponent* InBattleFlowComponent,
 	UCleanSoftTissueBattleComponent* InBattleComponent)
 {
-	BaseActionTag = InBaseActionTag;
-	InstanceActionTag = InInstanceActionTag;
+	InstanceActionTag = InSkillTag;
 	BattleFlowComponent = InBattleFlowComponent;
 	BattleComponent = InBattleComponent;
+	LuaModulePath.Reset();
+
+	if (UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem())
+	{
+		if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InSkillTag))
+		{
+			LuaModulePath = SkillRow->LuaModulePath;
+		}
+	}
+
+	if (!TryDispatchLuaHook(TEXT("OnGranted")))
+	{
+		OnDefaultBattleAbilityGranted();
+	}
 }
 
-//获取不包含阵营的基础技能标签
+//能力从ASC移除时解绑子类订阅并释放Lua侧每实例状态表
+void UCleanSoftTissueBattleGA::OnRemoveAbility(const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilitySpec& Spec)
+{
+	UnbindAnimationWait();
+	OnBattleAbilityRemoved();
+	ReleaseLuaInstance();
+	Super::OnRemoveAbility(ActorInfo, Spec);
+}
+
+//获取技能类别基础标签
 FGameplayTag UCleanSoftTissueBattleGA::GetBaseActionTag() const
 {
 	return BaseActionTag;
 }
 
-//获取包含阵营的战斗单位技能实例标签
-FGameplayTag UCleanSoftTissueBattleGA::GetInstanceActionTag() const
+//获取本次授予的具体SkillTag
+FGameplayTag UCleanSoftTissueBattleGA::GetSkillTag() const
 {
 	return InstanceActionTag;
 }
 
-//读取战斗单位当前属性速度作为技能排程速度
-float UCleanSoftTissueBattleGA::GetActionSpeed() const
+//获取DT_Skill配置的可选Lua定制模块路径
+const FString& UCleanSoftTissueBattleGA::GetLuaModulePath() const
 {
-	const UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent();
-	return UnitBattleComponent ? UnitBattleComponent->GetSpeed() : 0.0f;
+	return LuaModulePath;
+}
+
+//获取本技能类默认承载的全部类别标签
+void UCleanSoftTissueBattleGA::GetGrantableBaseActionTags(TArray<FGameplayTag>& OutActionTags) const
+{
+	OutActionTags.Reset();
+	if (BaseActionTag.IsValid())
+	{
+		OutActionTags.Add(BaseActionTag);
+	}
+	for (const FGameplayTag& AdditionalTag : AdditionalBaseActionTags)
+	{
+		if (AdditionalTag.IsValid() && !OutActionTags.Contains(AdditionalTag))
+		{
+			OutActionTags.Add(AdditionalTag);
+		}
+	}
 }
 
 //获取当前技能所属的通用Unit实体
 ACleanSoftTissueUnit* UCleanSoftTissueBattleGA::GetOwnerUnit() const
 {
+	if (const UCleanSoftTissueBattleComponent* CachedBattleComponent = BattleComponent.Get())
+	{
+		if (ACleanSoftTissueUnit* OwnerFromComponent = CachedBattleComponent->GetOwnerUnit())
+		{
+			return OwnerFromComponent;
+		}
+	}
 	return Cast<ACleanSoftTissueUnit>(GetAvatarActorFromActorInfo());
 }
 
-//获取当前技能所属的战斗组件, 优先走O(1)缓存
+//获取当前技能所属的战斗组件
 UCleanSoftTissueBattleComponent* UCleanSoftTissueBattleGA::GetBattleComponent() const
 {
 	if (UCleanSoftTissueBattleComponent* CachedComponent = BattleComponent.Get())
@@ -58,18 +130,336 @@ UCleanSoftTissueBattleComponent* UCleanSoftTissueBattleGA::GetBattleComponent() 
 	return OwnerUnit ? OwnerUnit->FindComponentByClass<UCleanSoftTissueBattleComponent>() : nullptr;
 }
 
-//结束当前技能并把续排交给流程组件
+//获取所属战斗流程组件
+UCleanSoftTissueBattleFlowComponent* UCleanSoftTissueBattleGA::GetBattleFlowComponent() const
+{
+	return BattleFlowComponent.Get();
+}
+
+//获取当前World唯一的战斗技能子系统
+UCleanSoftTissueBattleSkillSubsystem* UCleanSoftTissueBattleGA::GetSkillSubsystem() const
+{
+	if (const ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit())
+	{
+		return UCleanSoftTissueBattleSkillSubsystem::Get(OwnerUnit);
+	}
+	return UCleanSoftTissueBattleSkillSubsystem::Get(BattleFlowComponent.Get());
+}
+
+//获取宿主单位挂载的回合Buff组件
+UCleanSoftTissueBattleBuffComponent* UCleanSoftTissueBattleGA::GetBuffComponent() const
+{
+	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	return OwnerUnit ? OwnerUnit->FindComponentByClass<UCleanSoftTissueBattleBuffComponent>() : nullptr;
+}
+
+//通过BattleFlowComponent获取敌方主目标单位
+ACleanSoftTissueUnit* UCleanSoftTissueBattleGA::GetTargetUnit() const
+{
+	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
+	return SkillSubsystem
+		? SkillSubsystem->ResolveTargetUnit(GetOwnerUnit(), BattleFlowComponent.Get(), true, false)
+		: nullptr;
+}
+
+//播放动作并等待Spine内嵌show事件帧
+void UCleanSoftTissueBattleGA::BeginActionAnimation(ECleanSoftTissueUnitAnimSlot AnimationSlot)
+{
+	PlayActionAnimation(AnimationSlot);
+}
+
+//执行DT_Skill中当前SkillTag配置的全部原子效果
+void UCleanSoftTissueBattleGA::ExecuteConfiguredAtomicEffects()
+{
+	if (UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem())
+	{
+		SkillSubsystem->ExecuteSkillByTag(GetOwnerUnit(), BattleFlowComponent.Get(), InstanceActionTag);
+	}
+}
+
+//委托本单位战斗组件按当前速度排队
+bool UCleanSoftTissueBattleGA::QueueActionBySpeed(const FGameplayTag& ActionTagOverride)
+{
+	UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent();
+	const FGameplayTag TargetTag = ActionTagOverride.IsValid() ? ActionTagOverride : InstanceActionTag;
+	return UnitBattleComponent ? UnitBattleComponent->QueueActionBySpeed(TargetTag) : false;
+}
+
+//委托本单位战斗组件立即插队
+bool UCleanSoftTissueBattleGA::QueueImmediateAction(const FGameplayTag& ActionTagOverride)
+{
+	UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent();
+	const FGameplayTag TargetTag = ActionTagOverride.IsValid() ? ActionTagOverride : InstanceActionTag;
+	return UnitBattleComponent ? UnitBattleComponent->QueueImmediateAction(TargetTag) : false;
+}
+
+//委托指定目标单位的战斗组件插入一条立即执行的行动
+bool UCleanSoftTissueBattleGA::QueueImmediateActionForUnit(ACleanSoftTissueUnit* TargetUnit,
+	const FGameplayTag& ActionTag)
+{
+	if (!TargetUnit || !ActionTag.IsValid())
+	{
+		return false;
+	}
+	UCleanSoftTissueBattleComponent* TargetBattleComponent =
+		TargetUnit->FindComponentByClass<UCleanSoftTissueBattleComponent>();
+	if (!TargetBattleComponent || !TargetBattleComponent->HasBattleAbility(ActionTag))
+	{
+		return false;
+	}
+	return TargetBattleComponent->QueueImmediateAction(ActionTag);
+}
+
+//眩晕跳过: 消耗一层眩晕并按需重新排队
+bool UCleanSoftTissueBattleGA::TrySkipByStun(bool bRequeueAction, const FGameplayTag& RequeueTagOverride)
+{
+	UCleanSoftTissueBattleBuffComponent* BuffComponent = GetBuffComponent();
+	if (!BuffComponent || !BuffComponent->HasStateTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned))
+	{
+		return false;
+	}
+
+	BuffComponent->ConsumeStateBuff(CleanSoftTissueBattleGameplayTags::BattleStateStunned);
+	print_dev(Battle, Display, TEXT("UCleanSoftTissueBattleGA::TrySkipByStun skipped by stun tag=%s"),
+		*InstanceActionTag.ToString());
+
+	if (bRequeueAction)
+	{
+		QueueActionBySpeed(RequeueTagOverride);
+	}
+	FinishBattleAction();
+	return true;
+}
+
+//结算持有者出手时机的Buff与持续效果, 返回结算后宿主是否仍然存活
+bool UCleanSoftTissueBattleGA::TickOwnerActionBuffs()
+{
+	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
+	if (!OwnerUnit || !SkillSubsystem || !SkillSubsystem->IsUnitAlive(OwnerUnit))
+	{
+		return false;
+	}
+
+	if (UCleanSoftTissueBattleBuffComponent* BuffComponent = GetBuffComponent())
+	{
+		TArray<FBattleBuffInstance> DueDots;
+		BuffComponent->AdvanceBuffTimers(EBattleBuffTickTiming::OwnerAction, DueDots);
+		for (const FBattleBuffInstance& DotBuff : DueDots)
+		{
+			SkillSubsystem->ApplyDotInstance(OwnerUnit, DotBuff);
+			if (!SkillSubsystem->IsUnitAlive(OwnerUnit))
+			{
+				break;
+			}
+		}
+	}
+	return SkillSubsystem->IsUnitAlive(OwnerUnit);
+}
+
+//按指定原因与胜方结束整场战斗流程
+void UCleanSoftTissueBattleGA::StopBattleFromAbility(const FString& AbortReason, EBattleEndReason EndReason,
+	EBattleTeam Winner)
+{
+	if (UCleanSoftTissueBattleFlowComponent* FlowComponent = BattleFlowComponent.Get())
+	{
+		FlowComponent->TryStopBattle(AbortReason, EndReason, Winner);
+	}
+}
+
+//结束当前技能并通知流程组件继续排程
 void UCleanSoftTissueBattleGA::FinishBattleAction(bool bWasCancelled)
 {
-	//先取出流程组件, 战斗组件, 阵营, 单位与标签, EndAbility之后技能实例可能连同单位一起被销毁
-	UCleanSoftTissueBattleFlowComponent* FlowComponent = BattleFlowComponent.Get();
+	//先缓存组件与标签, EndAbility后技能实例可能连同单位被销毁
 	UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent();
-	const EBattleTeam FinishedBattleTeam = UnitBattleComponent ? UnitBattleComponent->GetBattleFaction() : EBattleTeam::Invalid;
-	ACleanSoftTissueUnit* FinishedUnit = GetOwnerUnit();
 	const FGameplayTag FinishedActionTag = InstanceActionTag;
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, bWasCancelled);
-	if (FlowComponent && FinishedUnit)
+	if (UnitBattleComponent)
 	{
-		FlowComponent->BattleActionFinished(FinishedBattleTeam, FinishedUnit, FinishedActionTag);
+		UnitBattleComponent->NotifyActionFinished(FinishedActionTag);
 	}
+}
+
+//技能结束时解绑表现层回调并通知Lua OnEnd钩子
+void UCleanSoftTissueBattleGA::EndAbility(const FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
+	bool bReplicateEndAbility, bool bWasCancelled)
+{
+	UnbindAnimationWait();
+	TryDispatchLuaHook(TEXT("OnEnd"), bWasCancelled);
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+//默认授技回调为空, 由各子类按需自主入队或订阅事件
+void UCleanSoftTissueBattleGA::OnDefaultBattleAbilityGranted()
+{
+}
+
+//默认移除清理为空, 由各子类解绑自定义监听
+void UCleanSoftTissueBattleGA::OnBattleAbilityRemoved()
+{
+}
+
+//默认打击帧为空, 由子类落地结算
+void UCleanSoftTissueBattleGA::OnHitFrameReached()
+{
+}
+
+//默认动作播完直接收口
+void UCleanSoftTissueBattleGA::OnActionAnimationComplete()
+{
+	FinishBattleAction();
+}
+
+//尝试将ActivateAbility派发给Lua OnActivate钩子
+bool UCleanSoftTissueBattleGA::TryHandleActivateByLua()
+{
+	return TryDispatchLuaHook(TEXT("OnActivate"));
+}
+
+//尝试把指定生命周期钩子派发至Lua/gameplay/battle/skills/dispatcher.lua
+bool UCleanSoftTissueBattleGA::TryDispatchLuaHook(const TCHAR* HookName, bool bExtraFlag)
+{
+	if (LuaModulePath.IsEmpty() || !HookName)
+	{
+		return false;
+	}
+	lua_State* LuaState = FindActiveLuaState();
+	if (!LuaState)
+	{
+		//无头C++测试环境未启动Lua虚拟机时静默回退至C++默认配置逻辑
+		return false;
+	}
+
+	UnLua::FLuaRetValues ModuleRet = UnLua::Call(LuaState, "require", BattleSkillDispatcherModule);
+	if (!ModuleRet.IsValid() || ModuleRet.Num() < 1 || ModuleRet[0].GetType() != LUA_TTABLE)
+	{
+		print(Battle, Warning, TEXT("UCleanSoftTissueBattleGA::TryDispatchLuaHook failed to load dispatcher module"));
+		return false;
+	}
+
+	UnLua::FLuaTable DispatcherTable(LuaState, ModuleRet[0]);
+	UnLua::FLuaRetValues HookRet = DispatcherTable.Call("DispatchHook", this, LuaModulePath,
+		FString(HookName), bExtraFlag);
+	return HookRet.IsValid() && HookRet.Num() >= 1 && HookRet[0].Value<bool>();
+}
+
+//通知Lua分发器释放本GA实例的独立状态表
+void UCleanSoftTissueBattleGA::ReleaseLuaInstance()
+{
+	if (LuaModulePath.IsEmpty())
+	{
+		return;
+	}
+	lua_State* LuaState = FindActiveLuaState();
+	if (!LuaState)
+	{
+		return;
+	}
+
+	UnLua::FLuaRetValues ModuleRet = UnLua::Call(LuaState, "require", BattleSkillDispatcherModule);
+	if (!ModuleRet.IsValid() || ModuleRet.Num() < 1 || ModuleRet[0].GetType() != LUA_TTABLE)
+	{
+		return;
+	}
+
+	UnLua::FLuaTable DispatcherTable(LuaState, ModuleRet[0]);
+	DispatcherTable.Call("ReleaseInstance", this);
+}
+
+//解绑表现层回调
+void UCleanSoftTissueBattleGA::UnbindAnimationWait()
+{
+	bAwaitingHitFrame = false;
+	if (ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit())
+	{
+		if (UCleanSoftTissueUnitVisualComponent* VisualComponent = OwnerUnit->GetVisualComponent())
+		{
+			VisualComponent->OnAnimationEvent.RemoveAll(this);
+			VisualComponent->OnAnimationFinished.RemoveAll(this);
+		}
+	}
+}
+
+//承接表现层的Spine内嵌事件
+void UCleanSoftTissueBattleGA::HandleAnimationEvent(FName EventName)
+{
+	if (!bAwaitingHitFrame || bHitFrameReached || EventName != HitFrameEventName)
+	{
+		return;
+	}
+	bHitFrameReached = true;
+	DispatchHitFrame();
+}
+
+//承接表现层的动作播完通知
+void UCleanSoftTissueBattleGA::HandleAnimationFinished(FName AnimationName)
+{
+	if (!bAwaitingHitFrame)
+	{
+		return;
+	}
+
+	//无show事件的骨骼以动作播完作为打击帧保底, 保证逻辑永不卡死
+	if (!bHitFrameReached)
+	{
+		bHitFrameReached = true;
+		DispatchHitFrame();
+	}
+	bAwaitingHitFrame = false;
+	DispatchActionAnimationComplete();
+}
+
+//命中帧统一入口: 优先派发Lua OnHitFrame, 未接管时回退C++子类实现
+void UCleanSoftTissueBattleGA::DispatchHitFrame()
+{
+	if (!TryDispatchLuaHook(TEXT("OnHitFrame")))
+	{
+		OnHitFrameReached();
+	}
+}
+
+//动作播完统一入口: 优先派发Lua OnAnimComplete, 未接管时回退C++子类实现
+void UCleanSoftTissueBattleGA::DispatchActionAnimationComplete()
+{
+	if (!TryDispatchLuaHook(TEXT("OnAnimComplete")))
+	{
+		OnActionAnimationComplete();
+	}
+}
+
+//按语义槽位播放动作并完成等待状态切换
+void UCleanSoftTissueBattleGA::PlayActionAnimation(ECleanSoftTissueUnitAnimSlot AnimationSlot)
+{
+	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	UCleanSoftTissueUnitVisualComponent* VisualComponent = OwnerUnit ? OwnerUnit->GetVisualComponent() : nullptr;
+	bHitFrameReached = false;
+	bAwaitingHitFrame = false;
+
+	if (!VisualComponent)
+	{
+		bHitFrameReached = true;
+		DispatchHitFrame();
+		DispatchActionAnimationComplete();
+		return;
+	}
+
+	VisualComponent->OnAnimationEvent.RemoveAll(this);
+	VisualComponent->OnAnimationFinished.RemoveAll(this);
+	VisualComponent->OnAnimationEvent.AddUObject(this, &UCleanSoftTissueBattleGA::HandleAnimationEvent);
+	VisualComponent->OnAnimationFinished.AddUObject(this, &UCleanSoftTissueBattleGA::HandleAnimationFinished);
+
+	const bool bPlaying = OwnerUnit->PlaySemanticAnimation(AnimationSlot, false);
+	if (!bPlaying)
+	{
+		if (!bHitFrameReached)
+		{
+			bHitFrameReached = true;
+			DispatchHitFrame();
+		}
+		bAwaitingHitFrame = false;
+		DispatchActionAnimationComplete();
+		return;
+	}
+	bAwaitingHitFrame = true;
 }

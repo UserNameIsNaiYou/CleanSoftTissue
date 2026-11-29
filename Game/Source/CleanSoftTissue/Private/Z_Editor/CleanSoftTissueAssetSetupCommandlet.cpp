@@ -20,6 +20,9 @@
 #include "Engine/Blueprint.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
+#include "Gameplay/CleanSoftTissueConfigRows.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
 #include "GameFramework/WorldSettings.h"
 #include "Factories/BlueprintFactory.h"
 #include "Factories/DataAssetFactory.h"
@@ -516,6 +519,209 @@ namespace
 			bPlayed ? 1 : 0, *CompletedAnim.ToString(), *PostCompleteTrackAnim.ToString(), bFacingFlipped ? 1 : 0));
 		return bPassed;
 	}
+
+	//战斗资源包批导模式的固定约定路径, 全部相对工程目录
+	const TCHAR* BattlePackSpine43Root = TEXT("Saved/ImportStaging/spine43");
+	const TCHAR* BattlePackCsvRoot = TEXT("Config/Csv");
+
+	//从指定源目录导入一对Spine4.3骨骼与图集资产
+	bool ImportSpinePairAssetFromDir(const FString& SourceDir, const FString& SpineFolderName,
+		const FString& TargetContentPath, USpineSkeletonDataAsset*& OutSkeletonAsset,
+		USpineAtlasAsset*& OutAtlasAsset, TArray<UObject*>& OutAssetsToSave)
+	{
+		OutSkeletonAsset = nullptr;
+		OutAtlasAsset = nullptr;
+
+		const FString AtlasSourcePath = FPaths::Combine(SourceDir, SpineFolderName + TEXT("-atlas.atlas"));
+		const FString SkeletonSourcePath = FPaths::Combine(SourceDir, SpineFolderName + TEXT("-data.json"));
+		if (!FPaths::FileExists(AtlasSourcePath) || !FPaths::FileExists(SkeletonSourcePath))
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: battlepack spine files missing name=%s"), *SpineFolderName));
+			return false;
+		}
+
+		FAssetToolsModule& AssetToolsModule = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools"));
+		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
+		ImportData->bReplaceExisting = true;
+		ImportData->bSkipReadOnly = false;
+		ImportData->DestinationPath = TargetContentPath;
+		ImportData->Filenames = { AtlasSourcePath, SkeletonSourcePath };
+
+		const TArray<UObject*> ImportedObjects = AssetToolsModule.Get().ImportAssetsAutomated(ImportData);
+		for (UObject* ImportedObject : ImportedObjects)
+		{
+			if (USpineAtlasAsset* Atlas = Cast<USpineAtlasAsset>(ImportedObject))
+			{
+				OutAtlasAsset = Atlas;
+			}
+			else if (USpineSkeletonDataAsset* Skeleton = Cast<USpineSkeletonDataAsset>(ImportedObject))
+			{
+				OutSkeletonAsset = Skeleton;
+			}
+		}
+
+		if (!OutAtlasAsset)
+		{
+			OutAtlasAsset = LoadObject<USpineAtlasAsset>(nullptr, *FString::Printf(TEXT("%s/%s-atlas.%s-atlas"),
+				*TargetContentPath, *SpineFolderName, *SpineFolderName));
+		}
+		if (!OutSkeletonAsset)
+		{
+			OutSkeletonAsset = LoadObject<USpineSkeletonDataAsset>(nullptr, *FString::Printf(TEXT("%s/%s-data.%s-data"),
+				*TargetContentPath, *SpineFolderName, *SpineFolderName));
+		}
+		if (!OutAtlasAsset || !OutSkeletonAsset)
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: battlepack spine import failed name=%s"), *SpineFolderName));
+			return false;
+		}
+
+		for (UTexture2D* PageTexture : OutAtlasAsset->atlasPages)
+		{
+			if (PageTexture)
+			{
+				OutAssetsToSave.AddUnique(PageTexture);
+			}
+		}
+		OutAssetsToSave.AddUnique(OutAtlasAsset);
+		OutAssetsToSave.AddUnique(OutSkeletonAsset);
+		LogSetupMessage(FString::Printf(TEXT("battlepack spine imported name=%s anims=%d"),
+			*SpineFolderName, OutSkeletonAsset->Animations.Num()));
+		return true;
+	}
+
+	//按CSV重建一张DataTable, 行结构必须与CSV列完全对应
+	bool RebuildDataTableFromCsv(const FString& CsvRelativePath, const FString& ObjectPath,
+		UScriptStruct* RowStruct, TArray<UObject*>& OutAssetsToSave)
+	{
+		const FString CsvFullPath = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), CsvRelativePath));
+		if (!FPaths::FileExists(CsvFullPath))
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: csv missing %s"), *CsvFullPath));
+			return false;
+		}
+
+		FString CsvText;
+		if (!FFileHelper::LoadFileToString(CsvText, *CsvFullPath))
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: csv read failed %s"), *CsvFullPath));
+			return false;
+		}
+
+		UDataTable* Table = LoadObject<UDataTable>(nullptr, *ObjectPath);
+		if (!Table)
+		{
+			const FString PackageName = FPackageName::ObjectPathToPackageName(ObjectPath);
+			const FString AssetName = FPackageName::ObjectPathToObjectName(ObjectPath);
+			UPackage* Package = CreatePackage(*PackageName);
+			Table = NewObject<UDataTable>(Package, *AssetName, RF_Public | RF_Standalone | RF_Transactional);
+			FAssetRegistryModule::AssetCreated(Table);
+		}
+		if (!Table || !RowStruct)
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: datatable open failed %s"), *ObjectPath));
+			return false;
+		}
+
+		Table->RowStruct = RowStruct;
+		Table->EmptyTable();
+		Table->CreateTableFromCSVString(CsvText);
+		const int32 RowCount = Table->GetRowMap().Num();
+		if (RowCount == 0)
+		{
+			LogSetupMessage(FString::Printf(TEXT("error: datatable import produced no rows %s"), *ObjectPath));
+			return false;
+		}
+		Table->PostEditChange();
+		Table->MarkPackageDirty();
+		OutAssetsToSave.AddUnique(Table);
+		LogSetupMessage(FString::Printf(TEXT("datatable rebuilt %s rows=%d"), *ObjectPath, RowCount));
+		return true;
+	}
+
+	//战斗资源包批导主流程: 导入骨骼 -> 写Spine总表 -> 重建四表
+	int32 RunImportBattlePack()
+	{
+		int32 FailCount = 0;
+		TArray<UObject*> AssetsToSave;
+
+		UCleanSoftTissueSpineRegistryAsset* RegistryAsset = LoadOrCreateSpineRegistryAsset();
+		if (!RegistryAsset)
+		{
+			LogSetupMessage(TEXT("error: battlepack spine registry creation failed"));
+			return 1;
+		}
+
+		//三类骨骼的目标Content目录与标签前缀
+		struct FSpineCategory
+		{
+			const TCHAR* SourceFolder;
+			const TCHAR* TargetContentRoot;
+			const TCHAR* TagPrefix;
+			bool bStripFirstCharacter;
+		};
+		const FSpineCategory Categories[] = {
+			{ TEXT("pets"), TEXT("/Game/Art/spines/pets"), TEXT("Unit.Spine.Pet."), false },
+			{ TEXT("monsters"), TEXT("/Game/Art/spines/monsters"), TEXT("Unit.Spine.Monster."), false },
+			{ TEXT("effects"), TEXT("/Game/Art/spines/effects"), TEXT("Unit.Spine.Effect."), true },
+		};
+
+		for (const FSpineCategory& Category : Categories)
+		{
+			const FString SourceRoot = FPaths::ConvertRelativePathToFull(
+				FPaths::Combine(FPaths::ProjectDir(), BattlePackSpine43Root, Category.SourceFolder));
+			TArray<FString> SkeletonDataFiles;
+			IFileManager::Get().FindFiles(SkeletonDataFiles, *(SourceRoot / TEXT("*-data.json")), true, false);
+			for (const FString& SkeletonDataFileName : SkeletonDataFiles)
+			{
+				//批导脚本输出扁平的 <name>-data.json, 资源名由文件名反推
+				const FString AssetName = FPaths::GetBaseFilename(SkeletonDataFileName).Replace(TEXT("-data"), TEXT(""));
+				USpineSkeletonDataAsset* SkeletonAsset = nullptr;
+				USpineAtlasAsset* AtlasAsset = nullptr;
+				if (!ImportSpinePairAssetFromDir(SourceRoot, AssetName, Category.TargetContentRoot,
+					SkeletonAsset, AtlasAsset, AssetsToSave))
+				{
+					++FailCount;
+					continue;
+				}
+				const FString TagName = FString(Category.TagPrefix)
+					+ (Category.bStripFirstCharacter ? AssetName.Mid(1) : AssetName);
+				SetSpineRegistryEntry(RegistryAsset, *TagName, SkeletonAsset, AtlasAsset, 1.0f);
+			}
+		}
+		RegistryAsset->PostEditChange();
+		AssetsToSave.AddUnique(RegistryAsset);
+
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Skill_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Skill.DT_Skill"), FSkillConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Pet_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Pet.DT_Pet"), FPetConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_BattleEffect_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_BattleEffect.DT_BattleEffect"), FBattleEffectConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Monster_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Monster.DT_Monster"), FMonsterConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+
+		for (UObject* AssetToSave : AssetsToSave)
+		{
+			if (!SaveObjectPackage(AssetToSave))
+			{
+				++FailCount;
+			}
+		}
+		return FailCount;
+	}
 }
 
 //构造资产配置命令
@@ -531,6 +737,15 @@ UCleanSoftTissueAssetSetupCommandlet::UCleanSoftTissueAssetSetupCommandlet()
 //统一创建与校对Spine总表, 3个固定Unit配置蓝图, 战斗玩法蓝图, 核心GameMode与精简UIList
 int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 {
+	//战斗资源包批导是独立模式, 不参与原有UI与蓝图校对流程
+	if (Params.Contains(TEXT("-ImportBattlePack")))
+	{
+		LogSetupMessage(TEXT("mode=ImportBattlePack"));
+		const int32 BattlePackFailCount = RunImportBattlePack();
+		LogSetupMessage(FString::Printf(TEXT("ImportBattlePack finished failCount=%d"), BattlePackFailCount));
+		return BattlePackFailCount;
+	}
+
 	int32 FailCount = 0;
 	TArray<UObject*> AssetsToSave;
 

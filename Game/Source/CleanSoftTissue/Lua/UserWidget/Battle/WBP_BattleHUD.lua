@@ -23,10 +23,7 @@ local S = {
     QFoeTargetProg = 0.35,
     QFoeVisProg = 0.35,
 
-    PlaybackEvents = {},
-    PlaybackIndex = 0,
     bPlaying = false,
-    StepTimer = 0,
 
     VfxTimer = 0,
     DmgTimer = 0,
@@ -69,15 +66,22 @@ local function PushLog(msg)
     RefreshBattleLogs()
 end
 
-local function ApplyTimeDilation(self)
-    local world = self and self:GetWorld() or nil
+-- 仅刷新HUD倍速与暂停按钮展示文本(流程组件不再承载倍速与暂停状态)
+local function ApplyPlaybackControl(self)
     local speed = SPEED_OPTIONS[S.SpeedIndex] or 1
-    if world then
-        UE.UGameplayStatics.SetGlobalTimeDilation(world, speed)
-        UE.UGameplayStatics.SetGamePaused(world, S.bPaused)
-    end
     UI.SetText(Refs.SpeedText, string.format("倍速 ×%d", speed))
     UI.SetText(Refs.PauseText, S.bPaused and "继续" or "暂停")
+end
+
+-- 真实Spine舞台接管角色演绎, 旧PNG舞台与全屏背景统一下沉
+local function HideLegacyStageWidgets()
+    UI.Show(Refs.BattleBg, false)
+    UI.Show(Refs.ArenaGround, false)
+    UI.Show(Refs.StageHero, false)
+    UI.Show(Refs.StageAllyPet, false)
+    UI.Show(Refs.StageAllyOcc, false)
+    UI.Show(Refs.StageFoe, false)
+    UI.Show(Refs.StageFoePet, false)
 end
 
 local function UpdateQueuePositions()
@@ -123,56 +127,23 @@ local function RefreshHealthWidgets(allyHp, allyMaxHp, foeHp, foeMaxHp)
     if Refs.FoeBar then Refs.FoeBar:SetPercent(fPct) end
 end
 
+-- 旧PNG序列帧舞台已退役, 保留空实现以兼容历史调用点
 local function RefreshStageSprites(force)
-    local h = Data.Hero
-    local hPath = string.format("%s/%s/%04d.png", h.ArtDir, h.IdleAnim or "idle", S.FrameIdx % math.max(1, h.IdleFrames or 1))
-    if force or hPath ~= S.LastHeroFrame then
-        S.LastHeroFrame = hPath
-        UI.SetImagePNG(Refs.StageHero, hPath, "ui_ico_home")
-    end
-
-    local setup = S.Setup
-    if setup and setup.myselfPetId then
-        local pet = Data.MonstersByID[setup.myselfPetId]
-        if pet then
-            local pPath = Data.GetAnimatedFramePath(pet, S.FrameIdx)
-            if force or pPath ~= S.LastPetFrame then
-                S.LastPetFrame = pPath
-                UI.SetImagePNG(Refs.StageAllyPet, pPath, "ui_ico_home")
-            end
-        end
-    end
-
-    if setup and setup.enemyEntry then
-        local ePath = Data.GetAnimatedFramePath(setup.enemyEntry, S.FrameIdx)
-        if force or ePath ~= S.LastFoeFrame then
-            S.LastFoeFrame = ePath
-            UI.SetImagePNG(Refs.StageFoe, ePath, "ui_ico_battle")
-        end
-    end
+    HideLegacyStageWidgets()
 end
 
--- 将PageBattlePrep传入配置或默认配置同步给ScenarioBattle
+--将PageBattlePrep传入配置或默认配置同步给ScenarioBattle
 local function ApplyBattleSetupToScenario(self)
     Data.EnsureLoaded()
     local setup = UI.PendingBattleSetup or Data.BuildBattleSetup()
     S.Setup = setup
 
     local battleScenario = UI.ActiveScenario(self)
-    if battleScenario and battleScenario.SetupBattleTeams then
-        battleScenario:SetupBattleTeams(
-            setup.myselfName,
-            setup.myselfCharTag or "Unit.Spine.Character.Friendly",
-            setup.myselfPetTag or "Unit.Spine.Pet.Fly",
-            setup.myselfAttack, setup.myselfDefense, setup.myselfMaxHp, setup.myselfSpeed,
-            setup.myselfFinalBonus or 0, setup.myselfFinalReduction or 0,
-            setup.enemyName,
-            setup.enemyCharTag or "Unit.Spine.Character.Enemy",
-            setup.enemyPetTag or "",
-            setup.enemyAttack, setup.enemyDefense, setup.enemyMaxHp, setup.enemySpeed,
-            setup.roundCap or 30
-        )
+    if not (battleScenario and battleScenario.SetStartBattleData) then
+        return
     end
+
+    battleScenario:SetStartBattleData(Data.BuildStartBattleData(setup))
 end
 
 local function RefreshInitialHeader(self)
@@ -293,58 +264,125 @@ local function ShowBattleResultModal(reasonEnum, winnerEnum, endRound, maxRound)
     UI.Show(Refs.ResultOverlay, true)
 end
 
-local function TriggerStepFeedback(ev)
-    local roundNum = math.max(1, ev.Round or 1)
-    local maxR = math.max(1, ev.MaxRound or 30)
-    UI.SetText(Refs.RoundText, string.format("%02d", roundNum))
-    UI.SetText(Refs.RoundCapText, string.format("/ %d", maxR))
-
-    if ev.bIsBattleEnd then
-        S.bPlaying = false
-        RefreshHealthWidgets(ev.MyselfHp, math.max(1, ev.MyselfMaxHp), ev.EnemyHp, math.max(1, ev.EnemyMaxHp))
-        S.QAllyTargetProg = ev.MyselfQueueProgress or 0
-        S.QFoeTargetProg = ev.EnemyQueueProgress or 0
-        PushLog(string.format("[终局] 第%02d回合 原因=%d 胜方=%d", roundNum, tonumber(ev.EndReason) or 0, tonumber(ev.Winner) or 0))
-        ShowBattleResultModal(ev.EndReason, ev.Winner, roundNum, maxR)
-        return
-    end
-
-    local bMyselfAct = (ev.ActorTeam == UE.EBattleTeam.Myself)
-    --UnLua把FName推成字符串, 空名回退到阵营标签
-    local actorName = tostring(ev.ActorName or "")
-    local actorLabel = actorName ~= "" and actorName or (bMyselfAct and "我方" or "敌方")
-    local targetLabel = bMyselfAct and (S.Setup and S.Setup.enemyName or "敌方") or (S.Setup and S.Setup.myselfName or "我方")
-    local dmg = math.floor((ev.DamageDealt or 0) + 0.5)
-
-    UI.SetText(Refs.StatusText, string.format("%s 出手", actorLabel))
-    UI.SetText(Refs.SkillBannerText, string.format("[ %s . 普通剑击 ]", actorLabel))
-
-    -- 更新真实ActionQueue推进位置与血量
-    S.QAllyTargetProg = ev.MyselfQueueProgress or 0
-    S.QFoeTargetProg = ev.EnemyQueueProgress or 0
-    RefreshHealthWidgets(ev.MyselfHp, ev.MyselfMaxHp, ev.EnemyHp, ev.EnemyMaxHp)
-
-    -- 目标受击飘字与剑气斩击特效
+-- 攻击飘字与斩击表现: 只由实时命中事件驱动, 不再有回放步进
+local function PlayHitPresentation(bMyselfAct, text)
     if Refs.DamageText and Refs.DamageText.Slot then
         Refs.DamageText.Slot:SetPosition(UE.FVector2D(bMyselfAct and 1280 or 290, 250))
-        UI.SetText(Refs.DamageText, "-" .. UI.Group(dmg))
+        UI.SetText(Refs.DamageText, text)
         UI.Show(Refs.DamageText, true)
     end
-    if Refs.SlashVfx and Refs.SlashVfx.Slot then
-        Refs.SlashVfx.Slot:SetPosition(UE.FVector2D(bMyselfAct and 1360 or 370, 420))
-        UI.Show(Refs.SlashVfx, true)
-    end
-
-    S.LungeTeam = ev.ActorTeam
+    S.LungeTeam = bMyselfAct and UE.EBattleTeam.Myself or UE.EBattleTeam.Enemy
     S.LungeTimer = 0.36
     S.VfxTimer = 0.28
     S.DmgTimer = 0.68
-
-    PushLog(string.format("[R%02d] %s 击中 %s (-%s), 敌血 %s / 我血 %s",
-        roundNum, actorLabel, targetLabel, UI.Group(dmg), UI.Group(ev.EnemyHp), UI.Group(ev.MyselfHp)))
 end
 
--- 执行真实C++ GAS+队列战斗并启动步骤回放
+-- 回合变更: 直接刷新顶栏
+function M:HandleRoundChanged(round, maxRound)
+    UI.SetText(Refs.RoundText, string.format("%02d", math.max(1, round or 1)))
+    UI.SetText(Refs.RoundCapText, string.format("/ %d", math.max(1, maxRound or 30)))
+end
+
+-- 行动开始: 更新状态栏与行动序轴插头位置
+function M:HandleActionStarted(actorTeam, actorName, actionTag)
+    local bMyselfAct = (actorTeam == tonumber(UE.EBattleTeam.Myself))
+    local actorLabel = tostring(actorName or "")
+    if actorLabel == "" then
+        actorLabel = bMyselfAct and "我方" or "敌方"
+    end
+    UI.SetText(Refs.StatusText, string.format("%s 出手", actorLabel))
+    UI.SetText(Refs.SkillBannerText, string.format("[ %s ]", actorLabel))
+    if bMyselfAct then
+        S.QAllyTargetProg = 1.0
+        S.QFoeTargetProg = 0.18
+    else
+        S.QFoeTargetProg = 1.0
+        S.QAllyTargetProg = 0.18
+    end
+end
+
+-- 实时战斗反馈: 血条, 护盾, 能量, 飘字与战报日志
+function M:HandleFeedback(feedback)
+    if not feedback or feedback.bBattleEnd then return end
+
+    local roundNum = math.max(1, feedback.Round or 1)
+    UI.SetText(Refs.RoundText, string.format("%02d", roundNum))
+
+    RefreshHealthWidgets(feedback.MyselfHp, math.max(1, feedback.MyselfMaxHp),
+        feedback.EnemyHp, math.max(1, feedback.EnemyMaxHp))
+
+    local bMyselfAct = (feedback.ActorTeam == UE.EBattleTeam.Myself)
+    local actorLabel = tostring(feedback.ActorName or "")
+    if actorLabel == "" then
+        actorLabel = bMyselfAct and "我方" or "敌方"
+    end
+
+    if feedback.bSkippedByStun then
+        PushLog(string.format("[R%02d] %s 被眩晕, 本次行动跳过", roundNum, actorLabel))
+        UI.SetText(Refs.StatusText, string.format("%s 被控", actorLabel))
+        return
+    end
+
+    local dmg = math.floor((feedback.Damage or 0) + 0.5)
+    local absorbed = math.floor((feedback.ShieldAbsorbed or 0) + 0.5)
+    local heal = math.floor((feedback.Heal or 0) + 0.5)
+    local shield = math.floor((feedback.ShieldGained or 0) + 0.5)
+
+    if feedback.bDodged then
+        PlayHitPresentation(bMyselfAct, "闪避")
+        PushLog(string.format("[R%02d] %s 的攻击被闪避", roundNum, actorLabel))
+    elseif dmg > 0 then
+        local text = "-" .. UI.Group(dmg)
+        if feedback.bCrit then
+            text = "暴击 " .. text
+        elseif feedback.bCombo then
+            text = "连击 " .. text
+        end
+        PlayHitPresentation(bMyselfAct, text)
+    end
+
+    if heal > 0 then
+        PushLog(string.format("[R%02d] %s 回复 %s 生命", roundNum, actorLabel, UI.Group(heal)))
+    end
+    if shield > 0 then
+        PushLog(string.format("[R%02d] %s 获得 %s 护盾", roundNum, actorLabel, UI.Group(shield)))
+    end
+    if feedback.bStunned then
+        PushLog(string.format("[R%02d] %s 触发击晕", roundNum, actorLabel))
+    end
+    if (feedback.EnergyDelta or 0) ~= 0 then
+        local actorEnergy = bMyselfAct and (feedback.MyselfEnergy or 0) or (feedback.EnemyEnergy or 0)
+        UI.SetText(Refs.StatusText, string.format("%s 能量 %s", actorLabel, UI.Group(math.floor(actorEnergy))))
+    end
+    if dmg > 0 then
+        local shieldNote = absorbed > 0 and string.format(" (盾抵%s)", UI.Group(absorbed)) or ""
+        PushLog(string.format("[R%02d] %s 造成 %s 伤害%s, 我血 %s / 敌血 %s",
+            roundNum, actorLabel, UI.Group(dmg), shieldNote, UI.Group(feedback.MyselfHp), UI.Group(feedback.EnemyHp)))
+    end
+end
+
+-- 战斗结束: 定格结果弹窗
+function M:HandleResult(result)
+    S.bPlaying = false
+    ShowBattleResultModal(result.Reason, result.Winner, result.EndRound, result.MaxRound)
+    PushLog(string.format("[终局] 第%02d回合 原因=%d 胜方=%d",
+        math.max(1, result.EndRound or 1), tonumber(result.Reason) or 0, tonumber(result.Winner) or 0))
+end
+
+-- 订阅战斗流程的单一动态委托, 重复进入时先解绑
+local function BindBattleEvents(self, battleScenario)
+    local flow = battleScenario and battleScenario.GetBattleFlowComponent and battleScenario:GetBattleFlowComponent() or nil
+    if not flow then return end
+    flow.OnBattleRoundChanged:Remove(self, self.HandleRoundChanged)
+    flow.OnBattleActionStarted:Remove(self, self.HandleActionStarted)
+    flow.OnBattleResultReturned:Remove(self, self.HandleResult)
+
+    flow.OnBattleRoundChanged:Add(self, self.HandleRoundChanged)
+    flow.OnBattleActionStarted:Add(self, self.HandleActionStarted)
+    flow.OnBattleResultReturned:Add(self, self.HandleResult)
+end
+
+-- 执行真实Spine2D实时演武, 全程由流程委托驱动表现
 local function StartNewBattle(self)
     local battleScenario = UI.ActiveScenario(self)
     if not battleScenario then
@@ -353,33 +391,19 @@ local function StartNewBattle(self)
     end
 
     S.bPaused = false
-    ApplyTimeDilation(self)
+    S.bPlaying = true
+    ApplyPlaybackControl(self)
     UI.Show(Refs.ResultOverlay, false)
     UI.Show(Refs.SlashVfx, false)
     UI.Show(Refs.DamageText, false)
     UI.ClearNotices()
+    HideLegacyStageWidgets()
     RefreshInitialHeader(self)
+    BindBattleEvents(self, battleScenario)
 
-    PushLog("开启真实GAS与行动序轴模拟")
+    PushLog("开启实时步进演算与Spine2D舞台")
     battleScenario:BeginBattle()
-
-    S.PlaybackEvents = {}
-    local rawEvents = battleScenario:GetBattlePlaybackEvents()
-    if rawEvents then
-        local total = rawEvents:Length()
-        for i = 1, total do
-            table.insert(S.PlaybackEvents, rawEvents:Get(i))
-        end
-    end
-
-    if #S.PlaybackEvents == 0 then
-        PushLog("未生成战斗步进记录")
-        return
-    end
-
-    S.PlaybackIndex = 1
-    S.bPlaying = true
-    S.StepTimer = 0.25
+    UI.SetText(Refs.StatusText, "演武中")
 end
 
 local function Bind(self)
@@ -418,6 +442,8 @@ local function Bind(self)
         QFoePet = UI.W(self, "Panel_Q_FoePet"),
 
         SkillBannerText = UI.W(self, "Txt_SkillBanner"),
+        BattleBg = UI.W(self, "Img_BattleBg"),
+        ArenaGround = UI.W(self, "Img_ArenaGround"),
         StageHero = UI.W(self, "Img_StageHero"),
         StageAllyPet = UI.W(self, "Img_StageAllyPet"),
         StageAllyOcc = UI.W(self, "Img_StageAllyOcc"),
@@ -457,7 +483,7 @@ local function Bind(self)
         btnEnd.OnClicked:Add(self, function()
             S.bPlaying = false
             S.bPaused = false
-            ApplyTimeDilation(self)
+            ApplyPlaybackControl(self)
             local battleScenario = UI.ActiveScenario(self)
             if battleScenario then
                 battleScenario:FinishBattle("abort_from_hud")
@@ -472,7 +498,7 @@ local function Bind(self)
     if btnPause then
         btnPause.OnClicked:Add(self, function()
             S.bPaused = not S.bPaused
-            ApplyTimeDilation(self)
+            ApplyPlaybackControl(self)
             UI.SetText(Refs.StatusText, S.bPaused and "已暂停" or (S.bPlaying and "演武中" or "蓄势待发"))
         end)
     end
@@ -481,7 +507,7 @@ local function Bind(self)
     if btnSpeed then
         btnSpeed.OnClicked:Add(self, function()
             S.SpeedIndex = (S.SpeedIndex % #SPEED_OPTIONS) + 1
-            ApplyTimeDilation(self)
+            ApplyPlaybackControl(self)
         end)
     end
 
@@ -491,7 +517,7 @@ local function Bind(self)
             S.bPlaying = false
             S.bPaused = false
             S.SpeedIndex = 1
-            ApplyTimeDilation(self)
+            ApplyPlaybackControl(self)
             UI.RequestedMainTab = "battle"
             UI.SwitchScenario(self, "Scenario.Default")
         end)
@@ -511,10 +537,12 @@ function M:Construct()
     UI.EnableWidgetTick(self)
     Bind(self)
     SetLogPanelVisible(false)
-    ApplyTimeDilation(self)
+    HideLegacyStageWidgets()
+    ApplyPlaybackControl(self)
     local cameFromPrep = (UI.PendingBattleSetup ~= nil)
     ApplyBattleSetupToScenario(self)
     UI.PendingBattleSetup = nil
+    BindBattleEvents(self, UI.ActiveScenario(self))
     RefreshInitialHeader(self)
 
     -- 从演武布阵页挥剑入场时直接开战回放
@@ -528,14 +556,6 @@ function M:Tick(MyGeometry, InDeltaTime)
 
     local speed = SPEED_OPTIONS[S.SpeedIndex] or 1
     local scaledDt = InDeltaTime * speed
-
-    -- 1) 角色序列帧待机循环
-    S.AnimAcc = S.AnimAcc + scaledDt
-    if S.AnimAcc >= 0.085 then
-        S.AnimAcc = 0
-        S.FrameIdx = S.FrameIdx + 1
-        RefreshStageSprites(false)
-    end
 
     -- 2) 双层毛笔残影血条缓降
     if S.TrailDelayTimer > 0 then
@@ -587,33 +607,20 @@ function M:Tick(MyGeometry, InDeltaTime)
         end
     end
 
-    -- 5) 真实C++战报步进回放计时
-    if S.bPlaying then
-        S.StepTimer = S.StepTimer - InDeltaTime
-        if S.StepTimer <= 0 then
-            local ev = S.PlaybackEvents[S.PlaybackIndex]
-            if ev then
-                S.PlaybackIndex = S.PlaybackIndex + 1
-                TriggerStepFeedback(ev)
-                S.StepTimer = 0.78 / speed
-            else
-                S.bPlaying = false
-            end
-        end
-    end
 end
 
 function M:Destruct()
-    local world = self and self:GetWorld() or nil
-    if world then
-        UE.UGameplayStatics.SetGlobalTimeDilation(world, 1.0)
-        UE.UGameplayStatics.SetGamePaused(world, false)
+    local battleScenario = self and UI.ActiveScenario(self) or nil
+    local flow = battleScenario and battleScenario.GetBattleFlowComponent and battleScenario:GetBattleFlowComponent() or nil
+    if flow then
+        flow.OnBattleRoundChanged:Remove(self, self.HandleRoundChanged)
+        flow.OnBattleActionStarted:Remove(self, self.HandleActionStarted)
+        flow.OnBattleResultReturned:Remove(self, self.HandleResult)
     end
     S.bBound = false
     S.bPaused = false
     S.bPlaying = false
     S.SpeedIndex = 1
-    S.PlaybackEvents = {}
     S.LastHeroFrame = ""
     S.LastPetFrame = ""
     S.LastFoeFrame = ""

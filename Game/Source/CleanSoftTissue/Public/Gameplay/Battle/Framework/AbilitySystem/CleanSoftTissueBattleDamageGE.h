@@ -4,13 +4,7 @@
 #include "GameplayEffect.h"
 #include "CleanSoftTissueBattleDamageGE.generated.h"
 
-//普通攻击GE的SetByCaller输入契约
-namespace CleanSoftTissueBattleEffectData
-{
-	extern const FName DamageMultiplier; //普通攻击伤害倍率
-}
-
-//普通攻击瞬时伤害GE
+//瞬时伤害GE, 由DamageExec计算伤害并写入目标的IncomingDamage入口
 UCLASS()
 class CLEANSOFTTISSUE_API UCleanSoftTissueBattleDamageGE : public UGameplayEffect
 {

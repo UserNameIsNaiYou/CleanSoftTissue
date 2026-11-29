@@ -20,9 +20,14 @@ nodes:
   lua_Lua_common_ui_lua: YES
   # --- Lua/gameplay/battle ---
   lua_Lua_gameplay_battle_main_lua: YES
+  # --- Lua/gameplay/battle/skills ---
+  lua_Lua_gameplay_battle_skills_dispatcher_lua: YES
+  # --- Private/Base/Core/Unit/Component ---
+  cls_UCleanSoftTissueSpineEventBridge: YES
   # --- Private/Z_Tests ---
   file_Private_Z_Tests_CleanSoftTissueBattleActionQueueTests_cpp: YES
   file_Private_Z_Tests_CleanSoftTissueBattleFlowTests_cpp: YES
+  file_Private_Z_Tests_CleanSoftTissueBattleSkillExecutorTests_cpp: YES
   # --- Public ---
   cls_CleanSoftTissueModule: YES
   # --- Public/Base/Core ---
@@ -36,7 +41,9 @@ nodes:
   cls_ACleanSoftTissueFriendlyCharacter: YES
   # --- Public/Base/Core/Unit/Component ---
   cls_UCleanSoftTissueAbilitySystemComponent: YES
+  cls_UCleanSoftTissueUnitAttributeSet: YES
   cls_UCleanSoftTissueUnitVisualComponent: YES
+  enum_ECleanSoftTissueUnitAnimSlot: YES
   enum_ECleanSoftTissueUnitFacing: NO
   # --- Public/Base/Core/Unit/Pet ---
   cls_ACleanSoftTissuePet: YES
@@ -65,34 +72,57 @@ nodes:
   cls_FUIListRow: NO
   cls_UCleanSoftTissueUISubsystem: NO
   # --- Public/Gameplay ---
+  cls_FBattleEffectConfigRow: YES
   cls_FMonsterConfigRow: YES
+  cls_FPetConfigRow: YES
   cls_FSkillConfigRow: YES
+  enum_EBattleEffectAttachType: YES
   # --- Public/Gameplay/Battle ---
   cls_ACleanSoftTissueScenarioBattle: NO
   cls_FBattleActionQueueEntry: NO
-  cls_FBattleUnitGroup: NO
-  cls_UCleanSoftTissueBattleFlowComponent: NO
+  cls_UCleanSoftTissueBattleFlowComponent: YES
   # --- Public/Gameplay/Battle/Abilities ---
+  cls_UCleanSoftTissueBattleActiveSkillGA: YES
   cls_UCleanSoftTissueBattleAttackGA: YES
   cls_UCleanSoftTissueBattleDeathGA: YES
+  cls_UCleanSoftTissueBattlePassiveGA: YES
+  cls_UCleanSoftTissueBattlePetActionGA: YES
   # --- Public/Gameplay/Battle/Framework/AbilitySystem ---
   cls_UCleanSoftTissueBattleAttributeSet: YES
+  cls_UCleanSoftTissueBattleBuffStatGE: YES
   cls_UCleanSoftTissueBattleDamageExec: YES
   cls_UCleanSoftTissueBattleDamageGE: YES
   cls_UCleanSoftTissueBattleGA: YES
+  cls_UCleanSoftTissueBattleHealShieldGE: YES
   ns_CleanSoftTissueBattleGameplayTags: YES
   # --- Public/Gameplay/Battle/Framework/Common ---
+  cls_FBattleAtomicEffectSpec: YES
   cls_FBattleAttributeValues: YES
+  cls_FBattleBuffInstance: YES
   cls_FBattleMainAttackResult: YES
-  cls_FBattlePlaybackEvent: YES
   cls_FBattleResult: YES
   cls_FBattleTeamData: YES
+  cls_FBattleUnitData: YES
   cls_FStartBattleData: YES
+  cls_UCleanSoftTissueBattleSkillExecutor: YES
+  cls_UCleanSoftTissueBattleSkillSubsystem: YES
+  enum_EBattleAtomicEffectType: YES
+  enum_EBattleBuffRefreshPolicy: YES
+  enum_EBattleBuffTickTiming: YES
+  enum_EBattleDotKind: YES
+  enum_EBattleEffectCondition: YES
   enum_EBattleEndReason: YES
+  enum_EBattleModifierOp: YES
+  enum_EBattleScaleStat: YES
+  enum_EBattleSkillCategory: YES
   enum_EBattleTeam: YES
+  enum_EBattleTriggerTiming: YES
   ns_CleanSoftTissueBattleHelper: YES
   # --- Public/Gameplay/Battle/Framework/Component ---
+  cls_UCleanSoftTissueBattleBuffComponent: YES
   cls_UCleanSoftTissueBattleComponent: YES
+  # --- Public/Gameplay/Battle/Framework/Visual ---
+  cls_ACleanSoftTissueBattleEffectActor: YES
   # --- Public/Gameplay/Default ---
   cls_ACleanSoftTissueScenarioDefault: YES
   # --- Public/Z_Editor ---

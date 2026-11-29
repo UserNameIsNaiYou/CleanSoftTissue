@@ -1,18 +1,82 @@
 #include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
 
+#include "Base/Core/Unit/Component/CleanSoftTissueSpineEventBridge.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "GameFramework/Actor.h"
 #include "SpineAtlasAsset.h"
-#include "SpineSkeletonAnimationComponent.h"
 #include "SpineSkeletonDataAsset.h"
 #include "SpineSkeletonRendererComponent.h"
 
 namespace
 {
-	const FName DefaultIdleAnimationName(TEXT("idle")); //全项目约定的默认待机动画名
-	const FName FallbackStandAnimationName(TEXT("stand")); //部分灵宠骨骼使用的待机动画名兜底
 	const FName DeathHoldAnimationName(TEXT("dead")); //死亡动画播完后定格末帧, 不自动切回待机
+	const FName DeathHoldFallbackAnimationName(TEXT("die")); //部分骨骼使用的死亡动画名
 	constexpr int32 DefaultAnimationTrackIndex = 0; //默认主动画轨道下标
+	constexpr float MinimumPlaybackRate = 0.01f; //播放速率下限, 避免除零与倒放
+
+	//待机槽位候选动画名, 按优先级探测
+	const TArray<FName>& GetIdleAnimationCandidates()
+	{
+		static const TArray<FName> Candidates = { FName(TEXT("idle")), FName(TEXT("stand")) };
+		return Candidates;
+	}
+
+	//普攻槽位候选动画名
+	const TArray<FName>& GetAttackAnimationCandidates()
+	{
+		static const TArray<FName> Candidates = { FName(TEXT("attack")), FName(TEXT("attack01")), FName(TEXT("skill")) };
+		return Candidates;
+	}
+
+	//技能槽位候选动画名
+	const TArray<FName>& GetSkillAnimationCandidates()
+	{
+		static const TArray<FName> Candidates = {
+			FName(TEXT("skill")), FName(TEXT("attack02")), FName(TEXT("attack01")), FName(TEXT("attack")) };
+		return Candidates;
+	}
+
+	//受击槽位候选动画名
+	const TArray<FName>& GetHitAnimationCandidates()
+	{
+		static const TArray<FName> Candidates = { FName(TEXT("hit")), FName(TEXT("beAtk")) };
+		return Candidates;
+	}
+
+	//死亡槽位候选动画名
+	const TArray<FName>& GetDeathAnimationCandidates()
+	{
+		static const TArray<FName> Candidates = { DeathHoldAnimationName, DeathHoldFallbackAnimationName };
+		return Candidates;
+	}
+
+	//移动槽位候选动画名
+	const TArray<FName>& GetRunAnimationCandidates()
+	{
+		static const TArray<FName> Candidates = { FName(TEXT("run")), FName(TEXT("move")) };
+		return Candidates;
+	}
+
+	//按槽位取候选动画名表
+	const TArray<FName>& GetAnimationCandidates(ECleanSoftTissueUnitAnimSlot Slot)
+	{
+		switch (Slot)
+		{
+		case ECleanSoftTissueUnitAnimSlot::Attack:
+			return GetAttackAnimationCandidates();
+		case ECleanSoftTissueUnitAnimSlot::Skill:
+			return GetSkillAnimationCandidates();
+		case ECleanSoftTissueUnitAnimSlot::Hit:
+			return GetHitAnimationCandidates();
+		case ECleanSoftTissueUnitAnimSlot::Death:
+			return GetDeathAnimationCandidates();
+		case ECleanSoftTissueUnitAnimSlot::Run:
+			return GetRunAnimationCandidates();
+		case ECleanSoftTissueUnitAnimSlot::Idle:
+		default:
+			return GetIdleAnimationCandidates();
+		}
+	}
 }
 
 //构造无Tick的2D视觉封装组件
@@ -66,9 +130,11 @@ bool UCleanSoftTissueUnitVisualComponent::EnsureSpineComponentsReady()
 		}
 		SpineAnimationComponent = AnimationComponent;
 
-		//动态多播委托只能绑定UObject上的UFUNCTION, 故直接绑到组件自身的私有处理器
-		AnimationComponent->AnimationComplete.AddDynamic(this, &UCleanSoftTissueUnitVisualComponent::HandleSpineAnimationComplete);
-		AnimationComponent->AnimationInterrupt.AddDynamic(this, &UCleanSoftTissueUnitVisualComponent::HandleSpineAnimationInterrupt);
+		//动态多播委托只能绑定UObject上的UFUNCTION, 由Private侧的事件桥承接后转成语义通知
+		if (UCleanSoftTissueSpineEventBridge* EventBridge = Cast<UCleanSoftTissueSpineEventBridge>(ResolveSpineEventBridge()))
+		{
+			EventBridge->BindTo(this, AnimationComponent);
+		}
 	}
 
 	USpineSkeletonRendererComponent* RendererComponent = Cast<USpineSkeletonRendererComponent>(SpineRendererComponent);
@@ -124,7 +190,8 @@ bool UCleanSoftTissueUnitVisualComponent::ApplySpineAsset(const FUnitSpineAssetE
 	bHasLoadedSpine = true;
 	ActiveAnimationName = NAME_None;
 
-	//应用新骨骼后回到该单位类型的默认朝向并进入默认待机循环
+	//应用新骨骼后同步播放速率, 回到该单位类型的默认朝向并进入默认待机循环
+	AnimationComponent->SetTimeScale(PlaybackRate);
 	SetFacing(DefaultFacing);
 	PlayIdleAnimation();
 	print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineAsset applied scale=%.2f"), ClampedScale);
@@ -167,29 +234,37 @@ bool UCleanSoftTissueUnitVisualComponent::PlayAnimationByName(FName AnimationNam
 	return true;
 }
 
+//按语义槽位播放动画, 全部候选缺失时保底广播完成
+bool UCleanSoftTissueUnitVisualComponent::PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot Slot, bool bLoop)
+{
+	const bool bPlayed = PlayFirstAvailableAnimation(GetAnimationCandidates(Slot), bLoop);
+	if (!bPlayed && !bLoop)
+	{
+		//无骨骼, 无槽位动画或纯逻辑测试场景下立即落地, 保证战斗流程永不因表现缺失停摆
+		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::PlaySemanticAnimation fallback slot=%d"),
+			static_cast<int32>(Slot));
+		OnAnimationFinished.Broadcast(NAME_None);
+	}
+	return bPlayed;
+}
+
+//按候选动画名列表依次探测并播放
+bool UCleanSoftTissueUnitVisualComponent::PlayFirstAvailableAnimation(const TArray<FName>& CandidateNames, bool bLoop)
+{
+	for (const FName& CandidateName : CandidateNames)
+	{
+		if (HasAnimationName(CandidateName))
+		{
+			return PlayAnimationByName(CandidateName, bLoop);
+		}
+	}
+	return false;
+}
+
 //播放默认待机循环动画, 优先idle其次stand
 void UCleanSoftTissueUnitVisualComponent::PlayIdleAnimation()
 {
-	USpineSkeletonAnimationComponent* AnimationComponent = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent);
-	if (!bHasLoadedSpine || !AnimationComponent)
-	{
-		return;
-	}
-
-	const FString IdleNameString = DefaultIdleAnimationName.ToString();
-	if (AnimationComponent->HasAnimation(IdleNameString))
-	{
-		ActiveAnimationName = NAME_None;
-		AnimationComponent->SetAnimation(DefaultAnimationTrackIndex, IdleNameString, true);
-		return;
-	}
-
-	const FString StandNameString = FallbackStandAnimationName.ToString();
-	if (AnimationComponent->HasAnimation(StandNameString))
-	{
-		ActiveAnimationName = NAME_None;
-		AnimationComponent->SetAnimation(DefaultAnimationTrackIndex, StandNameString, true);
-	}
+	PlayFirstAvailableAnimation(GetIdleAnimationCandidates(), true);
 }
 
 //切换2D朝向, 内部使用Spine骨骼ScaleX翻转
@@ -224,10 +299,46 @@ ECleanSoftTissueUnitFacing UCleanSoftTissueUnitVisualComponent::GetDefaultFacing
 	return DefaultFacing;
 }
 
+//设置播放速率并与战斗倍速同步
+void UCleanSoftTissueUnitVisualComponent::SetPlaybackRate(float InPlaybackRate)
+{
+	PlaybackRate = FMath::Max(MinimumPlaybackRate, InPlaybackRate);
+	if (USpineSkeletonAnimationComponent* AnimationComponent = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent))
+	{
+		AnimationComponent->SetTimeScale(PlaybackRate);
+	}
+}
+
+//查询当前播放速率
+float UCleanSoftTissueUnitVisualComponent::GetPlaybackRate() const
+{
+	return PlaybackRate;
+}
+
+//暂停或恢复骨骼动画, 战斗暂停即冻结表现时间轴
+void UCleanSoftTissueUnitVisualComponent::SetAnimationPaused(bool bInPaused)
+{
+	if (USpineSkeletonAnimationComponent* AnimationComponent = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent))
+	{
+		AnimationComponent->SetTimeScale(bInPaused ? 0.0f : PlaybackRate);
+	}
+}
+
 //判断当前是否已成功加载可用Spine骨骼
 bool UCleanSoftTissueUnitVisualComponent::HasLoadedSpineAsset() const
 {
 	return bHasLoadedSpine;
+}
+
+//判断骨骼内是否存在指定动画
+bool UCleanSoftTissueUnitVisualComponent::HasAnimationName(FName AnimationName) const
+{
+	USpineSkeletonAnimationComponent* AnimationComponent = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent);
+	if (!bHasLoadedSpine || !AnimationComponent || AnimationName.IsNone())
+	{
+		return false;
+	}
+	return AnimationComponent->HasAnimation(AnimationName.ToString());
 }
 
 //查询当前已加载Spine骨骼内的全部动画名称
@@ -254,8 +365,10 @@ void UCleanSoftTissueUnitVisualComponent::ResetVisual()
 {
 	if (USpineSkeletonAnimationComponent* AnimationComponent = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent))
 	{
-		AnimationComponent->AnimationComplete.RemoveDynamic(this, &UCleanSoftTissueUnitVisualComponent::HandleSpineAnimationComplete);
-		AnimationComponent->AnimationInterrupt.RemoveDynamic(this, &UCleanSoftTissueUnitVisualComponent::HandleSpineAnimationInterrupt);
+		if (UCleanSoftTissueSpineEventBridge* EventBridge = Cast<UCleanSoftTissueSpineEventBridge>(SpineEventBridge))
+		{
+			EventBridge->UnbindFrom(AnimationComponent);
+		}
 		AnimationComponent->DestroyComponent();
 	}
 	if (USceneComponent* RendererComponent = SpineRendererComponent)
@@ -269,45 +382,45 @@ void UCleanSoftTissueUnitVisualComponent::ResetVisual()
 	bHasLoadedSpine = false;
 }
 
-//直接承接Spine的AnimationComplete动态委托, 非死亡动作自动回待机后再广播
-void UCleanSoftTissueUnitVisualComponent::HandleSpineAnimationComplete(UTrackEntry* TrackEntry)
+//Spine事件桥转发入口: 动画播完或被顶掉
+void UCleanSoftTissueUnitVisualComponent::NotifySpineAnimationFinished(FName AnimationName, bool bInterrupted)
 {
-	if (!TrackEntry || !TrackEntry->isValidAnimation())
-	{
-		return;
-	}
-
-	const FName CompletedAnimationName(*TrackEntry->getAnimationName());
-	if (ActiveAnimationName.IsNone() || CompletedAnimationName != ActiveAnimationName)
+	if (AnimationName.IsNone() || ActiveAnimationName.IsNone() || AnimationName != ActiveAnimationName)
 	{
 		return;
 	}
 
 	const FName FinishedAnimationName = ActiveAnimationName;
 	ActiveAnimationName = NAME_None;
-	//先切回待机再广播完成, 若上层监听者在回调中立刻连播下一个动作, 新动作不会被待机覆盖
-	if (FinishedAnimationName != DeathHoldAnimationName)
+	//死亡动作定格末帧, 其余动作先切回待机再广播完成, 保证监听者连播新动作时不被待机覆盖
+	const bool bHoldDeathFrame = FinishedAnimationName == DeathHoldAnimationName
+		|| FinishedAnimationName == DeathHoldFallbackAnimationName;
+	if (!bInterrupted && !bHoldDeathFrame)
 	{
 		PlayIdleAnimation();
 	}
 	OnAnimationFinished.Broadcast(FinishedAnimationName);
 }
 
-//直接承接Spine的AnimationInterrupt动态委托, 动画被顶掉时立即通知完成防止上层永久等待
-void UCleanSoftTissueUnitVisualComponent::HandleSpineAnimationInterrupt(UTrackEntry* TrackEntry)
+//Spine事件桥转发入口: 内嵌事件名, 上层只在show帧落地结算
+void UCleanSoftTissueUnitVisualComponent::NotifySpineAnimationEvent(FName EventName)
 {
-	if (!TrackEntry || !TrackEntry->isValidAnimation())
+	if (EventName.IsNone())
 	{
 		return;
 	}
+	OnAnimationEvent.Broadcast(EventName);
+}
 
-	const FName InterruptedAnimationName(*TrackEntry->getAnimationName());
-	if (ActiveAnimationName.IsNone() || InterruptedAnimationName != ActiveAnimationName)
+//按需创建Spine事件桥实例
+UObject* UCleanSoftTissueUnitVisualComponent::ResolveSpineEventBridge()
+{
+	if (UCleanSoftTissueSpineEventBridge* ExistingBridge = Cast<UCleanSoftTissueSpineEventBridge>(SpineEventBridge))
 	{
-		return;
+		return ExistingBridge;
 	}
 
-	const FName FinishedAnimationName = ActiveAnimationName;
-	ActiveAnimationName = NAME_None;
-	OnAnimationFinished.Broadcast(FinishedAnimationName);
+	UCleanSoftTissueSpineEventBridge* NewBridge = NewObject<UCleanSoftTissueSpineEventBridge>(this);
+	SpineEventBridge = NewBridge;
+	return NewBridge;
 }

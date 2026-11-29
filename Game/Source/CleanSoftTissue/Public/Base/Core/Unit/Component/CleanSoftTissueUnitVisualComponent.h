@@ -5,8 +5,6 @@
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualTypes.h"
 #include "CleanSoftTissueUnitVisualComponent.generated.h"
 
-class UTrackEntry; //Spine轨道条目, 仅前向声明, 避免把插件头扩散到公共层
-
 //2D单位视觉朝向
 UENUM(BlueprintType)
 enum class ECleanSoftTissueUnitFacing : uint8
@@ -15,10 +13,25 @@ enum class ECleanSoftTissueUnitFacing : uint8
 	Right
 };
 
+//语义动画槽位, 屏蔽不同骨骼资产的动画命名差异
+UENUM(BlueprintType)
+enum class ECleanSoftTissueUnitAnimSlot : uint8
+{
+	Idle UMETA(DisplayName = "待机"),
+	Attack UMETA(DisplayName = "普攻"),
+	Skill UMETA(DisplayName = "技能"),
+	Hit UMETA(DisplayName = "受击"),
+	Death UMETA(DisplayName = "死亡"),
+	Run UMETA(DisplayName = "移动"),
+};
+
 //非循环动画播完通知, 参数为播完的动画名
 DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueUnitAnimationFinished, FName);
 
-//2D单位视觉表现组件: 工程内唯一与SpinePlugin交互的边界, 对外只暴露资产应用, 动画播放与朝向控制
+//Spine内嵌事件通知, 只透出事件名(如show), 上层无需认识任何Spine类型
+DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueUnitAnimationEvent, FName);
+
+//2D单位视觉表现组件: 工程内唯一与SpinePlugin交互的边界, 对外只暴露语义动画, 事件与朝向控制
 UCLASS(ClassGroup = (Unit), meta = (BlueprintSpawnableComponent))
 class CLEANSOFTTISSUE_API UCleanSoftTissueUnitVisualComponent : public USceneComponent
 {
@@ -40,6 +53,9 @@ public:
 	//按统一约定的动画名播放动作, 缺失动作时回退待机并保底通知完成以防上层流程卡死
 	bool PlayAnimationByName(FName AnimationName, bool bLoop);
 
+	//按语义槽位播放动画, 命中任一候选动画名即播; 全部缺失时保底广播完成并返回false
+	bool PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot Slot, bool bLoop);
+
 	//播放默认待机循环动画
 	void PlayIdleAnimation();
 
@@ -55,8 +71,20 @@ public:
 	//查询默认2D朝向
 	ECleanSoftTissueUnitFacing GetDefaultFacing() const;
 
+	//设置播放速率, 与战斗倍速同步
+	void SetPlaybackRate(float InPlaybackRate);
+
+	//查询当前播放速率
+	float GetPlaybackRate() const;
+
+	//暂停或恢复骨骼动画, 战斗暂停即冻结表现时间轴
+	void SetAnimationPaused(bool bInPaused);
+
 	//判断当前是否已成功加载可用Spine骨骼
 	bool HasLoadedSpineAsset() const;
+
+	//判断骨骼内是否存在指定动画
+	bool HasAnimationName(FName AnimationName) const;
 
 	//查询当前已加载Spine骨骼内的全部动画名称
 	void GetAvailableAnimationNames(TArray<FName>& OutAnimationNames) const;
@@ -65,22 +93,34 @@ public:
 	void ResetVisual();
 
 	FCleanSoftTissueUnitAnimationFinished OnAnimationFinished; //非循环动画播完通知
+	FCleanSoftTissueUnitAnimationEvent OnAnimationEvent; //Spine内嵌事件通知
 
 private:
 
 	//确保宿主Actor上已创建并注册Spine动画与渲染组件
 	bool EnsureSpineComponentsReady();
 
-	//直接承接Spine的AnimationComplete动态委托, 参数为刚播完的轨道条目
-	UFUNCTION() void HandleSpineAnimationComplete(UTrackEntry* TrackEntry);
+	//按候选动画名列表依次探测并播放, 返回是否真正开始播放骨骼动画
+	bool PlayFirstAvailableAnimation(const TArray<FName>& CandidateNames, bool bLoop);
 
-	//直接承接Spine的AnimationInterrupt动态委托, 参数为被顶掉的轨道条目
-	UFUNCTION() void HandleSpineAnimationInterrupt(UTrackEntry* TrackEntry);
+	//Spine事件桥转发入口: 动画播完或被顶掉
+	void NotifySpineAnimationFinished(FName AnimationName, bool bInterrupted);
+
+	//Spine事件桥转发入口: 内嵌事件名
+	void NotifySpineAnimationEvent(FName EventName);
+
+	//Spine事件桥需要调用上述入口, 但其类型不得出现在Public头文件里
+	friend class UCleanSoftTissueSpineEventBridge;
+
+	//按需创建并返回Spine事件桥实例(以UObject不透明返回)
+	UObject* ResolveSpineEventBridge();
 
 	UPROPERTY(Transient) TObjectPtr<UActorComponent> SpineAnimationComponent = nullptr; //不透明指针隔离Spine动画组件
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> SpineRendererComponent = nullptr; //不透明指针隔离Spine渲染组件
+	UPROPERTY(Transient) TObjectPtr<UObject> SpineEventBridge = nullptr; //不透明指针隔离Spine动态委托桥
 	FName ActiveAnimationName = NAME_None; //当前播放中的非循环动作名
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Unit|Visual", meta = (AllowPrivateAccess = true)) ECleanSoftTissueUnitFacing DefaultFacing = ECleanSoftTissueUnitFacing::Right; //该单位类型的默认2D朝向, 蓝图按外观配置
 	ECleanSoftTissueUnitFacing CurrentFacing = ECleanSoftTissueUnitFacing::Right; //当前2D朝向
+	float PlaybackRate = 1.0f; //当前播放速率
 	bool bHasLoadedSpine = false; //是否已成功加载骨骼
 };

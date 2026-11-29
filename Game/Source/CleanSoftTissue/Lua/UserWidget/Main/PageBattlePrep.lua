@@ -82,7 +82,12 @@ local function RefreshSummary()
     local enemy = Data.GetSelectedEnemy()
 
     UI.SetText(Refs.AllyTitle, string.format("%s . %s", setup.myselfName, setup.myselfPetName))
-    UI.SetText(Refs.EnemyTitle, string.format("对手 . %s", setup.enemyName))
+    -- 敌方带灵宠时按 2v2 展示, 否则为 2v1 单怪
+    if setup.enemyPetId and setup.enemyPetId > 0 then
+        UI.SetText(Refs.EnemyTitle, string.format("对手 . %s + %s", setup.enemyName, setup.enemyPetName))
+    else
+        UI.SetText(Refs.EnemyTitle, string.format("对手 . %s", setup.enemyName))
+    end
 
     local allyPower = Data.ComputePower({
         Attack = setup.myselfAttack, Defense = setup.myselfDefense,
@@ -102,7 +107,7 @@ local function RefreshSummary()
     if pet then
         UI.SetAvatarPNG(Refs.SlotPetImg, pet.IconImage, "ui_ico_home")
         UI.SetText(Refs.SlotPetName, pet.DisplayName)
-        UI.SetText(Refs.SlotPetSub, string.format("DT_Monster #%d", pet.MonsterID))
+        UI.SetText(Refs.SlotPetSub, string.format("DT_Pet #%d", pet.MonsterID))
     end
     if enemy then
         UI.SetAvatarPNG(Refs.SlotEnemyImg, enemy.IconImage, "ui_ico_battle")

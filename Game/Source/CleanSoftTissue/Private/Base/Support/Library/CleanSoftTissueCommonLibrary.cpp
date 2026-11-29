@@ -59,6 +59,14 @@ namespace
 			return FString();
 		}
 		const void* ValuePtr = Property->ContainerPtrToValuePtr<void>(RowMemory);
+
+		//嵌套结构体导出为 (Field=Value,...) 文本, 供Lua侧解析战斗面板
+		if (const FStructProperty* StructProperty = CastField<FStructProperty>(Property))
+		{
+			FString StructText;
+			StructProperty->ExportTextItem_Direct(StructText, ValuePtr, nullptr, nullptr, PPF_None);
+			return StructText;
+		}
 		if (const FStrProperty* StrProperty = CastField<FStrProperty>(Property))
 		{
 			return StrProperty->GetPropertyValue(ValuePtr);

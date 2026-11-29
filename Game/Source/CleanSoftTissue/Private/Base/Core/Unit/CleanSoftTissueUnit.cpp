@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
@@ -15,6 +16,7 @@ ACleanSoftTissueUnit::ACleanSoftTissueUnit()
 	PrimaryActorTick.bCanEverTick = false;
 
 	AbilitySystemComponent = CreateDefaultSubobject<UCleanSoftTissueAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	UnitAttributeSet = CreateDefaultSubobject<UCleanSoftTissueUnitAttributeSet>(TEXT("UnitAttributeSet"));
 
 	VisualComponent = CreateDefaultSubobject<UCleanSoftTissueUnitVisualComponent>(TEXT("VisualComponent"));
 	if (VisualComponent && GetCapsuleComponent())
@@ -47,13 +49,31 @@ ACleanSoftTissueUnit::ACleanSoftTissueUnit()
 	}
 }
 
-//组件初始化完成后立即绑定ASC宿主信息, 确保动态挂载的战斗组件可马上授予并激活技能
+//生成后立即确保ASC宿主信息与默认面板属性集就绪
+void ACleanSoftTissueUnit::PostActorCreated()
+{
+	Super::PostActorCreated();
+	EnsureAbilitySystemReady();
+}
+
+//组件初始化完成后立即绑定ASC宿主信息并确保面板属性集已注册
 void ACleanSoftTissueUnit::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
-	if (AbilitySystemComponent)
+	EnsureAbilitySystemReady();
+}
+
+//确保通用ASC宿主信息与默认面板属性集已完成注册
+void ACleanSoftTissueUnit::EnsureAbilitySystemReady()
+{
+	if (!AbilitySystemComponent)
 	{
-		AbilitySystemComponent->InitAbilityActorInfo(this, this);
+		return;
+	}
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+	if (UnitAttributeSet && !AbilitySystemComponent->GetSet<UCleanSoftTissueUnitAttributeSet>())
+	{
+		AbilitySystemComponent->AddAttributeSetSubobject(UnitAttributeSet.Get());
 	}
 }
 
@@ -65,6 +85,12 @@ UAbilitySystemComponent* ACleanSoftTissueUnit::GetAbilitySystemComponent() const
 UCleanSoftTissueAbilitySystemComponent* ACleanSoftTissueUnit::GetUnitAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
+}
+
+//返回通用面板属性集
+UCleanSoftTissueUnitAttributeSet* ACleanSoftTissueUnit::GetUnitAttributeSet() const
+{
+	return UnitAttributeSet;
 }
 
 //根据GameplayTag沿总表父级链向上回退解析并加载Spine骨骼
@@ -107,6 +133,30 @@ bool ACleanSoftTissueUnit::ApplySpineByTag(const FGameplayTag& InSpineTag)
 bool ACleanSoftTissueUnit::PlayAnimationByName(FName AnimationName, bool bLoop)
 {
 	return VisualComponent ? VisualComponent->PlayAnimationByName(AnimationName, bLoop) : false;
+}
+
+//按语义槽位转发播放2D动作
+bool ACleanSoftTissueUnit::PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot AnimationSlot, bool bLoop)
+{
+	return VisualComponent ? VisualComponent->PlaySemanticAnimation(AnimationSlot, bLoop) : false;
+}
+
+//同步战斗倍速到骨骼动画播放速率
+void ACleanSoftTissueUnit::SetPlaybackRate(float InPlaybackRate)
+{
+	if (VisualComponent)
+	{
+		VisualComponent->SetPlaybackRate(InPlaybackRate);
+	}
+}
+
+//冻结或恢复骨骼动画时间轴
+void ACleanSoftTissueUnit::SetAnimationPaused(bool bInPaused)
+{
+	if (VisualComponent)
+	{
+		VisualComponent->SetAnimationPaused(bInPaused);
+	}
 }
 
 //切换2D视觉朝向

@@ -6,8 +6,10 @@
   "cls_ACleanSoftTissuePet": true,
   "cls_ACleanSoftTissuePlayerController": true,
   "cls_ACleanSoftTissueUnit": true,
+  "cls_FBattleActionQueueEntry": true,
   "cls_FUnitSpineAssetEntry": true,
   "cls_UCleanSoftTissueAbilitySystemComponent": true,
+  "cls_UCleanSoftTissueBattleFlowComponent": true,
   "cls_UCleanSoftTissueSpineRegistryAsset": true,
   "cls_UCleanSoftTissueUnitVisualComponent": true,
   "enum_ECleanSoftTissueUnitFacing": true

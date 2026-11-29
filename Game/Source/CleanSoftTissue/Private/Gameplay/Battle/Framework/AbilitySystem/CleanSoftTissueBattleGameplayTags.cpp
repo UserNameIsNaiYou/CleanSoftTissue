@@ -2,138 +2,198 @@
 
 namespace CleanSoftTissueBattleGameplayTags
 {
-	namespace
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfRoot, "Battle.Unit.Myself");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfCharacter, "Battle.Unit.Myself.Character");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfPet, "Battle.Unit.Myself.Pet");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyRoot, "Battle.Unit.Enemy");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyCharacter, "Battle.Unit.Enemy.Character");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyPet, "Battle.Unit.Enemy.Pet");
+
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillNormalRoot, "Battle.Skill.Normal");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillActiveRoot, "Battle.Skill.Active");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPassiveRoot, "Battle.Skill.Passive");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPetRoot, "Battle.Skill.Pet");
+
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseNormal, "Battle.Skill.Normal.Default");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseSkill, "Battle.Skill.Active.Default");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseCounter, "Battle.Action.Counter");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseDead, "Battle.Action.Death");
+	UE_DEFINE_GAMEPLAY_TAG(PetBaseActive, "Battle.Skill.Pet.Default");
+
+	UE_DEFINE_GAMEPLAY_TAG(EventBeforeAttack, "Battle.Event.BeforeAttack");
+	UE_DEFINE_GAMEPLAY_TAG(EventOnHit, "Battle.Event.OnHit");
+	UE_DEFINE_GAMEPLAY_TAG(EventOnCrit, "Battle.Event.OnCrit");
+	UE_DEFINE_GAMEPLAY_TAG(EventOnDodge, "Battle.Event.OnDodge");
+	UE_DEFINE_GAMEPLAY_TAG(EventOnDamaged, "Battle.Event.Damaged");
+
+	UE_DEFINE_GAMEPLAY_TAG(BattleStateStunned, "Battle.State.Stunned");
+
+	UE_DEFINE_GAMEPLAY_TAG(StatAttack, "Battle.Stat.Attack");
+	UE_DEFINE_GAMEPLAY_TAG(StatDefense, "Battle.Stat.Defense");
+	UE_DEFINE_GAMEPLAY_TAG(StatMaxHP, "Battle.Stat.MaxHP");
+	UE_DEFINE_GAMEPLAY_TAG(StatSpeed, "Battle.Stat.Speed");
+	UE_DEFINE_GAMEPLAY_TAG(StatCrit, "Battle.Stat.Crit");
+	UE_DEFINE_GAMEPLAY_TAG(StatCombo, "Battle.Stat.Combo");
+	UE_DEFINE_GAMEPLAY_TAG(StatDodge, "Battle.Stat.Dodge");
+	UE_DEFINE_GAMEPLAY_TAG(StatCounter, "Battle.Stat.Counter");
+	UE_DEFINE_GAMEPLAY_TAG(StatStun, "Battle.Stat.Stun");
+	UE_DEFINE_GAMEPLAY_TAG(StatLifeSteal, "Battle.Stat.LifeSteal");
+	UE_DEFINE_GAMEPLAY_TAG(StatAntiCrit, "Battle.Stat.AntiCrit");
+	UE_DEFINE_GAMEPLAY_TAG(StatAntiCombo, "Battle.Stat.AntiCombo");
+	UE_DEFINE_GAMEPLAY_TAG(StatAntiDodge, "Battle.Stat.AntiDodge");
+	UE_DEFINE_GAMEPLAY_TAG(StatAntiCounter, "Battle.Stat.AntiCounter");
+	UE_DEFINE_GAMEPLAY_TAG(StatAntiStun, "Battle.Stat.AntiStun");
+	UE_DEFINE_GAMEPLAY_TAG(StatAntiLifeSteal, "Battle.Stat.AntiLifeSteal");
+	UE_DEFINE_GAMEPLAY_TAG(StatCritDamageBonus, "Battle.Stat.CritDamageBonus");
+	UE_DEFINE_GAMEPLAY_TAG(StatCritDamageReduction, "Battle.Stat.CritDamageReduction");
+	UE_DEFINE_GAMEPLAY_TAG(StatFinalDamageBonus, "Battle.Stat.FinalDamageBonus");
+	UE_DEFINE_GAMEPLAY_TAG(StatFinalDamageReduction, "Battle.Stat.FinalDamageReduction");
+	UE_DEFINE_GAMEPLAY_TAG(StatPetDamageBonus, "Battle.Stat.PetDamageBonus");
+	UE_DEFINE_GAMEPLAY_TAG(StatPetDamageReduction, "Battle.Stat.PetDamageReduction");
+	UE_DEFINE_GAMEPLAY_TAG(StatHealBonus, "Battle.Stat.HealBonus");
+
+	UE_DEFINE_GAMEPLAY_TAG(DataDamageMultiplier, "Battle.Data.DamageMultiplier");
+	UE_DEFINE_GAMEPLAY_TAG(DataCritFlag, "Battle.Data.CritFlag");
+	UE_DEFINE_GAMEPLAY_TAG(DataPetFlag, "Battle.Data.PetFlag");
+	UE_DEFINE_GAMEPLAY_TAG(DataHeal, "Battle.Data.Heal");
+	UE_DEFINE_GAMEPLAY_TAG(DataShield, "Battle.Data.Shield");
+	UE_DEFINE_GAMEPLAY_TAG(DataEnergy, "Battle.Data.Energy");
+	UE_DEFINE_GAMEPLAY_TAG(DataFlatDamage, "Battle.Data.FlatDamage");
+	UE_DEFINE_GAMEPLAY_TAG(DataBuffMagnitude, "Battle.Data.BuffMagnitude");
+	UE_DEFINE_GAMEPLAY_TAG(DataAttackOverride, "Battle.Data.AttackOverride");
+
+	//获取指定阵营主角单位标签
+	FGameplayTag GetCharacterUnitTag(EBattleTeam BattleTeam)
 	{
-		//剥离阵营前缀, 把Myself.Character.Base.Normal还原为Character.Base.Normal
-		FGameplayTag GetBaseActionTagFromInstance(const FGameplayTag& ActionTag)
+		if (BattleTeam == EBattleTeam::Myself)
 		{
-			const EBattleTeam Faction = GetFactionFromActionTag(ActionTag);
-			if (Faction == EBattleTeam::Invalid)
-			{
-				return FGameplayTag();
-			}
-
-			const FString FactionRoot = Faction == EBattleTeam::Myself
-				? MyselfFaction.GetTag().ToString() : EnemyFaction.GetTag().ToString();
-			const FString FactionPrefix = FactionRoot + TEXT(".");
-			const FString FullTagName = ActionTag.ToString();
-			if (!FullTagName.StartsWith(FactionPrefix, ESearchCase::CaseSensitive))
-			{
-				return FGameplayTag();
-			}
-
-			const FString BaseTagName = FullTagName.RightChop(FactionPrefix.Len());
-			return FGameplayTag::RequestGameplayTag(FName(*BaseTagName), false);
+			return BattleUnitMyselfCharacter;
 		}
-	}
-
-	UE_DEFINE_GAMEPLAY_TAG(MyselfFaction, "Myself");
-	UE_DEFINE_GAMEPLAY_TAG(EnemyFaction, "Enemy");
-	UE_DEFINE_GAMEPLAY_TAG(MyselfCharacter, "Myself.Character");
-	UE_DEFINE_GAMEPLAY_TAG(EnemyCharacter, "Enemy.Character");
-	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseNormal, "Character.Base.Normal");
-	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseDead, "Character.Base.Dead");
-	UE_DEFINE_GAMEPLAY_TAG(MyselfCharacterAttack, "Myself.Character.Base.Normal");
-	UE_DEFINE_GAMEPLAY_TAG(EnemyCharacterAttack, "Enemy.Character.Base.Normal");
-	UE_DEFINE_GAMEPLAY_TAG(MyselfCharacterDead, "Myself.Character.Base.Dead");
-	UE_DEFINE_GAMEPLAY_TAG(EnemyCharacterDead, "Enemy.Character.Base.Dead");
-
-	//获取指定阵营的角色根标签
-	FGameplayTag GetCharacterTag(EBattleTeam Faction)
-	{
-		if (Faction == EBattleTeam::Myself)
+		if (BattleTeam == EBattleTeam::Enemy)
 		{
-			return MyselfCharacter;
-		}
-		if (Faction == EBattleTeam::Enemy)
-		{
-			return EnemyCharacter;
+			return BattleUnitEnemyCharacter;
 		}
 		return FGameplayTag();
 	}
 
-	//获取指定阵营的普通攻击实例标签
-	FGameplayTag GetAttackTag(EBattleTeam Faction)
+	//获取指定阵营灵宠单位标签
+	FGameplayTag GetPetUnitTag(EBattleTeam BattleTeam)
 	{
-		if (Faction == EBattleTeam::Myself)
+		if (BattleTeam == EBattleTeam::Myself)
 		{
-			return MyselfCharacterAttack;
+			return BattleUnitMyselfPet;
 		}
-		if (Faction == EBattleTeam::Enemy)
+		if (BattleTeam == EBattleTeam::Enemy)
 		{
-			return EnemyCharacterAttack;
+			return BattleUnitEnemyPet;
 		}
 		return FGameplayTag();
 	}
 
-	//获取指定阵营的死亡技能实例标签
-	FGameplayTag GetDeathTag(EBattleTeam Faction)
+	//获取指定阵营单位根标签
+	FGameplayTag GetTeamUnitRootTag(EBattleTeam BattleTeam)
 	{
-		if (Faction == EBattleTeam::Myself)
+		if (BattleTeam == EBattleTeam::Myself)
 		{
-			return MyselfCharacterDead;
+			return BattleUnitMyselfRoot;
 		}
-		if (Faction == EBattleTeam::Enemy)
+		if (BattleTeam == EBattleTeam::Enemy)
 		{
-			return EnemyCharacterDead;
+			return BattleUnitEnemyRoot;
 		}
 		return FGameplayTag();
-		}
+	}
 
-		//从任意行动标签的层级前缀解析所属阵营, 没有阵营前缀的基础标签返回Invalid
-		EBattleTeam GetFactionFromActionTag(const FGameplayTag& ActionTag)
-		{
-		if (!ActionTag.IsValid())
-		{
-			return EBattleTeam::Invalid;
-		}
-
-		//Myself / Enemy 是阵营根标签, 实例标签都是它们的子标签
-		if (ActionTag.MatchesTag(MyselfFaction))
-		{
-			return EBattleTeam::Myself;
-		}
-		if (ActionTag.MatchesTag(EnemyFaction))
-		{
-			return EBattleTeam::Enemy;
-		}
-		return EBattleTeam::Invalid;
-		}
-
-		//把任意已注册的基础技能标签转换为指定阵营的实例标签
-	FGameplayTag MakeActionTag(EBattleTeam Faction, const FGameplayTag& BaseActionTag)
+	//判断单位标签是否属于灵宠
+	bool IsPetUnitTag(const FGameplayTag& UnitTag)
 	{
-		if (!BaseActionTag.IsValid())
+		return UnitTag.IsValid()
+			&& (UnitTag.MatchesTag(BattleUnitMyselfPet) || UnitTag.MatchesTag(BattleUnitEnemyPet));
+	}
+
+	//按被动触发时机映射对应的GAS GameplayEvent标签
+	FGameplayTag GetEventTagForTriggerTiming(EBattleTriggerTiming Timing)
+	{
+		switch (Timing)
 		{
+		case EBattleTriggerTiming::OnBeforeAttack:
+			return EventBeforeAttack;
+		case EBattleTriggerTiming::OnHit:
+			return EventOnHit;
+		case EBattleTriggerTiming::OnCrit:
+			return EventOnCrit;
+		case EBattleTriggerTiming::OnDodge:
+			return EventOnDodge;
+		case EBattleTriggerTiming::OnDamaged:
+			return EventOnDamaged;
+		default:
 			return FGameplayTag();
 		}
-		if (BaseActionTag == CharacterBaseNormal)
-		{
-			return GetAttackTag(Faction);
-		}
-		if (BaseActionTag == CharacterBaseDead)
-		{
-			return GetDeathTag(Faction);
-		}
-		if (Faction != EBattleTeam::Myself && Faction != EBattleTeam::Enemy)
-		{
-			return FGameplayTag();
-		}
-
-		const FString FactionRoot = Faction == EBattleTeam::Myself ? MyselfFaction.GetTag().ToString() : EnemyFaction.GetTag().ToString();
-		const FString InstanceTagName = FString::Printf(TEXT("%s.%s"), *FactionRoot, *BaseActionTag.ToString());
-		return FGameplayTag::RequestGameplayTag(FName(*InstanceTagName), false);
 	}
 
-	//判断标签是否属于普通攻击
+	//获取默认普通攻击标签
+	FGameplayTag GetAttackTag()
+	{
+		return CharacterBaseNormal;
+	}
+
+	//获取默认主动大招标签
+	FGameplayTag GetSkillTag()
+	{
+		return CharacterBaseSkill;
+	}
+
+	//获取默认反击行动标签
+	FGameplayTag GetCounterTag()
+	{
+		return CharacterBaseCounter;
+	}
+
+	//获取默认死亡行动标签
+	FGameplayTag GetDeathTag()
+	{
+		return CharacterBaseDead;
+	}
+
+	//获取默认灵宠主动标签
+	FGameplayTag GetPetActiveTag()
+	{
+		return PetBaseActive;
+	}
+
+	//判断标签是否属于普通攻击族
 	bool IsAttackTag(const FGameplayTag& ActionTag)
 	{
-		return GetBaseActionTagFromInstance(ActionTag).MatchesTag(CharacterBaseNormal);
+		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillNormalRoot);
 	}
 
-	//判断标签是否属于死亡技能
+	//判断标签是否属于主动大招族
+	bool IsSkillTag(const FGameplayTag& ActionTag)
+	{
+		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillActiveRoot);
+	}
+
+	//判断标签是否属于反击行动
+	bool IsCounterTag(const FGameplayTag& ActionTag)
+	{
+		return ActionTag.IsValid() && ActionTag.MatchesTag(CharacterBaseCounter);
+	}
+
+	//判断标签是否属于死亡行动
 	bool IsDeathTag(const FGameplayTag& ActionTag)
 	{
-		return GetBaseActionTagFromInstance(ActionTag).MatchesTag(CharacterBaseDead);
+		return ActionTag.IsValid() && ActionTag.MatchesTag(CharacterBaseDead);
+	}
+
+	//判断标签是否属于灵宠主动族
+	bool IsPetActiveTag(const FGameplayTag& ActionTag)
+	{
+		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillPetRoot);
+	}
+
+	//判断标签是否属于被动触发族
+	bool IsPassiveTag(const FGameplayTag& ActionTag)
+	{
+		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillPassiveRoot);
 	}
 }

@@ -1,0 +1,11 @@
+Name,PetID,DisplayName,Quality,SpineTag,PortraitPath,VisualScale,BonusAttack,BonusDefense,BonusMaxHP,ActiveSkillTag,PassiveSkillTags,ActiveSkillID,ActionIntervalRounds,PassiveSkillIDs
+111001,111001,灵狐,1,Unit.Spine.Pet.P1110010,Art/icons/pets/111001.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.711001"")",(),711001,3,()
+111003,111003,山猿,1,Unit.Spine.Pet.P1110030,Art/icons/pets/111003.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.711003"")",(),711003,4,()
+112002,112002,封豨,1,Unit.Spine.Pet.P1120020,Art/icons/pets/112002.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.712002"")",(),712002,4,()
+112005,112005,蜂翁,1,Unit.Spine.Pet.P1120050,Art/icons/pets/112005.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.712005"")",(),712005,1,()
+113001,113001,白泽,1,Unit.Spine.Pet.P1130010,Art/icons/pets/113001.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.713001"")",(),713001,3,()
+113006,113006,狌狌,1,Unit.Spine.Pet.P1130060,Art/icons/pets/113006.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.713006"")",(),713006,3,()
+114001,114001,应龙,1,Unit.Spine.Pet.P1140010,Art/icons/pets/114001.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.714001"")",(),714001,5,()
+114004,114004,九尾狐,1,Unit.Spine.Pet.P1140040,Art/icons/pets/114004.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.714004"")",(),714004,2,()
+115001,115001,青龙,1,Unit.Spine.Pet.P1150010,Art/icons/pets/115001.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.715001"")",(),715001,1,()
+115003,115003,朱雀,1,Unit.Spine.Pet.P1150030,Art/icons/pets/115003.png,1.0,60.0,20.0,400.0,"(TagName=""Battle.Skill.Pet.715003"")",(),715003,2,()

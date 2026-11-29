@@ -16,7 +16,13 @@ class UCleanSoftTissueBattleAttributeSet;
 //属性集死亡通知, 生命值首次归零时广播
 DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueBattleAttributeSetDied, UCleanSoftTissueBattleAttributeSet*);
 
-//普通攻击与速度排程所需的最小战斗属性集
+//伤害落地通知, 参数为实际扣血量与被护盾吸收量
+DECLARE_MULTICAST_DELEGATE_TwoParams(FCleanSoftTissueBattleDamageResolved, double, double);
+
+//治疗落地通知, 参数为实际生效治疗量
+DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueBattleHealResolved, double);
+
+//战中动态资源属性集: 仅在战斗玩法挂载, 承载生命, 护盾, 能量与瞬态结算入口
 UCLASS()
 class CLEANSOFTTISSUE_API UCleanSoftTissueBattleAttributeSet : public UAttributeSet
 {
@@ -24,32 +30,39 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueBattleAttributeSet : public UAttribute
 
 public:
 
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData Attack; //攻击力
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData Defense; //防御力
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData HP; //当前生命值
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData MaxHP; //最大生命值
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData Speed; //速度
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData FinalDamageBonus; //最终增伤
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData FinalDamageReduction; //最终减伤
-	UPROPERTY(BlueprintReadOnly, Category = "Battle") FGameplayAttributeData IncomingDamage; //伤害入口
+	//战中动态资源
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Resource") FGameplayAttributeData HP; //当前生命值
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Resource") FGameplayAttributeData Shield; //当前护盾
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Resource") FGameplayAttributeData Energy; //当前能量
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Resource") FGameplayAttributeData MaxEnergy; //能量上限
 
-	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, Attack)
-	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, Defense)
+	//瞬态结算入口
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Meta") FGameplayAttributeData IncomingDamage; //伤害入口
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Meta") FGameplayAttributeData IncomingHeal; //治疗入口
+
 	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, HP)
-	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, MaxHP)
-	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, Speed)
-	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, FinalDamageBonus)
-	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, FinalDamageReduction)
+	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, Shield)
+	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, Energy)
+	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, MaxEnergy)
 	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, IncomingDamage)
+	ATTRIBUTE_ACCESSORS(UCleanSoftTissueBattleAttributeSet, IncomingHeal)
+
+	//重置死亡广播状态, 用于同实例重开战斗
+	void ResetDeathBroadcast();
+
+	//通过宿主ASC读取Unit面板属性集上的最大生命值上限
+	double GetResolvedMaxHP() const;
 
 	FCleanSoftTissueBattleAttributeSetDied OnUnitDied; //单次死亡通知
+	FCleanSoftTissueBattleDamageResolved OnDamageResolved; //伤害落地通知
+	FCleanSoftTissueBattleHealResolved OnHealResolved; //治疗落地通知
 
 protected:
 
-	//钳制生命与伤害入口的输入值
+	//钳制生命, 护盾, 能量与两个瞬态入口的输入值
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 
-	//将伤害结算到生命值并广播单次死亡
+	//把伤害与治疗入口结算到生命值, 并广播死亡与落地通知
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
 
 private:

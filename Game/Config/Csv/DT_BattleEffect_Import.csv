@@ -1,0 +1,11 @@
+Name,EffectID,EffectKey,SpineTag,AttachType,Offset,Scale,MoveSpeed,AnimationName,DurationSeconds
+101,101,fx_fireball,Unit.Spine.Effect.fx_fireball,Projectile,"(X=0.0,Y=0.0)",1.0,900.0,idle,2.0
+102,102,fx_ghost_bullet,Unit.Spine.Effect.fx_ghost_bullet,Projectile,"(X=0.0,Y=0.0)",1.0,800.0,idle,2.0
+201,201,fx_fire_hit,Unit.Spine.Effect.fx_fire_hit,Target,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+202,202,fx_black_hit,Unit.Spine.Effect.fx_black_hit,Target,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+301,301,fx_magic_shield,Unit.Spine.Effect.fx_magic_shield,BuffLoop,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+302,302,fx_red_shield,Unit.Spine.Effect.fx_red_shield,BuffLoop,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+303,303,fx_ghost_buff,Unit.Spine.Effect.fx_ghost_buff,BuffLoop,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+304,304,fx_blue_array,Unit.Spine.Effect.fx_blue_array,Caster,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+305,305,fx_red_array,Unit.Spine.Effect.fx_red_array,Caster,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
+306,306,fx_absorb_line,Unit.Spine.Effect.fx_absorb_line,Projectile,"(X=0.0,Y=0.0)",1.0,700.0,idle,2.0

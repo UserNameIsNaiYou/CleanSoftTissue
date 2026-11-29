@@ -2,12 +2,7 @@
 
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleDamageExec.h"
 
-namespace CleanSoftTissueBattleEffectData
-{
-	const FName DamageMultiplier(TEXT("Data.DamageMul"));
-}
-
-//构造绑定普通攻击ExecCalc的瞬时伤害GE
+//构造绑定伤害计算器的瞬时GE
 UCleanSoftTissueBattleDamageGE::UCleanSoftTissueBattleDamageGE()
 {
 	DurationPolicy = EGameplayEffectDurationType::Instant;

@@ -46,10 +46,10 @@ local function RefreshShowcase(forceArt)
         end
         UI.SetText(Refs.Title, item.DisplayName)
         UI.SetText(Refs.Tag, string.format("DT_Skill #%d", item.SkillID))
-        UI.SetText(Refs.Lore, string.format("数据表行: %s   类型: %s", item.RowName, item.SkillType))
+        UI.SetText(Refs.Lore, string.format("数据表行: %s   类型: %s", item.RowName, tostring(item.Category)))
         UI.SetText(Refs.SkillTitle, "技能数值")
-        UI.SetText(Refs.SkillDesc, string.format("基础伤害 %d . 冷却 %.1f 秒 . 能量消耗 %d",
-            item.Damage or 0, item.CD or 0, item.EnergyCost or 0))
+        UI.SetText(Refs.SkillDesc, string.format("触发时机 %s . 冷却 %d 回合 . 能量消耗 %d",
+            tostring(item.TriggerTiming), item.CooldownRounds or 0, item.EnergyCost or 0))
     else
         local framePath = Data.GetAnimatedFramePath(item, S.FrameIdx)
         if forceArt or framePath ~= S.LastShowcasePath then
@@ -97,7 +97,7 @@ local function RefreshGrid()
                 UI.Show(card.lock, false)
                 if S.ActiveTab == "skills" then
                     UI.SetImagePNG(card.art, item.IconPath, "ui_ico_codex")
-                    UI.SetText(card.tag, item.SkillType == "active" and "主动" or "被动")
+                    UI.SetText(card.tag, tostring(item.Category))
                     UI.SetText(card.name, item.DisplayName)
                 else
                     UI.SetImagePNG(card.art, item.IconImage, "ui_ico_codex")

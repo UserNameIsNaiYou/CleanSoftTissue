@@ -75,10 +75,10 @@ function M.Refresh()
     for idx, sk in ipairs(Data.Skills) do
         if idx <= 2 then
             table.insert(S.SkillItems, {
-                icon = sk.IconPath,
+                icon = sk.IconPath or "",
                 name = string.format("%s (DT_Skill #%d)", sk.DisplayName, sk.SkillID),
-                meta = string.format("%s . 冷却 %.1fs . 耗能 %d . 威力 %d",
-                    sk.SkillType == "active" and "主动" or "被动", sk.CD or 0, sk.EnergyCost or 0, sk.Damage or 0),
+                meta = string.format("%s . 冷却 %d 回合 . 耗能 %d",
+                    tostring(sk.Category), sk.CooldownRounds or 0, sk.EnergyCost or 0),
                 desc = string.format("源自 /Game/Data/DT_Skill 配置表行 %s.", sk.RowName),
             })
         end

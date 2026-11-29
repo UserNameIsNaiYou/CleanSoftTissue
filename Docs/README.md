@@ -9,11 +9,9 @@
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
 | `AGENTS.md` | AI | 生效 | 全库共享底层 AI 规则: 技术栈, 硬规则, 权限门, 书写规范, 多机同步 |
-| `.agents/rules/delegate-to-codebuddy.md` | Antigravity | 待执行 | Antigravity 侧单向派单给 CodeBuddy 的轻量规则 (扁平化后落位) |
-| `.agents/skills/grill-with-docs/SKILL.md` | Antigravity | 待执行 | 定制版拷问与文档沉淀技能 (扁平化后落位) |
-| `.codebuddy/rules/headless-delegation.md` | CodeBuddy | 待执行 | CodeBuddy 无头执行与收工回报约定 (扁平化后落位) |
+| `.agents/skills/grill-with-docs/SKILL.md` | Antigravity | 生效 | 定制版拷问与文档沉淀技能 |
 | `Docs/README.md` | 人 + AI | 生效 | 本索引 |
-| `Docs/GLOSSARY.md` | 人 + AI | 待执行 | 全局领域术语表: 玩法与架构单一词汇真源, 不写实现 (扁平化后初始化) |
+| `Docs/GLOSSARY.md` | 人 + AI | 生效 | 全局领域术语表: 玩法与架构单一词汇真源, 不写实现 |
 | `Docs/Repo/RepoGovernance.md` | 人 + AI | 生效 | 文件治理总纲: 四分类, 白名单规则, 跨机规则, 执行顺序, 验收标准 |
 
 ## 2. 仓库治理
@@ -28,7 +26,7 @@
 
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
-| `Docs/Setup/NewMachineChecklist.md` | 人 | 生效 | 新机器三步开工, 可选 CodeBuddy CLI 检查与失败排查表 |
+| `Docs/Setup/NewMachineChecklist.md` | 人 | 生效 | 新机器三步开工与失败排查表 |
 
 ## 4. 决策记录 (ADR)
 
@@ -39,6 +37,8 @@
 | `Docs/Decisions/ADR_0001_单层Game包裹UE工程.md` | 人 + AI | 已定 | 消除重复子层, 仓库根放 `Docs/` 与 `Tools/`, UE 工程本体统一收拢到单层 `Game/` |
 | `Docs/Decisions/ADR_0002_引擎固定别名.md` | 人 + AI | 已定 | `EngineAssociation` 固定为别名 `CSTEngine58`, 每机注册 |
 | `Docs/Decisions/ADR_0003_AI过程产物不入库.md` | 人 + AI | 已定 | 过程产物移出版本控制, 仅白名单放行三处声明式配置与 `Docs/` 定稿文档 |
+| `Docs/Decisions/ADR_0004_战斗实时演算与原子效果降熵架构.md` | 人 + AI | 已定 | 单路径实时步进演算, 保留速度路程队列, 不可选中伴生灵宠, 原子效果原语+3通用GE回合制Buff/DoT, 四表正交归一 |
+| `Docs/Decisions/ADR_0005_战斗组件瘦身与全GA数据Lua混合架构.md` | 人 + AI | 已定 | 双属性集分层, BattleComponent 极简 4 成员, 全局单份 SkillSubsystem + 独立 BuffComponent, 全能力统一入池与 GA 自入队 (满能大招立即插队), 单表 DT_Skill + BattleGA 基类 UnLua 轻桥 |
 
 ## 5. 架构看板工具 (`Docs/Architecture/` 保持纯净, 只放工具与权限数据)
 
@@ -53,13 +53,14 @@
 
 ## 6. 方案与拷问定稿 (`Docs/grill-me/`)
 
-> 存放 `grill-with-docs` 产出的定稿设计方案 (只放定稿结论, 不放聊天过程). 下表三篇历史/现行方案当前暂位于 `Docs/Architecture/`, 将在扁平化整理时迁入 `Docs/grill-me/`.
+> 存放 `grill-with-docs` 产出的定稿设计方案 (只放定稿结论, 不放聊天过程).
 
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
-| `Docs/Architecture/Plan_AntigravityToCodeBuddyDelegation.md` | 人 + AI | 待执行 | Antigravity 单向派单 CodeBuddy 与 `grill-with-docs` 协同定稿方案 (待迁入 `Docs/grill-me/`) |
-| `Docs/Architecture/Plan_UnitAbilityAndPetBattleDecoupling.md` | 人 | 历史方案 | Unit 技能容器与灵宠战斗解耦方案 (待迁入 `Docs/grill-me/`) |
-| `Docs/Architecture/UnitAbilityAndPetBattleLayeringReview.md` | 人 | 历史结论 | 上述方案的分层取舍复盘 (待迁入 `Docs/grill-me/`) |
+| `Docs/grill-me/Plan_BattleComponentAndGASRefactor.md` | 人 + AI | 生效 | BattleComponent 瘦身, 双属性集分层, 全 GA 自主入队与单表 DT_Skill + UnLua 轻桥混合重构方案 |
+| `Docs/grill-me/Plan_BattleSystemArchitectureRefactor.md` | 人 + AI | 进行中 | 战斗系统架构降熵, 单机实时演算, 2v1/2v2 伴生灵宠, 四表归一与分期实施蓝图 |
+| `Docs/grill-me/Plan_UnitAbilityAndPetBattleDecoupling.md` | 人 | 历史方案 | Unit 技能容器与灵宠战斗解耦方案 |
+| `Docs/grill-me/UnitAbilityAndPetBattleLayeringReview.md` | 人 | 历史结论 | 上述方案的分层取舍复盘 |
 
 ## 7. 设计与参考
 
