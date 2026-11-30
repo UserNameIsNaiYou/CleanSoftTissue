@@ -1,6 +1,6 @@
 # ADR 0007: ASC 内聚回合制 GE 并退役 BattleBuffComponent
 
-> 记录时间: 2026-11-30. 读者: 人 + AI. 状态: 已定.
+> 记录时间: 2026-11-30. 读者: 人 + AI. 状态: 已修订 (2026-12-01 将回合制 GE 追踪从 Base ASC 迁入 BattleComponent).
 
 ## 背景
 
@@ -45,3 +45,9 @@
 - **修改 UE 引擎 `GameplayAbilities` 插件源码替换 `FTimerManager`**: 引擎目录不在仓库版本控制内, 会破坏多机同步, 升级成本极高.
 - **新增 `UTurnDurationGameplayEffectComponent` (UE5 GE 组件)**: 本项目走 `DT_Skill` 数据表 + 3 个通用 C++ GE 路线, 不会在编辑器里建几十个独立 GE 蓝图资产去手填回合数, 多建一个组件类只增加跳转负担.
 - **保留独立 `BattleBuffComponent` 手写记账**: 与 GAS 原生叠层/驱散割裂, 且维持 400+ 行重复代码.
+
+## 2026-12-01 补充修订
+
+为保持 `Base` 层 `UCleanSoftTissueAbilitySystemComponent` 的纯正轻量定位 (仅承载基础属性读写, 外部通用 GE 挂载与 UI 三轨绑定), 原先内聚在 `ASC` 中的 `FTurnBasedEffectEntry`, `FTurnBasedEffectSpecOptions` 与 `TurnTrackedEffects` 追踪表迁入战斗生命周期组件 `UCleanSoftTissueBattleComponent`:
+- `UCleanSoftTissueBattleComponent` 通过 `ASC->ApplyGameplayEffectSpecToSelf` 与 `ASC->OnAnyGameplayEffectRemovedDelegate()` 管理战中回合制 Buff/控制/DoT, 退战卸载组件时自动清理.
+- 依然不恢复独立 `BattleBuffComponent`, 同时让 `Base` 层彻底不感知回合制战斗概念.

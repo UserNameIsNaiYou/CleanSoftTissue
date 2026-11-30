@@ -2,7 +2,7 @@
 
 #include "Base/Core/Unit/Character/CleanSoftTissueFriendlyCharacter.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Support/GM/CleanSoftTissueGMLibrary.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Camera/CameraActor.h"
@@ -150,26 +150,28 @@ void ACleanSoftTissueScenarioDefault::SetupGMCommands()
 //在展示角色上按约定名称播放动作
 bool ACleanSoftTissueScenarioDefault::PlayShowcaseAnimation(FName AnimationName, bool bLoop)
 {
-	if (!IsValid(ShowcaseUnit))
+	UCleanSoftTissueUnitVisualComponent* VisualComponent = IsValid(ShowcaseUnit) ? ShowcaseUnit->GetVisualComponent() : nullptr;
+	if (!VisualComponent)
 	{
-		print(Scenario, Warning, TEXT("ACleanSoftTissueScenarioDefault::PlayShowcaseAnimation missing showcase unit"));
+		print(Scenario, Warning, TEXT("ACleanSoftTissueScenarioDefault::PlayShowcaseAnimation missing showcase visual component"));
 		return false;
 	}
-	return ShowcaseUnit->PlayAnimationByName(AnimationName, bLoop);
+	return VisualComponent->PlayAnimationByName(AnimationName, bLoop);
 }
 
 //翻转展示角色的2D朝向
 void ACleanSoftTissueScenarioDefault::FlipShowcaseFacing()
 {
-	if (!IsValid(ShowcaseUnit))
+	UCleanSoftTissueUnitVisualComponent* VisualComponent = IsValid(ShowcaseUnit) ? ShowcaseUnit->GetVisualComponent() : nullptr;
+	if (!VisualComponent)
 	{
 		return;
 	}
 	const ECleanSoftTissueUnitFacing NewFacing =
-		(ShowcaseUnit->GetFacing() == ECleanSoftTissueUnitFacing::Right)
+		(VisualComponent->GetFacing() == ECleanSoftTissueUnitFacing::Right)
 		? ECleanSoftTissueUnitFacing::Left
 		: ECleanSoftTissueUnitFacing::Right;
-	ShowcaseUnit->SetFacing(NewFacing);
+	VisualComponent->SetFacing(NewFacing);
 	print_dev(Scenario, Display, TEXT("ACleanSoftTissueScenarioDefault::FlipShowcaseFacing facingRight=%d"),
 		NewFacing == ECleanSoftTissueUnitFacing::Right ? 1 : 0);
 }
@@ -256,7 +258,8 @@ void ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit()
 	}
 
 	ShowcaseUnit->SetUnitDisplayName(TEXT("ShowcaseHero"));
-	if (UCleanSoftTissueUnitVisualComponent* VisualComponent = ShowcaseUnit->GetVisualComponent())
+	UCleanSoftTissueUnitVisualComponent* VisualComponent = ShowcaseUnit->GetVisualComponent();
+	if (VisualComponent)
 	{
 		VisualComponent->OnAnimationFinished.RemoveAll(this);
 		VisualComponent->OnAnimationFinished.AddUObject(this, &ACleanSoftTissueScenarioDefault::HandleShowcaseAnimationFinished);
@@ -265,7 +268,7 @@ void ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit()
 	const FGameplayTag ResolvedSpineTag = ShowcaseSpineTag.IsValid()
 		? ShowcaseSpineTag
 		: FGameplayTag::RequestGameplayTag(FName(TEXT("Unit.Spine.Character.Friendly")), false);
-	const bool bApplied = ShowcaseUnit->ApplySpineByTag(ResolvedSpineTag);
+	const bool bApplied = VisualComponent ? VisualComponent->ApplySpineByTag(ResolvedSpineTag) : false;
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit applied=%d tag=%s"),
 		bApplied ? 1 : 0, *ResolvedSpineTag.ToString());
 }

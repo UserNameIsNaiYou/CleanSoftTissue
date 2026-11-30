@@ -1,7 +1,7 @@
 #include "Gameplay/Battle/Abilities/CleanSoftTissueBattleDeathGA.h"
 
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueAbilitySystemComponent.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"

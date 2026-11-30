@@ -1,6 +1,7 @@
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 
-#include "Base/Core/Unit/Component/CleanSoftTissueSpineEventBridge.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueSpineEventBridge.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "GameFramework/Actor.h"
 #include "SpineAtlasAsset.h"
@@ -99,6 +100,36 @@ void UCleanSoftTissueUnitVisualComponent::EndPlay(const EEndPlayReason::Type End
 {
 	ResetVisual();
 	Super::EndPlay(EndPlayReason);
+}
+
+//按GameplayTag沿骨骼总表解析并应用Spine骨骼资源
+bool UCleanSoftTissueUnitVisualComponent::ApplySpineByTag(const FGameplayTag& InSpineTag)
+{
+	const FString OwnerName = GetOwner() ? GetOwner()->GetName() : GetName();
+	if (!InSpineTag.IsValid())
+	{
+		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag empty spine tag skipped owner=%s"), *OwnerName);
+		return false;
+	}
+
+	if (!SpineRegistry)
+	{
+		//无头测试直接生成原生C++类时总表为空, 静默跳过表现层而不阻断逻辑
+		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag registry not configured tag=%s"), *InSpineTag.ToString());
+		return false;
+	}
+
+	FUnitSpineAssetEntry ResolvedEntry;
+	FGameplayTag MatchedTag;
+	if (!SpineRegistry->ResolveSpineAssetByTag(InSpineTag, ResolvedEntry, MatchedTag))
+	{
+		print(Core, Warning, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag no spine asset matched tag=%s"), *InSpineTag.ToString());
+		return false;
+	}
+
+	print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag resolved requestTag=%s matchedTag=%s"),
+		*InSpineTag.ToString(), *MatchedTag.ToString());
+	return ApplySpineAsset(ResolvedEntry);
 }
 
 //确保宿主Actor上已创建并注册Spine动画与渲染组件

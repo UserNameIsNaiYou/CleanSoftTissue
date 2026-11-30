@@ -2,27 +2,17 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "GameplayTagContainer.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualTypes.h"
 #include "CleanSoftTissueUnitVisualComponent.generated.h"
 
+class UCleanSoftTissueSpineRegistryAsset;
 //2D单位视觉朝向
 UENUM(BlueprintType)
 enum class ECleanSoftTissueUnitFacing : uint8
 {
 	Left,
 	Right
-};
-
-//语义动画槽位, 屏蔽不同骨骼资产的动画命名差异
-UENUM(BlueprintType)
-enum class ECleanSoftTissueUnitAnimSlot : uint8
-{
-	Idle UMETA(DisplayName = "待机"),
-	Attack UMETA(DisplayName = "普攻"),
-	Skill UMETA(DisplayName = "技能"),
-	Hit UMETA(DisplayName = "受击"),
-	Death UMETA(DisplayName = "死亡"),
-	Run UMETA(DisplayName = "移动"),
 };
 
 //非循环动画播完通知, 参数为播完的动画名
@@ -94,6 +84,9 @@ public:
 
 	FCleanSoftTissueUnitAnimationFinished OnAnimationFinished; //非循环动画播完通知
 	FCleanSoftTissueUnitAnimationEvent OnAnimationEvent; //Spine内嵌事件通知
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Unit|Visual") TObjectPtr<UCleanSoftTissueSpineRegistryAsset> SpineRegistry = nullptr; //GameplayTag到Spine骨骼DA
+	UFUNCTION(BlueprintCallable, Category = "Unit|Visual") bool ApplySpineByTag(const FGameplayTag& InSpineTag); //按GameplayTag找到并应用Spine骨骼
 
 private:
 

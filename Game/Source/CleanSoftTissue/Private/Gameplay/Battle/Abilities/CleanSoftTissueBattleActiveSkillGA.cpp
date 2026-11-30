@@ -2,7 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueAbilitySystemComponent.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"

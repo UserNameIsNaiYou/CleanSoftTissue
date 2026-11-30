@@ -19,5 +19,82 @@
     "label": "",
     "source": "cls_ACleanSoftTissueEnemyCharacter",
     "target": "cls_ACleanSoftTissueCharacter"
+  },
+  {
+    "id": "me_mx3d8man_hugs",
+    "kind": "owns",
+    "label": "",
+    "source": "cls_UCleanSoftTissueAbilitySystemComponent",
+    "target": "cls_ACleanSoftTissueUnit"
+  },
+  {
+    "id": "me_mx3dduv3_zmqc",
+    "kind": "owns",
+    "label": "",
+    "source": "cls_UCleanSoftTissueUnitAttributeSet",
+    "target": "cls_UCleanSoftTissueAbilitySystemComponent"
+  },
+  {
+    "id": "me_mx3de8eg_w7u6",
+    "kind": "owns",
+    "label": "",
+    "source": "cls_UCleanSoftTissueUnitVisualComponent",
+    "target": "cls_ACleanSoftTissueUnit"
+  },
+  {
+    "id": "me_mx3deqsh_9yw7",
+    "kind": "assoc",
+    "label": "",
+    "source": "enum_ECleanSoftTissueUnitAnimSlot",
+    "target": "cls_UCleanSoftTissueUnitVisualComponent"
+  },
+  {
+    "id": "me_mx3derz0_ad5t",
+    "kind": "assoc",
+    "label": "",
+    "source": "enum_ECleanSoftTissueUnitFacing",
+    "target": "cls_UCleanSoftTissueUnitVisualComponent"
+  },
+  {
+    "id": "me_mx3dfcx8_rr9i",
+    "kind": "assoc",
+    "label": "",
+    "source": "cls_FTurnBasedEffectEntry",
+    "target": "cls_UCleanSoftTissueUnitAttributeSet"
+  },
+  {
+    "id": "me_mx3dfef3_iyw1",
+    "kind": "assoc",
+    "label": "",
+    "source": "cls_FTurnBasedEffectSpecOptions",
+    "target": "cls_UCleanSoftTissueUnitAttributeSet"
+  },
+  {
+    "id": "me_mx3dfrq0_o9lz",
+    "kind": "inherits",
+    "label": "",
+    "source": "cls_ACleanSoftTissuePet",
+    "target": "cls_ACleanSoftTissueUnit"
+  },
+  {
+    "id": "me_mx3dgbq9_ixvf",
+    "kind": "assoc",
+    "label": "",
+    "source": "cls_UCleanSoftTissueUnitVisualComponent",
+    "target": "cls_UCleanSoftTissueSpineRegistryAsset"
+  },
+  {
+    "id": "me_mx3dgnyt_itpy",
+    "kind": "assoc",
+    "label": "",
+    "source": "cls_UCleanSoftTissueSpineRegistryAsset",
+    "target": "cls_FUnitSpineAssetEntry"
+  },
+  {
+    "id": "me_mx3di7ib_jy5f",
+    "kind": "assoc",
+    "label": "",
+    "source": "cls_FBattleActionQueueEntry",
+    "target": "cls_UCleanSoftTissueBattleFlowComponent"
   }
 ]

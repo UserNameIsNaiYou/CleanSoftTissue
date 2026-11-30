@@ -1,6 +1,6 @@
-#include "Base/Core/Unit/Component/CleanSoftTissueSpineEventBridge.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueSpineEventBridge.h"
 
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 
 //绑定到指定Spine动画组件的三个动态委托
 void UCleanSoftTissueSpineEventBridge::BindTo(UCleanSoftTissueUnitVisualComponent* InVisualComponent,

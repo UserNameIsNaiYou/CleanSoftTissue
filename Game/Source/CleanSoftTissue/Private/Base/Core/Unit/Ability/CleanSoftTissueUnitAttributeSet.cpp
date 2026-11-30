@@ -1,4 +1,4 @@
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
 
 //钳制基础四维防止非法的负值或零速度
 void UCleanSoftTissueUnitAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)

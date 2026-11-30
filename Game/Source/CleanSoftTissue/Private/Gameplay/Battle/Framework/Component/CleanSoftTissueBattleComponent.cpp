@@ -1,9 +1,9 @@
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
 
 #include "AbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
@@ -11,13 +11,13 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 
-//构造无Tick的极简战斗组件
+//构造无Tick的战斗组件
 UCleanSoftTissueBattleComponent::UCleanSoftTissueBattleComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-//销毁前解绑宿主动作委托, 卸载本局战斗GA并移除战中动态属性集
+//销毁前卸载本局战斗GA, 回合制GE与战中动态属性集
 void UCleanSoftTissueBattleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	CleanupBattleState();
@@ -31,19 +31,16 @@ void UCleanSoftTissueBattleComponent::OnComponentDestroyed(bool bDestroyingHiera
 	Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
 
-//幂等回收宿主动作委托, 本局战斗GA与战中动态属性集
+//幂等回收本局战斗GA, 回合制GE与战中动态属性集
 void UCleanSoftTissueBattleComponent::CleanupBattleState()
 {
-	if (ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit())
-	{
-		OwnerUnit->ClearActionHandler();
-	}
 	ClearBattleAbilities();
+	ClearAllTurnEffects();
+	UnbindRemovedDelegate();
 
-	//卸载仅战中挂载的动态资源属性集并清理ASC回合制GE与监听句柄, 保持Unit离开战斗后只保留通用面板属性集
+	//卸载仅战中挂载的动态资源属性集并清理ASC监听句柄, 保持Unit离开战斗后只保留通用面板属性集
 	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent())
 	{
-		AbilitySystemComponent->ClearAllTurnEffects();
 		AbilitySystemComponent->ClearWatchedSignals();
 		if (const UCleanSoftTissueBattleAttributeSet* BattleAttributeSet =
 			AbilitySystemComponent->GetSet<UCleanSoftTissueBattleAttributeSet>())
@@ -68,6 +65,7 @@ bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleT
 	}
 
 	ClearBattleAbilities();
+	ClearAllTurnEffects();
 	BattleTeam = InBattleTeam;
 	UnitTag = InUnitTag;
 	BattleFlowComponent = InBattleFlowComponent;
@@ -81,10 +79,6 @@ bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleT
 		return false;
 	}
 
-	//把战斗行动激活入口挂到宿主的通用委托插座上, Base层无需认识Battle组件
-	OwnerUnit->SetActionHandler(FCleanSoftTissueUnitActionHandler::CreateUObject(
-		this, &UCleanSoftTissueBattleComponent::TryActivateBattleAbilityByTag));
-
 	//按FBattleUnitData携带的GameplayTag数组统一授技, GA授予后自行按需入队或订阅事件
 	for (const FGameplayTag& SkillTag : InUnitData.BattleSkillTags)
 	{
@@ -96,8 +90,8 @@ bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleT
 		{
 			print(Battle, Error, TEXT("UCleanSoftTissueBattleComponent::InitializeBattleUnit grant ability failed tag=%s"),
 				*SkillTag.ToString());
-			OwnerUnit->ClearActionHandler();
 			ClearBattleAbilities();
+			ClearAllTurnEffects();
 			return false;
 		}
 	}
@@ -292,6 +286,236 @@ bool UCleanSoftTissueBattleComponent::TryActivateBattleAbilityByTag(const FGamep
 	return AbilitySystemComponent->TryActivateAbility(*AbilityHandle, false);
 }
 
+//向宿主ASC应用或续期受回合控制的GE, 通过Native GAS承载属性叠加与Tag授予
+FActiveGameplayEffectHandle UCleanSoftTissueBattleComponent::ApplyOrRefreshTurnGameplayEffect(
+	const FGameplayEffectSpecHandle& EffectSpecHandle,
+	const FTurnBasedEffectSpecOptions& Options)
+{
+	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
+	if (!AbilitySystemComponent || !EffectSpecHandle.IsValid() || !EffectSpecHandle.Data.IsValid()
+		|| !EffectSpecHandle.Data->Def)
+	{
+		print(Battle, Warning, TEXT("UCleanSoftTissueBattleComponent::ApplyOrRefreshTurnGameplayEffect invalid spec"));
+		return FActiveGameplayEffectHandle();
+	}
+
+	EnsureRemovedDelegateBound(AbilitySystemComponent);
+
+	const FGameplayEffectSpec& EffectSpec = *EffectSpecHandle.Data;
+	const int32 ExistingIndex = FindExistingTurnEntryIndex(EffectSpec);
+	if (ExistingIndex != INDEX_NONE)
+	{
+		if (Options.bIgnoreIfPresent)
+		{
+			return TurnTrackedEffects[ExistingIndex].ActiveHandle;
+		}
+
+		//叠层由UGameplayEffect自身的Stacking配置决定, 这里先同步Apply让GAS递增层数(限1层时保持为1层)
+		AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(EffectSpec);
+
+		FTurnBasedEffectEntry& ExistingEntry = TurnTrackedEffects[ExistingIndex];
+		if (Options.DurationTurns > 0)
+		{
+			if (Options.bExtendDurationIfPresent)
+			{
+				const int32 BaseRemaining = ExistingEntry.RemainingTurns > 0 ? ExistingEntry.RemainingTurns : 0;
+				ExistingEntry.RemainingTurns = BaseRemaining + Options.DurationTurns;
+			}
+			else if (Options.bRefreshDuration)
+			{
+				ExistingEntry.RemainingTurns = Options.DurationTurns;
+			}
+		}
+		if (Options.PeriodicEffectSpecHandle.IsValid())
+		{
+			ExistingEntry.PeriodicEffectSpecHandle = Options.PeriodicEffectSpecHandle;
+			ExistingEntry.PeriodicCueTag = Options.PeriodicCueTag;
+			ExistingEntry.PeriodicCueSourceTags = Options.PeriodicCueSourceTags;
+			ExistingEntry.PeriodicCueDeltaAttributes = Options.PeriodicCueDeltaAttributes;
+		}
+		return ExistingEntry.ActiveHandle;
+	}
+
+	const FActiveGameplayEffectHandle AppliedHandle = AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(EffectSpec);
+	if (!AppliedHandle.IsValid())
+	{
+		return FActiveGameplayEffectHandle();
+	}
+
+	FTurnBasedEffectEntry NewEntry;
+	NewEntry.ActiveHandle = AppliedHandle;
+	NewEntry.EffectDefinition = EffectSpec.Def;
+	NewEntry.GrantedTags = CollectGrantedTagsFromSpec(EffectSpec);
+	NewEntry.TickPhaseTag = Options.TickPhaseTag;
+	NewEntry.RemainingTurns = Options.DurationTurns > 0 ? Options.DurationTurns : 0;
+	NewEntry.PeriodicEffectSpecHandle = Options.PeriodicEffectSpecHandle;
+	NewEntry.PeriodicCueTag = Options.PeriodicCueTag;
+	NewEntry.PeriodicCueSourceTags = Options.PeriodicCueSourceTags;
+	NewEntry.PeriodicCueDeltaAttributes = Options.PeriodicCueDeltaAttributes;
+	TurnTrackedEffects.Add(MoveTemp(NewEntry));
+	return AppliedHandle;
+}
+
+//推进指定TickPhaseTag下的所有回合制GE: 先按栈数执行周期Effect, 再统一扣减并移除到期GE
+void UCleanSoftTissueBattleComponent::AdvanceTurnEffects(const FGameplayTag& TickPhaseTag)
+{
+	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
+	if (!AbilitySystemComponent || !TickPhaseTag.IsValid() || TurnTrackedEffects.Num() == 0)
+	{
+		return;
+	}
+
+	//按Handle快照迭代, 防止DoT致死或驱散在遍历期间直接改写TurnTrackedEffects数组
+	TArray<FActiveGameplayEffectHandle> SnapshotHandles;
+	SnapshotHandles.Reserve(TurnTrackedEffects.Num());
+	for (const FTurnBasedEffectEntry& Entry : TurnTrackedEffects)
+	{
+		if (Entry.ActiveHandle.IsValid() && Entry.TickPhaseTag == TickPhaseTag)
+		{
+			SnapshotHandles.Add(Entry.ActiveHandle);
+		}
+	}
+
+	TArray<FActiveGameplayEffectHandle> ExpiredHandles;
+	for (const FActiveGameplayEffectHandle& SnapshotHandle : SnapshotHandles)
+	{
+		if (bClearingTurnEffects || !IsValid(GetOwner()))
+		{
+			break;
+		}
+
+		const int32 EntryIndex = FindTurnEntryIndexByHandle(SnapshotHandle);
+		if (EntryIndex == INDEX_NONE)
+		{
+			continue;
+		}
+
+		//复制需要用于触发周期结算的数据, 防止回调重入导致引用失效
+		const FTurnBasedEffectEntry EntryCopy = TurnTrackedEffects[EntryIndex];
+		TriggerPeriodicEffectForEntry(EntryCopy);
+
+		if (bClearingTurnEffects || !IsValid(GetOwner()))
+		{
+			break;
+		}
+
+		const int32 PostTriggerIndex = FindTurnEntryIndexByHandle(SnapshotHandle);
+		if (PostTriggerIndex == INDEX_NONE)
+		{
+			continue;
+		}
+
+		FTurnBasedEffectEntry& MutableEntry = TurnTrackedEffects[PostTriggerIndex];
+		if (MutableEntry.RemainingTurns > 0)
+		{
+			--MutableEntry.RemainingTurns;
+			if (MutableEntry.RemainingTurns <= 0)
+			{
+				ExpiredHandles.Add(SnapshotHandle);
+			}
+		}
+	}
+
+	for (const FActiveGameplayEffectHandle& ExpiredHandle : ExpiredHandles)
+	{
+		AbilitySystemComponent->RemoveActiveGameplayEffect(ExpiredHandle);
+		const int32 ResidualIndex = FindTurnEntryIndexByHandle(ExpiredHandle);
+		if (ResidualIndex != INDEX_NONE)
+		{
+			TurnTrackedEffects.RemoveAt(ResidualIndex);
+		}
+	}
+}
+
+//按GrantedTag消耗指定回合数, 到期则从GAS移除对应ActiveEffect
+bool UCleanSoftTissueBattleComponent::ConsumeTurnEffectByTag(
+	const FGameplayTag& GrantedTag,
+	int32 TurnsToConsume)
+{
+	if (!GrantedTag.IsValid() || TurnsToConsume <= 0)
+	{
+		return false;
+	}
+
+	TArray<FActiveGameplayEffectHandle> ExpiredHandles;
+	bool bConsumedAny = false;
+	for (FTurnBasedEffectEntry& Entry : TurnTrackedEffects)
+	{
+		if (!Entry.GrantedTags.HasTag(GrantedTag))
+		{
+			continue;
+		}
+
+		bConsumedAny = true;
+		if (Entry.RemainingTurns > 0)
+		{
+			Entry.RemainingTurns -= TurnsToConsume;
+			if (Entry.RemainingTurns <= 0)
+			{
+				ExpiredHandles.Add(Entry.ActiveHandle);
+			}
+		}
+	}
+
+	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent())
+	{
+		for (const FActiveGameplayEffectHandle& ExpiredHandle : ExpiredHandles)
+		{
+			AbilitySystemComponent->RemoveActiveGameplayEffect(ExpiredHandle);
+			const int32 ResidualIndex = FindTurnEntryIndexByHandle(ExpiredHandle);
+			if (ResidualIndex != INDEX_NONE)
+			{
+				TurnTrackedEffects.RemoveAt(ResidualIndex);
+			}
+		}
+	}
+	return bConsumedAny;
+}
+
+//查询持有指定GrantedTag的回合制GE最大剩余回合数
+int32 UCleanSoftTissueBattleComponent::GetRemainingTurnsByTag(const FGameplayTag& GrantedTag) const
+{
+	if (!GrantedTag.IsValid())
+	{
+		return 0;
+	}
+
+	int32 BestTurns = 0;
+	for (const FTurnBasedEffectEntry& Entry : TurnTrackedEffects)
+	{
+		if (!Entry.GrantedTags.HasTag(GrantedTag))
+		{
+			continue;
+		}
+		if (Entry.RemainingTurns <= 0)
+		{
+			return -1;
+		}
+		BestTurns = FMath::Max(BestTurns, Entry.RemainingTurns);
+	}
+	return BestTurns;
+}
+
+//清空并移除全部受跟踪的回合制GE
+void UCleanSoftTissueBattleComponent::ClearAllTurnEffects()
+{
+	bClearingTurnEffects = true;
+	TArray<FTurnBasedEffectEntry> EntriesToRemove = MoveTemp(TurnTrackedEffects);
+	TurnTrackedEffects.Reset();
+
+	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent())
+	{
+		for (const FTurnBasedEffectEntry& Entry : EntriesToRemove)
+		{
+			if (Entry.ActiveHandle.IsValid())
+			{
+				AbilitySystemComponent->RemoveActiveGameplayEffect(Entry.ActiveHandle);
+			}
+		}
+	}
+	bClearingTurnEffects = false;
+}
+
 //按宿主当前速度把指定ActionTag排入战斗流程行动队列
 bool UCleanSoftTissueBattleComponent::QueueActionBySpeed(const FGameplayTag& ActionTag)
 {
@@ -365,4 +589,165 @@ EBattleTeam UCleanSoftTissueBattleComponent::GetBattleTeam() const
 FGameplayTag UCleanSoftTissueBattleComponent::GetUnitTag() const
 {
 	return UnitTag;
+}
+
+//保证ActiveGameplayEffect移除监听只注册一次, 若更换了ASC实例则先解绑旧监听
+void UCleanSoftTissueBattleComponent::EnsureRemovedDelegateBound(
+	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent)
+{
+	if (!AbilitySystemComponent)
+	{
+		return;
+	}
+	if (EffectRemovedDelegateHandle.IsValid() && BoundRemovedAsc.Get() == AbilitySystemComponent)
+	{
+		return;
+	}
+
+	UnbindRemovedDelegate();
+	BoundRemovedAsc = AbilitySystemComponent;
+	EffectRemovedDelegateHandle = AbilitySystemComponent->OnAnyGameplayEffectRemovedDelegate().AddUObject(
+		this,
+		&UCleanSoftTissueBattleComponent::HandleActiveGameplayEffectRemoved);
+}
+
+//解绑ActiveGameplayEffect移除监听
+void UCleanSoftTissueBattleComponent::UnbindRemovedDelegate()
+{
+	if (EffectRemovedDelegateHandle.IsValid())
+	{
+		if (UCleanSoftTissueAbilitySystemComponent* PreviousAsc = BoundRemovedAsc.Get())
+		{
+			PreviousAsc->OnAnyGameplayEffectRemovedDelegate().Remove(EffectRemovedDelegateHandle);
+		}
+		EffectRemovedDelegateHandle.Reset();
+	}
+	BoundRemovedAsc.Reset();
+}
+
+//当GAS主动或被驱散移除GE时同步剔除本地回合追踪条目
+void UCleanSoftTissueBattleComponent::HandleActiveGameplayEffectRemoved(
+	const FActiveGameplayEffect& RemovedEffect)
+{
+	if (bClearingTurnEffects)
+	{
+		return;
+	}
+
+	const int32 EntryIndex = FindTurnEntryIndexByHandle(RemovedEffect.Handle);
+	if (EntryIndex != INDEX_NONE)
+	{
+		TurnTrackedEffects.RemoveAt(EntryIndex);
+	}
+}
+
+//按当前堆叠层数执行周期性GE, 并通过属性前后台阶变化量触发本地GameplayCue
+void UCleanSoftTissueBattleComponent::TriggerPeriodicEffectForEntry(const FTurnBasedEffectEntry& Entry)
+{
+	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
+	if (!AbilitySystemComponent || !Entry.PeriodicEffectSpecHandle.IsValid()
+		|| !Entry.PeriodicEffectSpecHandle.Data.IsValid())
+	{
+		return;
+	}
+
+	const int32 StackCount = FMath::Max(1, AbilitySystemComponent->GetCurrentStackCount(Entry.ActiveHandle));
+
+	float BeforeAttributeSum = 0.0f;
+	const bool bMeasureCueDelta = Entry.PeriodicCueTag.IsValid() && Entry.PeriodicCueDeltaAttributes.Num() > 0;
+	if (bMeasureCueDelta)
+	{
+		for (const FGameplayAttribute& MeasuredAttribute : Entry.PeriodicCueDeltaAttributes)
+		{
+			BeforeAttributeSum += AbilitySystemComponent->GetAttributeValue(MeasuredAttribute);
+		}
+	}
+
+	for (int32 StackIndex = 0; StackIndex < StackCount; ++StackIndex)
+	{
+		if (bClearingTurnEffects || !IsValid(GetOwner()))
+		{
+			break;
+		}
+		AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Entry.PeriodicEffectSpecHandle.Data);
+	}
+
+	if (bMeasureCueDelta && !bClearingTurnEffects && IsValid(AbilitySystemComponent))
+	{
+		float AfterAttributeSum = 0.0f;
+		for (const FGameplayAttribute& MeasuredAttribute : Entry.PeriodicCueDeltaAttributes)
+		{
+			AfterAttributeSum += AbilitySystemComponent->GetAttributeValue(MeasuredAttribute);
+		}
+
+		const float ResolvedDelta = FMath::Abs(BeforeAttributeSum - AfterAttributeSum);
+		if (ResolvedDelta > 0.0f)
+		{
+			FGameplayCueParameters CueParameters;
+			CueParameters.RawMagnitude = ResolvedDelta;
+			CueParameters.NormalizedMagnitude = static_cast<float>(StackCount);
+			CueParameters.AggregatedSourceTags.AppendTags(Entry.PeriodicCueSourceTags);
+			CueParameters.Instigator = GetOwner();
+			AbilitySystemComponent->ExecuteLocalGameplayCue(Entry.PeriodicCueTag, CueParameters);
+		}
+	}
+}
+
+//查找匹配同一Buff定义或同GrantedTag的活动条目索引
+int32 UCleanSoftTissueBattleComponent::FindExistingTurnEntryIndex(const FGameplayEffectSpec& EffectSpec) const
+{
+	const FGameplayTagContainer SpecGrantedTags = CollectGrantedTagsFromSpec(EffectSpec);
+	for (int32 EntryIndex = 0; EntryIndex < TurnTrackedEffects.Num(); ++EntryIndex)
+	{
+		if (DoesEntryMatchSpec(TurnTrackedEffects[EntryIndex], EffectSpec, SpecGrantedTags))
+		{
+			return EntryIndex;
+		}
+	}
+	return INDEX_NONE;
+}
+
+//按ActiveHandle检索条目索引
+int32 UCleanSoftTissueBattleComponent::FindTurnEntryIndexByHandle(
+	const FActiveGameplayEffectHandle& ActiveHandle) const
+{
+	if (!ActiveHandle.IsValid())
+	{
+		return INDEX_NONE;
+	}
+
+	for (int32 EntryIndex = 0; EntryIndex < TurnTrackedEffects.Num(); ++EntryIndex)
+	{
+		if (TurnTrackedEffects[EntryIndex].ActiveHandle == ActiveHandle)
+		{
+			return EntryIndex;
+		}
+	}
+	return INDEX_NONE;
+}
+
+//收集Spec及其Definition授予的全部Tag
+FGameplayTagContainer UCleanSoftTissueBattleComponent::CollectGrantedTagsFromSpec(
+	const FGameplayEffectSpec& EffectSpec)
+{
+	FGameplayTagContainer CollectedTags;
+	if (EffectSpec.Def)
+	{
+		CollectedTags.AppendTags(EffectSpec.Def->GetGrantedTags());
+	}
+	CollectedTags.AppendTags(EffectSpec.DynamicGrantedTags);
+	return CollectedTags;
+}
+
+//先匹配同GrantedTag(用于不同技能续期同一个Stun状态), 再回退匹配相同UGameplayEffect定义
+bool UCleanSoftTissueBattleComponent::DoesEntryMatchSpec(
+	const FTurnBasedEffectEntry& Entry,
+	const FGameplayEffectSpec& EffectSpec,
+	const FGameplayTagContainer& SpecGrantedTags)
+{
+	if (!SpecGrantedTags.IsEmpty() && Entry.GrantedTags.HasAny(SpecGrantedTags))
+	{
+		return true;
+	}
+	return EffectSpec.Def && Entry.EffectDefinition == EffectSpec.Def;
 }

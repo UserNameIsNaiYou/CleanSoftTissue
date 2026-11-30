@@ -1,7 +1,8 @@
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueAbilitySystemComponent.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -558,8 +559,9 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 	const FName ActorName(*BattleUnit->GetUnitDisplayName());
 	OnBattleActionStarted.Broadcast(ExecutingEntry.BattleTeam, ActorName, ExecutingTag);
 
-	//流程只负责把ActionTag交给单位执行
-	if (!BattleUnit->ExecuteActionByTag(ExecutingTag))
+	//流程只负责把ActionTag交给单位的战斗组件激活对应GA
+	UCleanSoftTissueBattleComponent* BattleComponent = BattleUnit->FindComponentByClass<UCleanSoftTissueBattleComponent>();
+	if (!BattleComponent || !BattleComponent->TryActivateBattleAbilityByTag(ExecutingTag))
 	{
 		print(Battle, Error, TEXT("UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue execute action failed unit=%s tag=%s"), *BattleUnit->GetName(), *ExecutingTag.ToString());
 		ReturnBattleResult(EBattleEndReason::Error, EBattleTeam::Invalid);
@@ -710,13 +712,14 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 			BattleUnits.Add(UnitTag, SpawnedUnit);
 
 			//按需兜底默认骨骼总表并套用Spine骨骼与体型缩放
-			if (UnitData.SpineTag.IsValid())
+			UCleanSoftTissueUnitVisualComponent* VisualComponent = SpawnedUnit->GetVisualComponent();
+			if (VisualComponent && UnitData.SpineTag.IsValid())
 			{
-				if (!SpawnedUnit->SpineRegistry)
+				if (!VisualComponent->SpineRegistry)
 				{
-					SpawnedUnit->SpineRegistry = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr, DefaultSpineRegistryPath);
+					VisualComponent->SpineRegistry = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr, DefaultSpineRegistryPath);
 				}
-				SpawnedUnit->ApplySpineByTag(UnitData.SpineTag);
+				VisualComponent->ApplySpineByTag(UnitData.SpineTag);
 			}
 			if (UnitData.VisualScale > 0.0f && !FMath::IsNearlyEqual(UnitData.VisualScale, 1.0f))
 			{
@@ -740,8 +743,11 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 				return false;
 			}
 
-			SpawnedUnit->SetFacing(BattleTeam == EBattleTeam::Myself ? ECleanSoftTissueUnitFacing::Right : ECleanSoftTissueUnitFacing::Left);
-			SpawnedUnit->PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot::Idle, true);
+			if (VisualComponent)
+			{
+				VisualComponent->SetFacing(BattleTeam == EBattleTeam::Myself ? ECleanSoftTissueUnitFacing::Right : ECleanSoftTissueUnitFacing::Left);
+				VisualComponent->PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot::Idle, true);
+			}
 		}
 	}
 
@@ -772,9 +778,9 @@ void UCleanSoftTissueBattleFlowComponent::AdvanceRoundStartTurnEffects()
 		{
 			continue;
 		}
-		if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = Unit->GetUnitAbilitySystemComponent())
+		if (UCleanSoftTissueBattleComponent* BattleComponent = Unit->FindComponentByClass<UCleanSoftTissueBattleComponent>())
 		{
-			AbilitySystemComponent->AdvanceTurnEffects(CleanSoftTissueBattleGameplayTags::BattleTickRoundStart);
+			BattleComponent->AdvanceTurnEffects(CleanSoftTissueBattleGameplayTags::BattleTickRoundStart);
 		}
 	}
 }

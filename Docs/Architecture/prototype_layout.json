@@ -4,48 +4,55 @@
     "y": 1690
   },
   "cls_ACleanSoftTissueCharacter": {
-    "x": 1490,
-    "y": 520
+    "w": 480,
+    "x": -1510,
+    "y": 280
   },
   "cls_ACleanSoftTissueEnemyCharacter": {
-    "x": 1890,
-    "y": 990
+    "w": 480,
+    "x": -1190,
+    "y": 540
   },
   "cls_ACleanSoftTissueFriendlyCharacter": {
-    "x": 1190,
-    "y": 960
+    "w": 400,
+    "x": -1750,
+    "y": 520
   },
   "cls_ACleanSoftTissueGameMode": {
-    "x": -220,
-    "y": -230
+    "w": 520,
+    "x": -3080,
+    "y": -300
   },
   "cls_ACleanSoftTissuePet": {
-    "x": 730,
-    "y": 490
+    "x": -2250,
+    "y": 330
   },
   "cls_ACleanSoftTissuePlayerController": {
-    "x": 200,
-    "y": -180
+    "w": 520,
+    "x": -2500,
+    "y": -300
   },
   "cls_ACleanSoftTissueScenarioBase": {
     "x": -510,
     "y": 1160
   },
   "cls_ACleanSoftTissueScenarioBattle": {
-    "x": 1160,
-    "y": 250
+    "w": 520,
+    "x": -4170,
+    "y": 380
   },
   "cls_ACleanSoftTissueScenarioDefault": {
     "x": -660,
     "y": 3840
   },
   "cls_ACleanSoftTissueUnit": {
-    "x": 800,
-    "y": -370
+    "w": 520,
+    "x": -1840,
+    "y": -300
   },
   "cls_FBattleActionQueueEntry": {
-    "x": 430,
-    "y": 250
+    "x": -1580,
+    "y": 1130
   },
   "cls_FBattleAtomicEffectSpec": {
     "x": 1160,
@@ -123,17 +130,26 @@
     "x": 60,
     "y": 1690
   },
+  "cls_FTurnBasedEffectEntry": {
+    "x": 920,
+    "y": -500
+  },
+  "cls_FTurnBasedEffectSpecOptions": {
+    "x": 920,
+    "y": -390
+  },
   "cls_FUIListRow": {
     "x": 340,
     "y": 1570
   },
   "cls_FUnitSpineAssetEntry": {
-    "x": 2940,
-    "y": 130
+    "x": -330,
+    "y": 580
   },
   "cls_UCleanSoftTissueAbilitySystemComponent": {
-    "x": 2130,
-    "y": -130
+    "w": 520,
+    "x": -460,
+    "y": -520
   },
   "cls_UCleanSoftTissueBattleActiveSkillGA": {
     "x": 60,
@@ -144,8 +160,8 @@
     "y": 60
   },
   "cls_UCleanSoftTissueBattleAttributeSet": {
-    "x": 60,
-    "y": 430
+    "x": -2340,
+    "y": 1710
   },
   "cls_UCleanSoftTissueBattleBuffComponent": {
     "x": 430,
@@ -172,8 +188,8 @@
     "y": 60
   },
   "cls_UCleanSoftTissueBattleFlowComponent": {
-    "x": 800,
-    "y": 250
+    "x": -2350,
+    "y": 1110
   },
   "cls_UCleanSoftTissueBattleGA": {
     "x": 60,
@@ -220,20 +236,22 @@
     "y": 1600
   },
   "cls_UCleanSoftTissueSpineRegistryAsset": {
-    "x": 2110,
-    "y": 140
+    "x": -330,
+    "y": 310
   },
   "cls_UCleanSoftTissueUISubsystem": {
     "x": -430,
     "y": 1570
   },
   "cls_UCleanSoftTissueUnitAttributeSet": {
-    "x": -840,
-    "y": 1910
+    "w": 520,
+    "x": 260,
+    "y": -500
   },
   "cls_UCleanSoftTissueUnitVisualComponent": {
-    "x": 2110,
-    "y": -770
+    "w": 520,
+    "x": -440,
+    "y": -10
   },
   "enum_EBattleAtomicEffectType": {
     "x": 800,
@@ -292,12 +310,14 @@
     "y": 710
   },
   "enum_ECleanSoftTissueUnitAnimSlot": {
-    "x": -470,
-    "y": 1910
+    "w": 520,
+    "x": 230,
+    "y": 150
   },
   "enum_ECleanSoftTissueUnitFacing": {
-    "x": 3260,
-    "y": -580
+    "w": 520,
+    "x": 240,
+    "y": -30
   },
   "enum_EGMParamType": {
     "x": -400,

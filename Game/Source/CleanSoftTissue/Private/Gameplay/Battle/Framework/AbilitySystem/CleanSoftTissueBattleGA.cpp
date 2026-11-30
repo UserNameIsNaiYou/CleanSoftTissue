@@ -1,8 +1,9 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGA.h"
 
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
@@ -263,19 +264,20 @@ bool UCleanSoftTissueBattleGA::QueueImmediateActionForUnit(ACleanSoftTissueUnit*
 	return TargetBattleComponent->QueueImmediateAction(ActionTag);
 }
 
-//眩晕跳过: 直接向宿主ASC消耗1回合眩晕并发射跳过Cue
+//眩晕跳过: 通过战斗组件消耗1回合眩晕并发射跳过Cue
 bool UCleanSoftTissueBattleGA::TrySkipByStun(bool bRequeueAction, const FGameplayTag& RequeueTagOverride)
 {
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent =
 		OwnerUnit ? OwnerUnit->GetUnitAbilitySystemComponent() : nullptr;
-	if (!AbilitySystemComponent
+	UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent();
+	if (!AbilitySystemComponent || !UnitBattleComponent
 		|| !AbilitySystemComponent->HasMatchingGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned))
 	{
 		return false;
 	}
 
-	AbilitySystemComponent->ConsumeTurnEffectByTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned, 1);
+	UnitBattleComponent->ConsumeTurnEffectByTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned, 1);
 
 	FGameplayCueParameters CueParameters;
 	CueParameters.Instigator = OwnerUnit;
@@ -303,9 +305,9 @@ bool UCleanSoftTissueBattleGA::TickOwnerActionBuffs()
 		return false;
 	}
 
-	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = OwnerUnit->GetUnitAbilitySystemComponent())
+	if (UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent())
 	{
-		AbilitySystemComponent->AdvanceTurnEffects(CleanSoftTissueBattleGameplayTags::BattleTickOwnerAction);
+		UnitBattleComponent->AdvanceTurnEffects(CleanSoftTissueBattleGameplayTags::BattleTickOwnerAction);
 	}
 	return CleanSoftTissueBattleHelper::IsUnitAlive(OwnerUnit);
 }
@@ -502,7 +504,7 @@ void UCleanSoftTissueBattleGA::PlayActionAnimation(ECleanSoftTissueUnitAnimSlot 
 	VisualComponent->OnAnimationEvent.AddUObject(this, &UCleanSoftTissueBattleGA::HandleAnimationEvent);
 	VisualComponent->OnAnimationFinished.AddUObject(this, &UCleanSoftTissueBattleGA::HandleAnimationFinished);
 
-	const bool bPlaying = OwnerUnit->PlaySemanticAnimation(AnimationSlot, false);
+	const bool bPlaying = VisualComponent->PlaySemanticAnimation(AnimationSlot, false);
 	if (!bPlaying)
 	{
 		if (!bHitFrameReached)

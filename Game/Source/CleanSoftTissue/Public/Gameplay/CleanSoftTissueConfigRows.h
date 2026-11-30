@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualTypes.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillTypes.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleTypes.h"
 #include "CleanSoftTissueConfigRows.generated.h"

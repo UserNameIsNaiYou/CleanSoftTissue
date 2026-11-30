@@ -16,16 +16,16 @@
     "note": "跨玩法通用友方角色类, 构造时将视觉组件默认朝向设为 Right."
   },
   "cls_ACleanSoftTissueGameMode": {
-    "constraints": "只做全局启动入口与 Scenario 注册/Tick 驱动, 禁止把具体玩法逻辑, UI 逻辑或战斗结算塞进 GameMode. 属于 Base 层, 禁止反向依赖 Gameplay.",
-    "note": "项目 GameMode 基类. 启动时把 ScenarioClassTable 注册到 UCleanSoftTissueScenarioSubsystem, 进入 StartupScenarioTag 并在 Tick 中驱动当前玩法."
+    "constraints": "只做全局启动入口\n禁止把具体玩法逻辑，UI 逻辑GameMode",
+    "note": "项目 GameMode 基类\n注册所有玩法\n启动初始玩法"
   },
   "cls_ACleanSoftTissuePet": {
     "constraints": "作为跨玩法通用灵宠实体留在 Base 层, 禁止直接依赖战斗组件或战斗数值表. 战斗中作为伴生单位, 不可被敌方单体技能选中, 无独立血条与死亡逻辑.",
     "note": "跨玩法通用灵宠基类, 继承 ACleanSoftTissueUnit, 复用 Spine 视觉管线与通用面板属性集, 可用于战斗伴生和主城展示."
   },
   "cls_ACleanSoftTissuePlayerController": {
-    "constraints": "保持轻量控制器职责(输入与 CheatManager 挂载), 禁止把 UI 状态机或业务数据缓存写进 PlayerController.",
-    "note": "项目玩家控制器基类, 关联 UCleanSoftTissueGMCheatManager 提供控制台/调试入口."
+    "constraints": "禁止把 UI 状态机或业务数据写进 PlayerController",
+    "note": "项目玩家控制器基类\n启用了GM系统"
   },
   "cls_ACleanSoftTissueScenarioBase": {
     "constraints": "属于 Base/Support 层, 禁止直接依赖具体玩法(Battle/Default). 具体玩法必须通过覆写 CanEnter/OnEnter/OnTick/OnExit 与 SetupGMCommands 接入生命周期.",
@@ -40,8 +40,8 @@
     "note": "默认展示玩法, 在主场景生成通用 2D 单位, 绑定正交展示相机并验证 Spine 待机/动作."
   },
   "cls_ACleanSoftTissueUnit": {
-    "constraints": "Base 层跨玩法通用单位核心: 禁止依赖任何 Gameplay/Battle/SpinePlugin 类型. 玩法动作只允许通过 FCleanSoftTissueUnitActionHandler 委托插座挂载, 不得反向持有 BattleComponent. 必须保证无头测试未走 BeginPlay 时 ASC 与 UnitAttributeSet 也已就绪.",
-    "note": "跨玩法 2D 单位抽象基类. 默认挂载 UCleanSoftTissueAbilitySystemComponent, UCleanSoftTissueUnitAttributeSet 与 UCleanSoftTissueUnitVisualComponent, 对外提供 Spine 标签装配, 语义动作, 朝向与通用动作插座."
+    "constraints": "",
+    "note": "跨玩法 2D 单位抽象基类. 默认挂载 UCleanSoftTissueAbilitySystemComponent, UCleanSoftTissueUnitAttributeSet 与 UCleanSoftTissueUnitVisualComponent,"
   },
   "cls_CleanSoftTissueModule": {
     "constraints": "只做模块生命周期入口与基础日志/标签初始化, 禁止放业务逻辑.",
@@ -132,8 +132,8 @@
     "note": "单条 Spine 资源配对结构体, 供 SpineRegistryAsset 映射查找."
   },
   "cls_UCleanSoftTissueAbilitySystemComponent": {
-    "constraints": "属于 Base 层通用 GAS 插座, 禁止直接依赖 Gameplay/Battle 具体类型(如 BattleAttributeSet/BattleFlow). 后续接战斗 UI 三轨(ADR_0006)只能转发通用属性名, Tag 与 GameplayCue 参数, 不感知战斗业务含义.",
-    "note": "ACleanSoftTissueUnit 默认持有的通用 ASC, 目前承载面板属性读取 GetAttributeValue, 战中临时挂载 BattleAttributeSet 与战斗 GA."
+    "constraints": "属于 Base 层通用 GAS 插座, 禁止直接依赖 Gameplay/Battle 具体类型或引入回合制 Buff 追踪状态. 只负责通用属性读取, 外部玩法 ApplyGE 接入与 UI 三轨信号分发(ADR_0006).",
+    "note": "ACleanSoftTissueUnit 默认持有的轻量通用 ASC, 承载基础面板属性读取与属性/Tag/Cue UI 监听绑定."
   },
   "cls_UCleanSoftTissueAssetSetupCommandlet": {
     "constraints": "仅限编辑器 Commandlet 批处理维护 DT_UIList 等权威资产, 禁止被运行时 Gameplay 模块包含.",
@@ -163,17 +163,13 @@
     "constraints": "只允许检查或维护资产配置, 严禁向蓝图生成或注入逻辑节点(遵守 AGENTS.md 蓝图零逻辑硬规则).",
     "note": "编辑器态战斗资产/蓝图配置校验器."
   },
-  "cls_UCleanSoftTissueBattleBuffComponent": {
-    "constraints": "与 BattleComponent 同级挂在参战单位, 禁止在组件内写技能公式. Buff 寿命只走 RoundStart(订阅 Flow)或 OwnerAction(由 GA 调用), 禁用真实秒数定时器; 卸载或死亡时必须清理全部 Infinite GE 句柄.",
-    "note": "独立回合制 Buff 组件, 维护 ActiveBuffs 状态表, 挂载/刷新/叠层 Infinite Stat GE 与状态 Tag, 并驱动 DoT 结算."
-  },
   "cls_UCleanSoftTissueBattleBuffStatGE": {
     "constraints": "必须是永不过期的 Infinite GE, 属性幅度通过 SetByCaller 注入; 严禁改成 Duration/Period 真实秒数计时.",
     "note": "按属性复用的常驻增减益 GE 模板, 免疫战斗暂停与倍速缩放."
   },
   "cls_UCleanSoftTissueBattleComponent": {
-    "constraints": "保持极简 4 成员(BattleFlowComponent, BattleAbilityHandlesByTag, UnitTag, BattleTeam): 禁止重新引入对手/灵宠对等引用或硬编码技能槽位. 所有能力必须通过 BattleSkillTags 统一查 DT_Skill 授技, 不含主角/怪物/灵宠分支.",
-    "note": "挂在参战 Unit 上的战斗桥接组件, 负责初始化双属性集与 Buff 组件, 统一授予/清理本局 GA, 并桥接行动队列入队与完成回传."
+    "constraints": "只维护所属单位的战斗上下文(BattleFlowComponent, BattleAbilityHandlesByTag, TurnTrackedEffects, UnitTag, BattleTeam): 禁止引入对手/灵宠对等引用或硬编码技能槽位. 所有能力必须通过 BattleSkillTags 统一查 DT_Skill 授技.",
+    "note": "挂在参战 Unit 上的战斗桥接组件, 负责初始化双属性集, 授予/清理本局战斗 GA, 追踪战中回合制 GE 与周期 DoT, 并桥接行动队列入队与完成回传."
   },
   "cls_UCleanSoftTissueBattleDamageExec": {
     "constraints": "伤害公式必须保持平滑乘法防御 Attack * Mul * (K / (K + Defense)), 禁止改为减法扣血; 输出必须写入 IncomingDamage 元属性, 不得直接改写 HP.",
@@ -207,10 +203,6 @@
     "constraints": "授予后订阅 Flow->OnBattleRoundChanged 按间隔回合立即插队; 灵宠伤害基数实时读取主人攻击力, 禁止把灵宠当成可受击/可死亡单位.",
     "note": "伴生灵宠主动技能通用 GA, 驱动灵宠周期性出手与原子效果结算."
   },
-  "cls_UCleanSoftTissueBattleSkillSubsystem": {
-    "constraints": "作为 UWorldSubsystem 全局单份缓存 DT_Skill 索引并在 Deinitialize 自动清空(禁止用进程级全局静态可变缓存污染自动化测试). 无状态规则执行, 不持有单位私有运行时状态.",
-    "note": "全局战斗技能子系统, 负责 O(1) 查 DT_Skill, 解析 GA 类, 执行 8 类原子效果, 命中/连击/反击/DoT 结算并派发 GAS 战斗事件."
-  },
   "cls_UCleanSoftTissueCommonLibrary": {
     "constraints": "属于 Base/Support/Library, 只放无业务状态的通用基础工具(文件, 存档, 路径, 剪贴板, 鼠标/地图等), 禁止耦合任何 Gameplay/Battle/UI 业务规则.",
     "note": "跨玩法通用静态函数库, 供 C++, 蓝图与 Lua 调用基础平台工具."
@@ -232,7 +224,7 @@
     "note": "GameInstanceSubsystem 玩法调度中心, 管理 ScenarioTag 注册表, 进退切换与 OnScenarioChanged 广播."
   },
   "cls_UCleanSoftTissueSpineEventBridge": {
-    "constraints": "仅限 Private/Base/Core/Unit/Component/ 内部包含, 严禁暴露进 Public/ 头文件, 以隔离 SpinePlugin 动态委托类型对上层的编译污染.",
+    "constraints": "仅限 Private/Base/Core/Unit/Visual/ 内部包含, 严禁暴露进 Public/ 头文件, 以隔离 SpinePlugin 动态委托类型对上层的编译污染.",
     "note": "私有动态委托桥接对象, 把 Spine 动画结束与内嵌事件(如 show)转成纯 FName 语义通知."
   },
   "cls_UCleanSoftTissueSpineRegistryAsset": {
@@ -323,18 +315,6 @@
     "constraints": "PublicDependencyModuleNames 禁止引入 UnLua/Lua, 编辑器模块仅限 Target.bBuildEditor 下挂载; include 一律基于 Public/ 根路径.",
     "note": "CleanSoftTissue 模块依赖配置, 定义 GAS, SpinePlugin 等公共依赖与 UnLua/Lua 等私有依赖."
   },
-  "file_Private_Z_Tests_CleanSoftTissueBattleActionQueueTests_cpp": {
-    "constraints": "仅覆盖 C++ 核心队列机制验证; 按 AGENTS.md 约定, AI 交付不主动新写或运行自动化测试, 改动关联结构时仅确保编译兼容.",
-    "note": "战斗行动队列排序, 速度路程与立即插队行为测试文件."
-  },
-  "file_Private_Z_Tests_CleanSoftTissueBattleFlowTests_cpp": {
-    "constraints": "保持无头测试无 UI/Spine 资产强依赖; 修改 BattleUnitData/BattleFlow 接口时注意兼容编译.",
-    "note": "战斗流程组件生命周期与 1v1/2v1/2v2 闭环测试文件."
-  },
-  "file_Private_Z_Tests_CleanSoftTissueBattleSkillExecutorTests_cpp": {
-    "constraints": "测试世界结束后由 SkillSubsystem::Deinitialize 自动清理状态, 测试代码不得残留进程级静态脏数据.",
-    "note": "技能子系统查表, 原子效果与 Buff/DoT 结算测试文件."
-  },
   "lua_Lua_MainEntry_lua": {
     "constraints": "只做 UnLua 初始化与日志打印, 禁止在 MainEntry 恢复旧 dispatcher 或塞入游戏玩法调度.",
     "note": "UnLua 启动入口脚本, 玩法调度已全部收归 C++ ScenarioSubsystem."
@@ -386,9 +366,5 @@
   "ns_CleanSoftTissueBattleGameplayTags": {
     "constraints": "原生 GameplayTag 唯一声明点; 技能/单位/事件标签禁止恢复冗余 Myself./Enemy. 技能前缀. 新增 Tag 须同步检查 DefaultGameplayTags.ini.",
     "note": "战斗模块原生 GameplayTag 定义命名空间, 涵盖单位身份, 技能根分类, GAS 战斗事件, 状态, 属性与 SetByCaller 数据标签."
-  },
-  "ns_CleanSoftTissueBattleHelper": {
-    "constraints": "只放无状态纯辅助函数(如阵营与下标换算), 禁止引入状态缓存或 UObject 依赖.",
-    "note": "战斗纯工具函数命名空间."
   }
 }

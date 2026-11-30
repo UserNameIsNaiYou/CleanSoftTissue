@@ -13,7 +13,7 @@
 #include "Base/Core/Unit/Character/CleanSoftTissueEnemyCharacter.h"
 #include "Base/Core/Unit/Character/CleanSoftTissueFriendlyCharacter.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Core/Unit/Pet/CleanSoftTissuePet.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Blueprint/UserWidget.h"
@@ -166,11 +166,12 @@ namespace
 			return false;
 		}
 		ACleanSoftTissueUnit* UnitDefault = Cast<ACleanSoftTissueUnit>(Blueprint->GeneratedClass->GetDefaultObject());
-		if (!UnitDefault)
+		UCleanSoftTissueUnitVisualComponent* VisualDefault = UnitDefault ? UnitDefault->GetVisualComponent() : nullptr;
+		if (!VisualDefault)
 		{
 			return false;
 		}
-		UnitDefault->SpineRegistry = RegistryAsset;
+		VisualDefault->SpineRegistry = RegistryAsset;
 		UnitDefault->PostEditChange();
 		FKismetEditorUtilities::CompileBlueprint(Blueprint, EBlueprintCompileOptions::None);
 		return Blueprint->Status != BS_Error;
@@ -503,9 +504,9 @@ namespace
 			}
 		}
 
-		const ECleanSoftTissueUnitFacing BeforeFacing = Unit->GetFacing();
+		const ECleanSoftTissueUnitFacing BeforeFacing = Visual->GetFacing();
 		Scenario->FlipShowcaseFacing();
-		const ECleanSoftTissueUnitFacing AfterFacing = Unit->GetFacing();
+		const ECleanSoftTissueUnitFacing AfterFacing = Visual->GetFacing();
 
 		Scenario->OnExit(TEXT("SmokeComplete"));
 		TeardownSmokeWorld(TestWorld);

@@ -1,6 +1,6 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleDamageExec.h"
 
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"

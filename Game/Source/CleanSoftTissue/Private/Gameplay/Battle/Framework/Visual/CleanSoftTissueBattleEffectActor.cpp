@@ -1,7 +1,7 @@
 #include "Gameplay/Battle/Framework/Visual/CleanSoftTissueBattleEffectActor.h"
 
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Components/SceneComponent.h"

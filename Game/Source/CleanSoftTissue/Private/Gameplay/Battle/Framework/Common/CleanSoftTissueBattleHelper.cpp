@@ -3,9 +3,9 @@
 #include "Abilities/GameplayAbilityTypes.h"
 #include "AbilitySystemComponent.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitVisualComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Engine/DataTable.h"
 #include "GameplayEffect.h"
@@ -159,14 +159,16 @@ namespace
 		return PeriodicSpec;
 	}
 
-	//统一把原子效果或Lua脚本传入的Buff/控制/DoT落地到目标ASC回合跟踪栈上
+	//统一把原子效果或Lua脚本传入的Buff/控制/DoT落地到目标战斗组件的回合跟踪栈上
 	bool ApplyTurnEffectFromSpec(ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
 		const FBattleAtomicEffectSpec& EffectSpec, double ScaledDotAmount)
 	{
 		using namespace CleanSoftTissueBattleGameplayTags;
 		UCleanSoftTissueAbilitySystemComponent* TargetAsc =
 			TargetUnit ? TargetUnit->GetUnitAbilitySystemComponent() : nullptr;
-		if (!TargetAsc || !TargetAsc->GetSet<UCleanSoftTissueBattleAttributeSet>())
+		UCleanSoftTissueBattleComponent* TargetBattleComponent =
+			TargetUnit ? TargetUnit->FindComponentByClass<UCleanSoftTissueBattleComponent>() : nullptr;
+		if (!TargetAsc || !TargetBattleComponent || !TargetAsc->GetSet<UCleanSoftTissueBattleAttributeSet>())
 		{
 			return false;
 		}
@@ -233,7 +235,8 @@ namespace
 			}
 		}
 
-		const FActiveGameplayEffectHandle AppliedHandle = TargetAsc->ApplyOrRefreshTurnGameplayEffect(BuffSpecHandle, Options);
+		const FActiveGameplayEffectHandle AppliedHandle =
+			TargetBattleComponent->ApplyOrRefreshTurnGameplayEffect(BuffSpecHandle, Options);
 		if (AppliedHandle.IsValid() && EffectSpec.StateTag == BattleStateStunned)
 		{
 			EmitBattleCue(TargetAsc, GameplayCueBattleStun, CasterUnit, 0.0f);
@@ -305,7 +308,7 @@ namespace
 		{
 			return;
 		}
-		TargetUnit->PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot::Hit, false);
+		VisualComponent->PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot::Hit, false);
 	}
 
 	//结算吸血

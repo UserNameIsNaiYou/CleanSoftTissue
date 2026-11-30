@@ -25,22 +25,20 @@ nodes:
   lua_Lua_gameplay_battle_skills_hero_zhanxian_ult_lua: YES
   # --- Private/Base/Core/Unit/Component ---
   cls_UCleanSoftTissueSpineEventBridge: YES
-  # --- Private/Z_Tests ---
-  file_Private_Z_Tests_CleanSoftTissueBattleActionQueueTests_cpp: YES
-  file_Private_Z_Tests_CleanSoftTissueBattleFlowTests_cpp: YES
-  file_Private_Z_Tests_CleanSoftTissueBattleSkillExecutorTests_cpp: YES
   # --- Public ---
   cls_CleanSoftTissueModule: YES
   # --- Public/Base/Core ---
-  cls_ACleanSoftTissueGameMode: YES
-  cls_ACleanSoftTissuePlayerController: YES
+  cls_ACleanSoftTissueGameMode: NO
+  cls_ACleanSoftTissuePlayerController: NO
   # --- Public/Base/Core/Unit ---
-  cls_ACleanSoftTissueUnit: YES
+  cls_ACleanSoftTissueUnit: NO
   # --- Public/Base/Core/Unit/Character ---
   cls_ACleanSoftTissueCharacter: YES
   cls_ACleanSoftTissueEnemyCharacter: YES
   cls_ACleanSoftTissueFriendlyCharacter: YES
   # --- Public/Base/Core/Unit/Component ---
+  cls_FTurnBasedEffectEntry: NO
+  cls_FTurnBasedEffectSpecOptions: NO
   cls_UCleanSoftTissueAbilitySystemComponent: YES
   cls_UCleanSoftTissueUnitAttributeSet: YES
   cls_UCleanSoftTissueUnitVisualComponent: YES
@@ -106,7 +104,6 @@ nodes:
   cls_FBattleTeamData: YES
   cls_FBattleUnitData: YES
   cls_FStartBattleData: YES
-  cls_UCleanSoftTissueBattleSkillSubsystem: YES
   enum_EBattleAtomicEffectType: YES
   enum_EBattleBuffRefreshPolicy: YES
   enum_EBattleBuffTickTiming: YES
@@ -118,9 +115,7 @@ nodes:
   enum_EBattleSkillCategory: YES
   enum_EBattleTeam: YES
   enum_EBattleTriggerTiming: YES
-  ns_CleanSoftTissueBattleHelper: YES
   # --- Public/Gameplay/Battle/Framework/Component ---
-  cls_UCleanSoftTissueBattleBuffComponent: YES
   cls_UCleanSoftTissueBattleComponent: YES
   # --- Public/Gameplay/Battle/Framework/Visual ---
   cls_ACleanSoftTissueBattleEffectActor: YES

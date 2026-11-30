@@ -1,7 +1,7 @@
 #include "Gameplay/Battle/Abilities/CleanSoftTissueBattlePetActionGA.h"
 
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"

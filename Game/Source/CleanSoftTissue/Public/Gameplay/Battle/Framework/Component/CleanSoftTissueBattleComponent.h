@@ -1,8 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AttributeSet.h"
 #include "Components/ActorComponent.h"
 #include "GameplayAbilitySpecHandle.h"
+#include "GameplayEffect.h"
+#include "GameplayEffectTypes.h"
 #include "GameplayTagContainer.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleTypes.h"
 #include "CleanSoftTissueBattleComponent.generated.h"
@@ -11,7 +14,74 @@ class ACleanSoftTissueUnit;
 class UCleanSoftTissueAbilitySystemComponent;
 class UCleanSoftTissueBattleFlowComponent;
 
-//战斗组件: Unit通用ASC的战斗GA扩展与BattleFlowComponent队列交互桥
+//应用回合制GE的可选控制参数(周期时机, 持续回合, 续期策略与周期DoT结算配置)
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FTurnBasedEffectSpecOptions
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FGameplayTag TickPhaseTag;
+
+	UPROPERTY()
+	int32 DurationTurns = 0;
+
+	UPROPERTY()
+	bool bRefreshDuration = true;
+
+	UPROPERTY()
+	bool bExtendDurationIfPresent = false;
+
+	UPROPERTY()
+	bool bIgnoreIfPresent = false;
+
+	UPROPERTY()
+	FGameplayEffectSpecHandle PeriodicEffectSpecHandle;
+
+	UPROPERTY()
+	FGameplayTag PeriodicCueTag;
+
+	UPROPERTY()
+	FGameplayTagContainer PeriodicCueSourceTags;
+
+	UPROPERTY()
+	TArray<FGameplayAttribute> PeriodicCueDeltaAttributes;
+};
+
+//挂在BattleComponent上的回合制GE跟踪条目: GAS持有实际属性修改与Tag状态, 此结构只记剩余回合与周期执行Spec
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FTurnBasedEffectEntry
+{
+	GENERATED_BODY()
+
+	FActiveGameplayEffectHandle ActiveHandle;
+
+	UPROPERTY()
+	TObjectPtr<const UGameplayEffect> EffectDefinition = nullptr;
+
+	UPROPERTY()
+	FGameplayTagContainer GrantedTags;
+
+	UPROPERTY()
+	FGameplayTag TickPhaseTag;
+
+	UPROPERTY()
+	int32 RemainingTurns = 0;
+
+	UPROPERTY()
+	FGameplayEffectSpecHandle PeriodicEffectSpecHandle;
+
+	UPROPERTY()
+	FGameplayTag PeriodicCueTag;
+
+	UPROPERTY()
+	FGameplayTagContainer PeriodicCueSourceTags;
+
+	UPROPERTY()
+	TArray<FGameplayAttribute> PeriodicCueDeltaAttributes;
+};
+
+//战斗组件: 负责战中动态属性集, 战斗GA授予与清理, 回合制GE追踪及BattleFlowComponent队列交互
 UCLASS(ClassGroup = (Battle))
 class CLEANSOFTTISSUE_API UCleanSoftTissueBattleComponent : public UActorComponent
 {
@@ -21,13 +91,13 @@ public:
 
 	UCleanSoftTissueBattleComponent();
 
-	//销毁前解绑宿主动作委托, 卸载本局战斗GA并移除战中动态属性集
+	//销毁前卸载本局战斗GA, 回合制GE与战中动态属性集
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	//组件直接销毁(含未BeginPlay的无头场景)时执行同样的幂等清理
 	virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
 
-	//初始化战斗阵营, 单位身份标签, 双属性集数值, 独立Buff组件并按BattleSkillTags统一授技
+	//初始化战斗阵营, 单位身份标签, 双属性集数值并按BattleSkillTags统一授技
 	bool InitializeBattleUnit(EBattleTeam InBattleTeam, const FGameplayTag& InUnitTag,
 		const FBattleUnitData& InUnitData, UCleanSoftTissueBattleFlowComponent* InBattleFlowComponent);
 
@@ -42,6 +112,23 @@ public:
 
 	//按SkillTag以O(1)查找句柄并通过宿主ASC激活对应战斗GA
 	UFUNCTION(BlueprintCallable, Category = "Battle|Ability") bool TryActivateBattleAbilityByTag(const FGameplayTag& ActionTag);
+
+	//向宿主ASC应用受回合数控制的GE并按Options处理叠加, 续期或周期结算
+	FActiveGameplayEffectHandle ApplyOrRefreshTurnGameplayEffect(
+		const FGameplayEffectSpecHandle& EffectSpecHandle,
+		const FTurnBasedEffectSpecOptions& Options);
+
+	//推进指定TickPhaseTag下的全部回合制GE: 触发周期Effect并扣减剩余回合, 到期后从GAS移除
+	void AdvanceTurnEffects(const FGameplayTag& TickPhaseTag);
+
+	//按授予Tag消耗指定回合数(例如眩晕跳过出手后消耗1回合), 返回是否成功找到并消耗
+	bool ConsumeTurnEffectByTag(const FGameplayTag& GrantedTag, int32 TurnsToConsume = 1);
+
+	//查询持有指定GrantedTag的回合制GE剩余回合数(永久返回-1, 不存在返回0)
+	int32 GetRemainingTurnsByTag(const FGameplayTag& GrantedTag) const;
+
+	//清理全部受跟踪的回合制GE并从GAS移除对应ActiveEffect
+	void ClearAllTurnEffects();
 
 	//按宿主当前速度把指定ActionTag排入战斗流程行动队列
 	UFUNCTION(BlueprintCallable, Category = "Battle|Queue") bool QueueActionBySpeed(const FGameplayTag& ActionTag);
@@ -69,14 +156,43 @@ public:
 
 private:
 
-	//幂等回收宿主动作委托, 本局战斗GA与战中动态属性集
+	//幂等回收本局战斗GA, 回合制GE与战中动态属性集
 	void CleanupBattleState();
 
 	//确保宿主ASC上的Unit面板属性集与Battle动态属性集就绪并写入初始数值
 	bool InitializeUnitAndBattleAttributes(const FBattleAttributeValues& Attributes);
 
+	//确保已向宿主ASC注册ActiveGameplayEffect移除监听, 用于驱散或外部移除时同步清理条目
+	void EnsureRemovedDelegateBound(UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent);
+
+	//解绑ActiveGameplayEffect移除监听
+	void UnbindRemovedDelegate();
+
+	//当GAS移除任意ActiveGameplayEffect时回收对应的回合追踪条目
+	void HandleActiveGameplayEffectRemoved(const FActiveGameplayEffect& RemovedEffect);
+
+	//触发单个回合制GE的周期Effect并按需发射表现Cue
+	void TriggerPeriodicEffectForEntry(const FTurnBasedEffectEntry& Entry);
+
+	//按EffectDefinition或GrantedTags查找已激活的回合追踪条目索引
+	int32 FindExistingTurnEntryIndex(const FGameplayEffectSpec& EffectSpec) const;
+
+	//按ActiveHandle查找回合追踪条目索引
+	int32 FindTurnEntryIndexByHandle(const FActiveGameplayEffectHandle& ActiveHandle) const;
+
+	//提取Spec授予的Tag集合(Definition授予与Spec动态授予合并)
+	static FGameplayTagContainer CollectGrantedTagsFromSpec(const FGameplayEffectSpec& EffectSpec);
+
+	//判断已跟踪条目与新Spec是否指向同一类状态或同一Buff定义
+	static bool DoesEntryMatchSpec(const FTurnBasedEffectEntry& Entry, const FGameplayEffectSpec& EffectSpec,
+		const FGameplayTagContainer& SpecGrantedTags);
+
 	UPROPERTY() TWeakObjectPtr<UCleanSoftTissueBattleFlowComponent> BattleFlowComponent; //所属战斗流程弱引用
 	TMap<FGameplayTag, FGameplayAbilitySpecHandle> BattleAbilityHandlesByTag; //SkillTag到GA句柄的O(1)索引
+	UPROPERTY(Transient) TArray<FTurnBasedEffectEntry> TurnTrackedEffects; //战中受回合数控制的GE追踪表
+	TWeakObjectPtr<UCleanSoftTissueAbilitySystemComponent> BoundRemovedAsc; //已绑定移除委托的ASC弱引用
+	FDelegateHandle EffectRemovedDelegateHandle; //ActiveGameplayEffect移除委托句柄
 	FGameplayTag UnitTag; //本单位在Flow中的身份标签
 	EBattleTeam BattleTeam = EBattleTeam::Invalid; //所属战斗阵营
+	bool bClearingTurnEffects = false; //防止批量清空时移除回调重入修改数组
 };

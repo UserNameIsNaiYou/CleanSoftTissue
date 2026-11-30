@@ -1,7 +1,7 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 
 #include "AbilitySystemComponent.h"
-#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
+#include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "GameplayEffectExtension.h"
 
