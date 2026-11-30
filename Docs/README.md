@@ -39,17 +39,24 @@
 | `Docs/Decisions/ADR_0003_AI过程产物不入库.md` | 人 + AI | 已定 | 过程产物移出版本控制, 仅白名单放行三处声明式配置与 `Docs/` 定稿文档 |
 | `Docs/Decisions/ADR_0004_战斗实时演算与原子效果降熵架构.md` | 人 + AI | 已定 | 单路径实时步进演算, 保留速度路程队列, 不可选中伴生灵宠, 原子效果原语+3通用GE回合制Buff/DoT, 四表正交归一 |
 | `Docs/Decisions/ADR_0005_战斗组件瘦身与全GA数据Lua混合架构.md` | 人 + AI | 已定 | 双属性集分层, BattleComponent 极简 4 成员, 全局单份 SkillSubsystem + 独立 BuffComponent, 全能力统一入池与 GA 自入队 (满能大招立即插队), 单表 DT_Skill + BattleGA 基类 UnLua 轻桥 |
+| `Docs/Decisions/ADR_0006_战斗UI三轨GAS解耦与表现回传.md` | 人 + AI | 已定 | 放弃单一 Feedback 聚合结构体, 改用 GAS 标准三轨 (属性委托 + Tag 事件 + 原生 GameplayCue) 经通用 ASC 薄转发给 UI |
 
-## 5. 架构看板工具 (`Docs/Architecture/` 保持纯净, 只放工具与权限数据)
+## 5. 架构看板与规则工作台
+
+> `Docs/Architecture/` 只放架构看板工具与权限数据; `Docs/Rules/` 只放 `AGENTS.md` 可视化规则工作台工具.
 
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
 | `Docs/Architecture/prototype_permissions.yaml` | AI + 工具 | 生效 | 源码文件改动权限唯一真源 (YES / ASK / NO) |
 | `Docs/Architecture/ArchitectureBoard.html` | 人 | 自动生成 | 架构看板; 由 `architecture_board.py` 刷新, 不手改 |
-| `Docs/Architecture/architecture_board.py` | 人 | 生效 | 看板生成与实时服务 (`--serve`) |
+| `Docs/Architecture/architecture_board.py` | 人 | 生效 | 看板生成与实时服务 (`--serve`, 默认端口 8765) |
 | `Docs/Architecture/prototype_layout.json` | 工具 | 自动生成 | 看板布局真源 |
-| `Docs/Architecture/prototype_member_notes.json` | 工具 | 自动生成 | 节点备注 |
+| `Docs/Architecture/prototype_notes.json` | 工具 | 自动生成 | 类架构备注与设计约束 |
+| `Docs/Architecture/prototype_edges.json` | 工具 | 自动生成 | 用户手动连线关系 |
 | `Docs/Architecture/prototype_visibility.json` | 工具 | 自动生成 | 节点显隐 |
+| `Docs/Rules/OpenRulesBoard.bat` | 人 | 生效 | 一键启动 `AGENTS.md` 本地可视化规则工作台 |
+| `Docs/Rules/rules_board.py` | 人 | 生效 | 规则工作台生成与实时服务 (`--serve`, 默认端口 8766) |
+| `Docs/Rules/RulesBoard.html` | 人 | 自动生成 | `AGENTS.md` 离线浏览页; 由 `rules_board.py` 刷新, 不手改 |
 
 ## 6. 方案与拷问定稿 (`Docs/grill-me/`)
 
@@ -57,6 +64,7 @@
 
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
+| `Docs/grill-me/Plan_M1M2_BattlePlayableClosure.md` | 人 + AI | 生效 | M1~M2 战斗可玩闭环与机制全亮方案: 舞台接线, 死亡定格, GAS 三轨 UI 反馈, 主角 Lua 大招与 3 档演示怪 |
 | `Docs/grill-me/Plan_BattleComponentAndGASRefactor.md` | 人 + AI | 生效 | BattleComponent 瘦身, 双属性集分层, 全 GA 自主入队与单表 DT_Skill + UnLua 轻桥混合重构方案 |
 | `Docs/grill-me/Plan_BattleSystemArchitectureRefactor.md` | 人 + AI | 进行中 | 战斗系统架构降熵, 单机实时演算, 2v1/2v2 伴生灵宠, 四表归一与分期实施蓝图 |
 | `Docs/grill-me/Plan_UnitAbilityAndPetBattleDecoupling.md` | 人 | 历史方案 | Unit 技能容器与灵宠战斗解耦方案 |

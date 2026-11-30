@@ -1,24 +1,81 @@
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
+#include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 namespace
 {
 	constexpr float BattleTimeEpsilon = 0.0001f; //剩余时间比较时能接受的误差
+	const TCHAR* DefaultSpineRegistryPath = TEXT("/Game/Data/DA_BattleSpineRegistry.DA_BattleSpineRegistry"); //默认骨骼总表路径
+	const TCHAR* StageBackdropMeshPath = TEXT("/Engine/BasicShapes/Plane.Plane"); //舞台背景面片网格
+	const TCHAR* StageBackdropMaterialPath = TEXT("/Game/Maps/Test/Shared/Scene/M_BattleQuad.M_BattleQuad"); //舞台背景Unlit材质
+	const TCHAR* StageBackdropTexturePath = TEXT("/Game/Art/ui/ui_bg_qianli.ui_bg_qianli"); //水墨千里江山背景纹理
+	const FName StageBackdropTextureParam(TEXT("QuadTex")); //M_BattleQuad的纹理参数名
+	constexpr float StageBackdropDepthY = -180.0f; //背景板位于角色身后, 避免遮挡Spine2D实体
+	constexpr float StageBackdropHeightScale = 7.5f; //100cm基准平面放大至750cm高, 覆盖16:9正交视口
+	constexpr float StageBackdropWidthScale = 13.5f; //100cm基准平面放大至1350cm宽, 覆盖超宽视口
 
-	//判断队列优先级
+	//判断队列优先级: 剩余时间优先, 同时间立即插队优先于普通到期, 同为立即插队死亡最优先, 其余按入队序号
 	bool IsHigherPriorityEntry(const FBattleActionQueueEntry& Candidate, const FBattleActionQueueEntry& Reference)
 	{
 		if (FMath::Abs(Candidate.RemainingTime - Reference.RemainingTime) > BattleTimeEpsilon)
 		{
 			return Candidate.RemainingTime < Reference.RemainingTime;
 		}
+		if (Candidate.bImmediate != Reference.bImmediate)
+		{
+			return Candidate.bImmediate;
+		}
+		if (Candidate.bImmediate && Reference.bImmediate)
+		{
+			const bool bCandidateDeath = CleanSoftTissueBattleGameplayTags::IsDeathTag(Candidate.ActionTag);
+			const bool bReferenceDeath = CleanSoftTissueBattleGameplayTags::IsDeathTag(Reference.ActionTag);
+			if (bCandidateDeath != bReferenceDeath)
+			{
+				return bCandidateDeath;
+			}
+		}
 		return Candidate.Sequence < Reference.Sequence;
+	}
+
+	//按单位标签解析2D舞台默认站位
+	FVector ResolveUnitStageLocation(const FGameplayTag& UnitTag)
+	{
+		using namespace CleanSoftTissueBattleGameplayTags;
+		if (UnitTag == BattleUnitMyselfCharacter)
+		{
+			return CleanSoftTissueBattleRule::MyselfCharacterSlotLocation;
+		}
+		if (UnitTag == BattleUnitMyselfPet)
+		{
+			return CleanSoftTissueBattleRule::MyselfPetSlotLocation;
+		}
+		if (UnitTag == BattleUnitEnemyCharacter)
+		{
+			return CleanSoftTissueBattleRule::EnemyCharacterSlotLocation;
+		}
+		if (UnitTag == BattleUnitEnemyPet)
+		{
+			return CleanSoftTissueBattleRule::EnemyPetSlotLocation;
+		}
+		const bool bEnemySide = UnitTag.MatchesTag(BattleUnitEnemyRoot);
+		const bool bPet = IsPetUnitTag(UnitTag);
+		if (bEnemySide)
+		{
+			return bPet ? CleanSoftTissueBattleRule::EnemyPetSlotLocation : CleanSoftTissueBattleRule::EnemyCharacterSlotLocation;
+		}
+		return bPet ? CleanSoftTissueBattleRule::MyselfPetSlotLocation : CleanSoftTissueBattleRule::MyselfCharacterSlotLocation;
 	}
 }
 
@@ -37,6 +94,7 @@ void UCleanSoftTissueBattleFlowComponent::BeginPlay()
 
 void UCleanSoftTissueBattleFlowComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	ClearBattleStage();
 	ShutdownStage();
 	Super::EndPlay(EndPlayReason);
 }
@@ -44,16 +102,29 @@ void UCleanSoftTissueBattleFlowComponent::EndPlay(const EEndPlayReason::Type End
 void UCleanSoftTissueBattleFlowComponent::InitializeStage()
 {
 	SpawnStageCamera();
+	SpawnStageBackdrop();
 	TryBindStageCamera();
 }
 
 void UCleanSoftTissueBattleFlowComponent::ShutdownStage()
 {
+	if (IsValid(StageBackdropActor))
+	{
+		StageBackdropActor->Destroy();
+	}
+	StageBackdropActor = nullptr;
+
 	if (IsValid(StageCamera))
 	{
 		StageCamera->Destroy();
 	}
 	StageCamera = nullptr;
+}
+
+//销毁场上单位并重置运行状态, 供离场或显式清场调用
+void UCleanSoftTissueBattleFlowComponent::ClearBattleStage()
+{
+	ClearPreviousBattle();
 }
 
 void UCleanSoftTissueBattleFlowComponent::SpawnStageCamera()
@@ -86,6 +157,73 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageCamera()
 	}
 }
 
+//在2D单位身后生成水墨背景板, 避免纯空世界黑底并让Spine角色位于背景与HUD之间
+void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
+{
+	if (IsValid(StageBackdropActor))
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	UStaticMesh* PlaneMesh = LoadObject<UStaticMesh>(nullptr, StageBackdropMeshPath);
+	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, StageBackdropMaterialPath);
+	UTexture2D* BackdropTexture = LoadObject<UTexture2D>(nullptr, StageBackdropTexturePath);
+	if (!PlaneMesh || !BaseMaterial || !BackdropTexture)
+	{
+		print(Battle, Warning, TEXT("UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop missing backdrop asset"));
+		return;
+	}
+
+	//让Plane局部+Z法线朝+Y正对相机, +X(贴图上方)朝+Z, +Y(贴图右方)朝+X
+	const FVector BackdropLocation(
+		CleanSoftTissueBattleRule::StageCameraLocation.X,
+		StageBackdropDepthY,
+		CleanSoftTissueBattleRule::StageCameraLocation.Z);
+	const FRotator BackdropRotation = FMatrix(
+		FVector(0.0, 0.0, 1.0),
+		FVector(1.0, 0.0, 0.0),
+		FVector(0.0, 1.0, 0.0),
+		FVector::ZeroVector).Rotator();
+
+	FActorSpawnParameters SpawnParameters;
+	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	SpawnParameters.ObjectFlags |= RF_Transient;
+	AActor* BackdropActor = World->SpawnActor<AActor>(AActor::StaticClass(), BackdropLocation, BackdropRotation, SpawnParameters);
+	if (!BackdropActor)
+	{
+		print(Battle, Warning, TEXT("UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop spawn failed"));
+		return;
+	}
+
+	UStaticMeshComponent* MeshComponent = NewObject<UStaticMeshComponent>(BackdropActor, TEXT("StageBackdropMesh"));
+	if (!MeshComponent)
+	{
+		BackdropActor->Destroy();
+		return;
+	}
+
+	MeshComponent->SetStaticMesh(PlaneMesh);
+	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	MeshComponent->SetCastShadow(false);
+	MeshComponent->SetRelativeScale3D(FVector(StageBackdropHeightScale, StageBackdropWidthScale, 1.0f));
+	BackdropActor->SetRootComponent(MeshComponent);
+	BackdropActor->AddInstanceComponent(MeshComponent);
+	MeshComponent->RegisterComponent();
+
+	if (UMaterialInstanceDynamic* DynamicMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, MeshComponent))
+	{
+		DynamicMaterial->SetTextureParameterValue(StageBackdropTextureParam, BackdropTexture);
+		MeshComponent->SetMaterial(0, DynamicMaterial);
+	}
+	StageBackdropActor = BackdropActor;
+}
+
 bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
 {
 	UWorld* World = GetWorld();
@@ -106,7 +244,7 @@ bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
 }
 //摄像机逻辑
 
-//GameplayTag-->类,未配置时向上回退
+//GameplayTag-->类,未配置时先沿父级回退再按单位角色兜底默认C++类
 TSubclassOf<ACleanSoftTissueUnit> UCleanSoftTissueBattleFlowComponent::ResolveBattleUnitClass(const FGameplayTag& UnitTag) const
 {
 	FGameplayTag CurrentTag = UnitTag;
@@ -120,6 +258,19 @@ TSubclassOf<ACleanSoftTissueUnit> UCleanSoftTissueBattleFlowComponent::ResolveBa
 			}
 		}
 		CurrentTag = CurrentTag.RequestDirectParent();
+	}
+
+	if (CleanSoftTissueBattleGameplayTags::IsPetUnitTag(UnitTag))
+	{
+		return CleanSoftTissueBattleRule::GetDefaultPetUnitClass();
+	}
+	if (UnitTag.MatchesTag(CleanSoftTissueBattleGameplayTags::BattleUnitEnemyRoot))
+	{
+		return CleanSoftTissueBattleRule::GetDefaultEnemyUnitClass();
+	}
+	if (UnitTag.MatchesTag(CleanSoftTissueBattleGameplayTags::BattleUnitMyselfRoot))
+	{
+		return CleanSoftTissueBattleRule::GetDefaultFriendlyUnitClass();
 	}
 	return nullptr;
 }
@@ -252,6 +403,7 @@ bool UCleanSoftTissueBattleFlowComponent::AddActionQueue(EBattleTeam BattleTeam,
 	QueueEntry.RemainingTime = RemainingTime;
 	QueueEntry.ActionSpeed = bImmediately ? 0.0f : ActionSpeed;
 	QueueEntry.Sequence = NextQueueSequence++;
+	QueueEntry.bImmediate = bImmediately;
 	ActionQueue.Add(QueueEntry);
 	return true;
 }
@@ -295,6 +447,14 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 		return false;
 	}
 
+	//先对既有队列条目扣除本次推进时间, 避免后面回合广播新插队的行动被误扣时间
+	for (int32 QueueIndex = 0; QueueIndex < ActionQueue.Num(); ++QueueIndex)
+	{
+		ActionQueue[QueueIndex].RemainingTime = (QueueIndex == NextActionIndex)
+			? 0.0f
+			: FMath::Max(0.0f, ActionQueue[QueueIndex].RemainingTime - ActionTime);
+	}
+
 	//跨过回合边界时推进回合并广播回合事件, 由各单位自主处理Buff/DoT与灵宠入队
 	CurrentDistance += ActionDistance;
 	bool bRoundAdvanced = false;
@@ -316,12 +476,14 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 		}
 	}
 
-	//更新其他条目的剩余时间
-	for (int32 QueueIndex = 0; QueueIndex < ActionQueue.Num(); ++QueueIndex)
+	//回合广播可能通过Buff/DoT或灵宠插入立即行动, 重新选出最高优先级条目
+	if (bRoundAdvanced)
 	{
-		if (QueueIndex != NextActionIndex)
+		if (!FindNextAction(NextActionIndex))
 		{
-			ActionQueue[QueueIndex].RemainingTime = FMath::Max(0.0f, ActionQueue[QueueIndex].RemainingTime - ActionTime);
+			print(Battle, Error, TEXT("UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue action queue empty after round broadcast"));
+			ReturnBattleResult(EBattleEndReason::Error, EBattleTeam::Invalid);
+			return false;
 		}
 	}
 
@@ -415,7 +577,7 @@ void UCleanSoftTissueBattleFlowComponent::BattleActionFinished(EBattleTeam Battl
 	ExecuteNextActionQueue();
 }
 
-//结算并广播战斗结果, 场上单位保留供死亡动作定格展示
+//结算并广播战斗结果, 场上单位保留供死亡动作定格展示(下次开战或离场时由ClearBattleStage清理)
 void UCleanSoftTissueBattleFlowComponent::ReturnBattleResult(EBattleEndReason Reason, EBattleTeam Winner)
 {
 	FBattleResult BattleResult;
@@ -427,7 +589,11 @@ void UCleanSoftTissueBattleFlowComponent::ReturnBattleResult(EBattleEndReason Re
 		TEXT("UCleanSoftTissueBattleFlowComponent::ReturnBattleResult reason=%d winner=%d round=%d maxRound=%d"),
 		static_cast<int32>(Reason), static_cast<int32>(Winner), BattleResult.EndRound, BattleResult.MaxRound);
 
-	ClearPreviousBattle();
+	bBattleStart = false;
+	ActionQueue.Reset();
+	CurrentActiveActionTag = FGameplayTag();
+	CurrentActiveUnit = nullptr;
+	CurrentActiveBattleTeam = EBattleTeam::Invalid;
 
 	OnBattleResultReturned.Broadcast(BattleResult);
 }
@@ -479,7 +645,8 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 				return false;
 			}
 
-			ACleanSoftTissueUnit* SpawnedUnit = World->SpawnActor<ACleanSoftTissueUnit>(BattleUnitClass, SpawnParameters);
+			const FTransform SpawnTransform(FRotator::ZeroRotator, ResolveUnitStageLocation(UnitTag));
+			ACleanSoftTissueUnit* SpawnedUnit = World->SpawnActor<ACleanSoftTissueUnit>(BattleUnitClass, SpawnTransform, SpawnParameters);
 			if (!SpawnedUnit)
 			{
 				print(Battle, Error, TEXT("UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits spawn failed tag=%s"), *UnitTag.ToString());
@@ -489,6 +656,20 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 
 			//生成后立即写入BattleUnits, 既供后期按标签查找, 也确保后续初始化失败时能被ClearPreviousBattle统一销毁
 			BattleUnits.Add(UnitTag, SpawnedUnit);
+
+			//按需兜底默认骨骼总表并套用Spine骨骼与体型缩放
+			if (UnitData.SpineTag.IsValid())
+			{
+				if (!SpawnedUnit->SpineRegistry)
+				{
+					SpawnedUnit->SpineRegistry = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr, DefaultSpineRegistryPath);
+				}
+				SpawnedUnit->ApplySpineByTag(UnitData.SpineTag);
+			}
+			if (UnitData.VisualScale > 0.0f && !FMath::IsNearlyEqual(UnitData.VisualScale, 1.0f))
+			{
+				SpawnedUnit->SetActorScale3D(FVector(UnitData.VisualScale));
+			}
 
 			//给战斗单位挂载战斗组件
 			UCleanSoftTissueBattleComponent* BattleComponent = NewObject<UCleanSoftTissueBattleComponent>(SpawnedUnit, TEXT("BattleComponent"));
@@ -508,6 +689,7 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 			}
 
 			SpawnedUnit->SetFacing(BattleTeam == EBattleTeam::Myself ? ECleanSoftTissueUnitFacing::Right : ECleanSoftTissueUnitFacing::Left);
+			SpawnedUnit->PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot::Idle, true);
 		}
 	}
 

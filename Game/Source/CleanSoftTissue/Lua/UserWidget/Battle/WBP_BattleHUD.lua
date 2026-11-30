@@ -135,25 +135,36 @@ end
 --将PageBattlePrep传入配置或默认配置同步给ScenarioBattle
 local function ApplyBattleSetupToScenario(self)
     Data.EnsureLoaded()
-    local setup = UI.PendingBattleSetup or Data.BuildBattleSetup()
+    local setup = UI.PendingBattleSetup or S.Setup or Data.BuildBattleSetup()
     S.Setup = setup
 
     local battleScenario = UI.ActiveScenario(self)
-    if not (battleScenario and battleScenario.SetStartBattleData) then
+    if not battleScenario then
         return
     end
 
-    battleScenario:SetStartBattleData(Data.BuildStartBattleData(setup))
+    Data.ApplyStartBattleDataToScenario(battleScenario, setup)
+end
+
+local function FindPendingUnitData(battleScenario, teamEnum, unitTagName)
+    if not (battleScenario and battleScenario.GetPendingBattleUnit) then
+        return nil
+    end
+    local ok, unitData = battleScenario:GetPendingBattleUnit(teamEnum, unitTagName)
+    if ok then
+        return unitData
+    end
+    return nil
 end
 
 local function RefreshInitialHeader(self)
     local battleScenario = UI.ActiveScenario(self)
-    local startData = battleScenario and battleScenario:GetStartBattleData() or nil
+    local startData = battleScenario and battleScenario.GetStartBattleData and battleScenario:GetStartBattleData() or nil
     local maxRound = (startData and startData.RoundCap and startData.RoundCap > 0) and startData.RoundCap or (S.Setup and S.Setup.roundCap or 30)
 
     UI.SetText(Refs.RoundText, "01")
     UI.SetText(Refs.RoundCapText, string.format("/ %d", maxRound))
-    UI.SetText(Refs.StatusText, S.bPaused and "已暂停" or "蓄势待发")
+    UI.SetText(Refs.StatusText, "蓄势待发")
     UI.SetText(Refs.SkillBannerText, "[ 蓄势待发 ]")
 
     local allyName = (S.Setup and S.Setup.myselfName) or "无名剑修"
@@ -167,29 +178,27 @@ local function RefreshInitialHeader(self)
     local fHp = S.Setup and S.Setup.enemyMaxHp or 11200
     local fSpd = S.Setup and S.Setup.enemySpeed or 210
 
-    if startData and startData.TeamDatas then
-        local aData = startData.TeamDatas:Find(UE.EBattleTeam.Myself)
-        local eData = startData.TeamDatas:Find(UE.EBattleTeam.Enemy)
-        if aData then
-            --UnLua把FName推成字符串, 只能用tostring取名
-            local nm = tostring(aData.UnitName or "")
-            if nm ~= "" then allyName = nm end
-            if aData.Attributes then
-                aAtk = aData.Attributes.Attack or aAtk
-                aDef = aData.Attributes.Defense or aDef
-                aHp = aData.Attributes.MaxHp or aHp
-                aSpd = aData.Attributes.Speed or aSpd
-            end
+    local aData = FindPendingUnitData(battleScenario, UE.EBattleTeam.Myself, "Battle.Unit.Myself.Character")
+    local eData = FindPendingUnitData(battleScenario, UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Character")
+    if aData then
+        --UnLua把FName推成字符串, 只能用tostring取名
+        local nm = tostring(aData.UnitName or "")
+        if nm ~= "" then allyName = nm end
+        if aData.Attributes then
+            aAtk = aData.Attributes.Attack or aAtk
+            aDef = aData.Attributes.Defense or aDef
+            aHp = aData.Attributes.MaxHp or aHp
+            aSpd = aData.Attributes.Speed or aSpd
         end
-        if eData then
-            local nm = tostring(eData.UnitName or "")
-            if nm ~= "" then foeName = nm end
-            if eData.Attributes then
-                fAtk = eData.Attributes.Attack or fAtk
-                fDef = eData.Attributes.Defense or fDef
-                fHp = eData.Attributes.MaxHp or fHp
-                fSpd = eData.Attributes.Speed or fSpd
-            end
+    end
+    if eData then
+        local nm = tostring(eData.UnitName or "")
+        if nm ~= "" then foeName = nm end
+        if eData.Attributes then
+            fAtk = eData.Attributes.Attack or fAtk
+            fDef = eData.Attributes.Defense or fDef
+            fHp = eData.Attributes.MaxHp or fHp
+            fSpd = eData.Attributes.Speed or fSpd
         end
     end
 
@@ -283,9 +292,9 @@ function M:HandleRoundChanged(round, maxRound)
     UI.SetText(Refs.RoundCapText, string.format("/ %d", math.max(1, maxRound or 30)))
 end
 
--- 行动开始: 更新状态栏与行动序轴插头位置
+--行动开始: 更新状态栏与行动序轴插头位置
 function M:HandleActionStarted(actorTeam, actorName, actionTag)
-    local bMyselfAct = (actorTeam == tonumber(UE.EBattleTeam.Myself))
+    local bMyselfAct = (actorTeam == UE.EBattleTeam.Myself) or (actorTeam == tonumber(UE.EBattleTeam.Myself))
     local actorLabel = tostring(actorName or "")
     if actorLabel == "" then
         actorLabel = bMyselfAct and "我方" or "敌方"
@@ -397,6 +406,7 @@ local function StartNewBattle(self)
     UI.Show(Refs.SlashVfx, false)
     UI.Show(Refs.DamageText, false)
     UI.ClearNotices()
+    ApplyBattleSetupToScenario(self)
     HideLegacyStageWidgets()
     RefreshInitialHeader(self)
     BindBattleEvents(self, battleScenario)
@@ -494,22 +504,12 @@ local function Bind(self)
         end)
     end
 
+    --M1~M2暂不开放倍速与暂停, 隐藏按钮避免误导
     local btnPause = UI.W(self, "Btn_Pause")
-    if btnPause then
-        btnPause.OnClicked:Add(self, function()
-            S.bPaused = not S.bPaused
-            ApplyPlaybackControl(self)
-            UI.SetText(Refs.StatusText, S.bPaused and "已暂停" or (S.bPlaying and "演武中" or "蓄势待发"))
-        end)
-    end
+    UI.Show(btnPause, false)
 
     local btnSpeed = UI.W(self, "Btn_Sp2")
-    if btnSpeed then
-        btnSpeed.OnClicked:Add(self, function()
-            S.SpeedIndex = (S.SpeedIndex % #SPEED_OPTIONS) + 1
-            ApplyPlaybackControl(self)
-        end)
-    end
+    UI.Show(btnSpeed, false)
 
     local btnBackToPrep = UI.W(self, "Btn_BackToPrep")
     if btnBackToPrep then

@@ -28,10 +28,15 @@ protected:
 	//能力移除时解绑死亡通知
 	virtual void OnBattleAbilityRemoved() override;
 
+	//死亡动画播完定格末帧后结算整场胜负
+	virtual void OnActionAnimationComplete() override;
+
 private:
 
 	//响应宿主死亡通知: 自主立即插队执行死亡结算
 	void HandleUnitDied(UCleanSoftTissueBattleAttributeSet* DeadAttributeSet);
 
 	FDelegateHandle UnitDiedHandle; //死亡通知监听句柄
+	EBattleTeam PendingWinner = EBattleTeam::Invalid; //待回传的胜方阵营
+	EBattleEndReason PendingEndReason = EBattleEndReason::Error; //待回传的结束原因
 };

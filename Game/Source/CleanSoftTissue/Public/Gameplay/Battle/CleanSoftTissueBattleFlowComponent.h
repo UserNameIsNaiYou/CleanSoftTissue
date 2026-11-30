@@ -20,6 +20,7 @@ struct FBattleActionQueueEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Battle") float RemainingTime = 0.0f; //剩余出手时间
 	UPROPERTY(BlueprintReadOnly, Category = "Battle") float ActionSpeed = 0.0f; //入队时的行动速度
 	UPROPERTY(BlueprintReadOnly, Category = "Battle") int64 Sequence = 0; //入队序号
+	UPROPERTY(BlueprintReadOnly, Category = "Battle") bool bImmediate = false; //是否为立即插队行动
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCleanSoftTissueBattleStarted); //战斗开始
@@ -41,9 +42,10 @@ public:
 	virtual void BeginPlay() override; //进入场景时生成舞台相机并锁定视角
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override; //退出时销毁舞台相机
 
-	//舞台相机控制
+	//舞台相机与清理控制
 	UFUNCTION(BlueprintCallable, Category = "Battle|Stage") void InitializeStage(); //生成正交舞台相机并锁定视角
 	UFUNCTION(BlueprintCallable, Category = "Battle|Stage") void ShutdownStage(); //销毁舞台相机
+	UFUNCTION(BlueprintCallable, Category = "Battle|Stage") void ClearBattleStage(); //销毁场上单位并重置运行状态
 
 	//外部接口
 	UFUNCTION(BlueprintCallable, Category = "Battle") void TryStartBattle(const FStartBattleData& InStartBattleData); //开始战斗
@@ -76,6 +78,7 @@ private:
 	void ClearPreviousBattle(); //销毁旧单位并复位运行时状态
 
 	void SpawnStageCamera(); //生成正视XZ平面的2D正交舞台相机
+	void SpawnStageBackdrop(); //生成位于角色身后的2D水墨舞台背景板
 	bool TryBindStageCamera(); //锁定本地玩家视角到舞台相机
 
 	//运行时状态
@@ -94,4 +97,5 @@ private:
 	//运行时状态
 
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> StageCamera = nullptr; //当前相机
+	UPROPERTY(Transient) TObjectPtr<AActor> StageBackdropActor = nullptr; //当前舞台水墨背景板
 };

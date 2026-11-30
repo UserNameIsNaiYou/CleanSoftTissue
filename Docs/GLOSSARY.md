@@ -22,6 +22,7 @@
 | 回合制 Buff 与 DoT | Turn-Based Buff / DoT | 战斗内所有增益, 减益, 控制与持续伤害统一概念: 属性与状态标签通过 GAS `Infinite GE` 生效, 持续寿命按回合开始 (`RoundStart`) 或自身行动 (`OwnerAction`) 计数, 绝不使用真实秒数定时器 |
 | 语义动画槽位 | `UnitAnimSlot` | 屏蔽不同 Spine 骨骼命名差异的统一动作抽象 (`Idle / Attack / Skill / Hit / Death / Run`), 由视觉层自动映射到骨骼实际动画名 |
 | 命中事件帧 | Spine `show` Event | 攻击与技能 Spine 骨骼内嵌的标准事件标记, 指示挥击命中或弹道发出的精确时刻, 用于触发实时 GAS 结算与受击表现 |
+| GAS 三轨 UI 反馈 | `AttributeChange / TagEvent / GameplayCue` | 战斗表现与状态同步的标准分轨机制: 血量/护盾/能量走属性变更委托, 控制/状态走 GameplayTag 事件, 飘字/暴击/闪避/治疗走原生 `GameplayCue.Battle.*`, 全部经通用 `ASC` 薄转发给 UI |
 
 ## 2. 配置表与资产概念
 

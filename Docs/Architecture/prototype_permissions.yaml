@@ -1,5 +1,5 @@
 # AI edit permissions (source of truth: Docs/Architecture/prototype_permissions.yaml)
-# Ctrl+S saves both prototype_layout.json and prototype_permissions.yaml to Docs/Architecture/
+# Ctrl+S saves layout, visibility, notes, edges and permissions to Docs/Architecture/
 nodes:
   # --- (root) ---
   file_CleanSoftTissue.Build.cs: YES
@@ -31,8 +31,8 @@ nodes:
   # --- Public ---
   cls_CleanSoftTissueModule: YES
   # --- Public/Base/Core ---
-  cls_ACleanSoftTissueGameMode: NO
-  cls_ACleanSoftTissuePlayerController: NO
+  cls_ACleanSoftTissueGameMode: YES
+  cls_ACleanSoftTissuePlayerController: YES
   # --- Public/Base/Core/Unit ---
   cls_ACleanSoftTissueUnit: YES
   # --- Public/Base/Core/Unit/Character ---
@@ -44,33 +44,33 @@ nodes:
   cls_UCleanSoftTissueUnitAttributeSet: YES
   cls_UCleanSoftTissueUnitVisualComponent: YES
   enum_ECleanSoftTissueUnitAnimSlot: YES
-  enum_ECleanSoftTissueUnitFacing: NO
+  enum_ECleanSoftTissueUnitFacing: YES
   # --- Public/Base/Core/Unit/Pet ---
   cls_ACleanSoftTissuePet: YES
   # --- Public/Base/Core/Unit/Visual ---
-  cls_FUnitSpineAssetEntry: NO
-  cls_UCleanSoftTissueSpineRegistryAsset: NO
+  cls_FUnitSpineAssetEntry: YES
+  cls_UCleanSoftTissueSpineRegistryAsset: YES
   # --- Public/Base/Support/GM ---
-  cls_FGMCommandDesc: NO
-  cls_FGMCommandEntry: NO
-  cls_FGMParamDefinition: NO
-  cls_UCleanSoftTissueGMCheatManager: NO
-  cls_UCleanSoftTissueGMLibrary: NO
-  enum_EGMParamType: NO
+  cls_FGMCommandDesc: YES
+  cls_FGMCommandEntry: YES
+  cls_FGMParamDefinition: YES
+  cls_UCleanSoftTissueGMCheatManager: YES
+  cls_UCleanSoftTissueGMLibrary: YES
+  enum_EGMParamType: YES
   # --- Public/Base/Support/Library ---
   cls_UCleanSoftTissueCommonLibrary: YES
   # --- Public/Base/Support/Log ---
-  cls_UCleanSoftTissueLogLibrary: NO
-  enum_ECleanSoftTissueLogFlow: NO
-  enum_ECleanSoftTissueLogLevel: NO
+  cls_UCleanSoftTissueLogLibrary: YES
+  enum_ECleanSoftTissueLogFlow: YES
+  enum_ECleanSoftTissueLogLevel: YES
   # --- Public/Base/Support/Scenario ---
-  cls_ACleanSoftTissueScenarioBase: NO
-  cls_FCleanSoftTissueScenarioTimeRecord: NO
-  cls_UCleanSoftTissueScenarioSubsystem: NO
+  cls_ACleanSoftTissueScenarioBase: YES
+  cls_FCleanSoftTissueScenarioTimeRecord: YES
+  cls_UCleanSoftTissueScenarioSubsystem: YES
   # --- Public/Base/Support/UI ---
-  cls_FCurrentEnabledUI: NO
-  cls_FUIListRow: NO
-  cls_UCleanSoftTissueUISubsystem: NO
+  cls_FCurrentEnabledUI: YES
+  cls_FUIListRow: YES
+  cls_UCleanSoftTissueUISubsystem: YES
   # --- Public/Gameplay ---
   cls_FBattleEffectConfigRow: YES
   cls_FMonsterConfigRow: YES
@@ -78,8 +78,8 @@ nodes:
   cls_FSkillConfigRow: YES
   enum_EBattleEffectAttachType: YES
   # --- Public/Gameplay/Battle ---
-  cls_ACleanSoftTissueScenarioBattle: NO
-  cls_FBattleActionQueueEntry: NO
+  cls_ACleanSoftTissueScenarioBattle: YES
+  cls_FBattleActionQueueEntry: YES
   cls_UCleanSoftTissueBattleFlowComponent: YES
   # --- Public/Gameplay/Battle/Abilities ---
   cls_UCleanSoftTissueBattleActiveSkillGA: YES
@@ -99,12 +99,12 @@ nodes:
   cls_FBattleAtomicEffectSpec: YES
   cls_FBattleAttributeValues: YES
   cls_FBattleBuffInstance: YES
+  cls_FBattleHitResolution: YES
   cls_FBattleMainAttackResult: YES
   cls_FBattleResult: YES
   cls_FBattleTeamData: YES
   cls_FBattleUnitData: YES
   cls_FStartBattleData: YES
-  cls_UCleanSoftTissueBattleSkillExecutor: YES
   cls_UCleanSoftTissueBattleSkillSubsystem: YES
   enum_EBattleAtomicEffectType: YES
   enum_EBattleBuffRefreshPolicy: YES

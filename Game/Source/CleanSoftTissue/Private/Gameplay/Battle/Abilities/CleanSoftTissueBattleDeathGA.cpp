@@ -91,14 +91,19 @@ void UCleanSoftTissueBattleDeathGA::ActivateAbility(const FGameplayAbilitySpecHa
 		return;
 	}
 
-	//死亡动作播完定格末帧, 单位保留在舞台上等待结算界面
-	OwnerUnit->PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot::Death, false);
+	//缓存胜负结论并等待死亡动画完整播完定格末帧, 无骨骼环境由基类同步保底回调
+	PendingWinner = GetOppositeFaction(UnitBattleComponent->GetBattleTeam());
+	PendingEndReason = PendingWinner == EBattleTeam::Myself ? EBattleEndReason::Success : EBattleEndReason::Fail;
+	BeginActionAnimation(ECleanSoftTissueUnitAnimSlot::Death);
+}
 
-	//先算好胜负并结束自身, 再由Flow统一收口结算
-	const EBattleTeam Winner = GetOppositeFaction(UnitBattleComponent->GetBattleTeam());
-	const EBattleEndReason EndReason = Winner == EBattleTeam::Myself ? EBattleEndReason::Success : EBattleEndReason::Fail;
-	print(Battle, Display, TEXT("UCleanSoftTissueBattleDeathGA::ActivateAbility death settled winner=%d"), static_cast<int32>(Winner));
+//死亡动画播完后结束自身GA并由Flow回传终局结果(场上单位保留定格)
+void UCleanSoftTissueBattleDeathGA::OnActionAnimationComplete()
+{
+	const EBattleTeam Winner = PendingWinner;
+	const EBattleEndReason EndReason = PendingEndReason;
+	print(Battle, Display, TEXT("UCleanSoftTissueBattleDeathGA::OnActionAnimationComplete death settled winner=%d"), static_cast<int32>(Winner));
 
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 	StopBattleFromAbility(TEXT("UnitDied"), EndReason, Winner);
 }

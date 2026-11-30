@@ -21,10 +21,11 @@ namespace
 		return Candidates;
 	}
 
-	//普攻槽位候选动画名
+	//普攻槽位候选动画名(末项兼容仅含idle1~idle3的展示型主角骨骼, 避免无动作瞬发跳过)
 	const TArray<FName>& GetAttackAnimationCandidates()
 	{
-		static const TArray<FName> Candidates = { FName(TEXT("attack")), FName(TEXT("attack01")), FName(TEXT("skill")) };
+		static const TArray<FName> Candidates = {
+			FName(TEXT("attack")), FName(TEXT("attack01")), FName(TEXT("skill")), FName(TEXT("idle1")) };
 		return Candidates;
 	}
 
@@ -32,21 +33,22 @@ namespace
 	const TArray<FName>& GetSkillAnimationCandidates()
 	{
 		static const TArray<FName> Candidates = {
-			FName(TEXT("skill")), FName(TEXT("attack02")), FName(TEXT("attack01")), FName(TEXT("attack")) };
+			FName(TEXT("skill")), FName(TEXT("attack02")), FName(TEXT("attack01")), FName(TEXT("attack")),
+			FName(TEXT("idle2")), FName(TEXT("idle1")) };
 		return Candidates;
 	}
 
 	//受击槽位候选动画名
 	const TArray<FName>& GetHitAnimationCandidates()
 	{
-		static const TArray<FName> Candidates = { FName(TEXT("hit")), FName(TEXT("beAtk")) };
+		static const TArray<FName> Candidates = { FName(TEXT("hit")), FName(TEXT("beAtk")), FName(TEXT("idle3")) };
 		return Candidates;
 	}
 
 	//死亡槽位候选动画名
 	const TArray<FName>& GetDeathAnimationCandidates()
 	{
-		static const TArray<FName> Candidates = { DeathHoldAnimationName, DeathHoldFallbackAnimationName };
+		static const TArray<FName> Candidates = { DeathHoldAnimationName, DeathHoldFallbackAnimationName, FName(TEXT("idle3")) };
 		return Candidates;
 	}
 

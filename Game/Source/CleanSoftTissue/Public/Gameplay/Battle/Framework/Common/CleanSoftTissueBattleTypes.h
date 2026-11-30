@@ -40,11 +40,11 @@ namespace CleanSoftTissueBattleRule
 		return ACleanSoftTissueEnemyCharacter::StaticClass();
 	}
 
-	/*//默认伴生灵宠单位类
+	//默认伴生灵宠单位类
 	inline TSubclassOf<ACleanSoftTissueUnit> GetDefaultPetUnitClass()
 	{
 		return ACleanSoftTissuePet::StaticClass();
-	}*/
+	}
 
 
 }
@@ -133,6 +133,8 @@ struct FBattleUnitData
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle") FName UnitName; //单位显示名
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Visual", meta = (Categories = "Unit.Spine")) FGameplayTag SpineTag; //骨骼标签
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Visual") float VisualScale = 1.0f; //舞台体型缩放
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle") FBattleAttributeValues Attributes; //单位属性
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle", meta = (Categories = "Battle.Skill,Battle.Action"))
 	TArray<FGameplayTag> BattleSkillTags; //本局该单位授予的全部战斗GA标签

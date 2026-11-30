@@ -1,0 +1,23 @@
+[
+  {
+    "id": "me_mx2sgu6v_a4kw",
+    "kind": "inherits",
+    "label": "",
+    "source": "cls_ACleanSoftTissueCharacter",
+    "target": "cls_ACleanSoftTissueUnit"
+  },
+  {
+    "id": "me_mx2shgx8_0jbl",
+    "kind": "inherits",
+    "label": "",
+    "source": "cls_ACleanSoftTissueFriendlyCharacter",
+    "target": "cls_ACleanSoftTissueCharacter"
+  },
+  {
+    "id": "me_mx2shkco_o7yr",
+    "kind": "inherits",
+    "label": "",
+    "source": "cls_ACleanSoftTissueEnemyCharacter",
+    "target": "cls_ACleanSoftTissueCharacter"
+  }
+]

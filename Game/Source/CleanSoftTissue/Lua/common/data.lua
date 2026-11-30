@@ -204,7 +204,7 @@ local function LoadMonsters()
             ID = id,
             DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or ("#" .. tostring(id)),
             Category = (raw.bIsBoss == "True" or raw.bIsBoss == "true") and "boss" or "monsters",
-            SpineTag = raw.SpineTag or "",
+            SpineTag = ExtractTagName(raw.SpineTag or ""),
             PortraitPath = raw.PortraitPath or "",
             IconTemplate = "Art/icons/monsters/%d.png",
             Attack = attrs.Attack or tonumber(raw.Attack) or 600,
@@ -255,7 +255,7 @@ local function LoadPets()
             ID = id,
             DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or ("#" .. tostring(id)),
             Category = "pets",
-            SpineTag = raw.SpineTag or "",
+            SpineTag = ExtractTagName(raw.SpineTag or ""),
             PortraitPath = raw.PortraitPath or "",
             IconTemplate = "Art/icons/pets/%d.png",
             Attack = tonumber(raw.BonusAttack) or 0,
@@ -480,100 +480,113 @@ local function ParseTextList(text)
     return list
 end
 
---构造一个舞台站位, 战场位于XZ平面
-local function MakeStageSlot(x, z, bFacingRight)
-    local slot = UE.FBattleStageSlot()
-    slot.Location = UE.FVector(x, 0.0, z)
-    slot.bFacingRight = bFacingRight
-    return slot
+--向技能标签数组安全追加有效标签(C++侧SetPendingBattleUnit负责规范化与去重)
+local function AddUniqueSkillTag(skillTags, tagName)
+    if not skillTags or not tagName or tagName == "" then
+        return
+    end
+    local tag = MakeGameplayTag(tagName)
+    skillTags:Add(tag)
 end
 
---按当前选定配置生成完整战斗输入, 供ScenarioBattle一次写入
-function M.BuildStartBattleData(setup)
+--直接经C++接口写入ScenarioBattle的待开战输入(规避Lua动态创建TMap<FGameplayTag,...>触发反射哈希断言)
+function M.ApplyStartBattleDataToScenario(battleScenario, setup)
+    if not (battleScenario and battleScenario.ClearPendingStartBattleData and battleScenario.SetPendingBattleUnit) then
+        return false
+    end
     local battleSetup = setup or M.BuildBattleSetup()
+    battleScenario:ClearPendingStartBattleData(battleSetup.roundCap or 30)
 
-    local myselfData = UE.FBattleTeamData()
-    myselfData.UnitName = battleSetup.myselfName or ""
-    myselfData.CharacterTag = MakeGameplayTag(battleSetup.myselfCharTag or "Unit.Spine.Character.Friendly")
-    myselfData.Attributes.Attack = battleSetup.myselfAttack or 0
-    myselfData.Attributes.Defense = battleSetup.myselfDefense or 0
-    myselfData.Attributes.MaxHp = battleSetup.myselfMaxHp or 0
-    myselfData.Attributes.Speed = battleSetup.myselfSpeed or 0
-    myselfData.Attributes.FinalBonus = battleSetup.myselfFinalBonus or 0
-    myselfData.Attributes.FinalReduction = battleSetup.myselfFinalReduction or 0
-    myselfData.NormalAttackSkillTag = MakeGameplayTag("Battle.Skill.Normal.Default")
-    myselfData.PetActiveSkillTag = MakeGameplayTag(battleSetup.myselfPetActiveSkillTag or "")
-
+    --1) 我方主角(含伴生灵宠基础三维加成)
     local myselfPetId = battleSetup.myselfPetId or 0
-    myselfData.PetId = myselfPetId
+    local myselfChar = UE.FBattleUnitData()
+    myselfChar.UnitName = battleSetup.myselfName or ""
+    myselfChar.SpineTag = MakeGameplayTag(battleSetup.myselfCharTag or "Unit.Spine.Character.Friendly")
+    myselfChar.VisualScale = 1.0
+    myselfChar.Attributes.Attack = (battleSetup.myselfAttack or 0) + (myselfPetId > 0 and (battleSetup.myselfPetBonusAttack or 0) or 0)
+    myselfChar.Attributes.Defense = (battleSetup.myselfDefense or 0) + (myselfPetId > 0 and (battleSetup.myselfPetBonusDefense or 0) or 0)
+    myselfChar.Attributes.MaxHp = (battleSetup.myselfMaxHp or 0) + (myselfPetId > 0 and (battleSetup.myselfPetBonusMaxHp or 0) or 0)
+    myselfChar.Attributes.Speed = battleSetup.myselfSpeed or 0
+    myselfChar.Attributes.FinalBonus = battleSetup.myselfFinalBonus or 0
+    myselfChar.Attributes.FinalReduction = battleSetup.myselfFinalReduction or 0
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Skill.Normal.Default")
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Skill.Active.Default")
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Action.Counter")
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Action.Death")
+    battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Myself, "Battle.Unit.Myself.Character", myselfChar)
+
     if myselfPetId > 0 then
-        myselfData.PetName = battleSetup.myselfPetName or ""
-        myselfData.PetTag = MakeGameplayTag(battleSetup.myselfPetTag or "Unit.Spine.Pet.Fly")
-        myselfData.PetActiveSkillId = battleSetup.myselfPetActiveSkillId or 0
-        myselfData.PetActionIntervalRounds = battleSetup.myselfPetInterval or 0
-        myselfData.PetBonusAttributes.Attack = battleSetup.myselfPetBonusAttack or 0
-        myselfData.PetBonusAttributes.Defense = battleSetup.myselfPetBonusDefense or 0
-        myselfData.PetBonusAttributes.MaxHp = battleSetup.myselfPetBonusMaxHp or 0
+        local myselfPet = UE.FBattleUnitData()
+        myselfPet.UnitName = battleSetup.myselfPetName or "灵宠"
+        myselfPet.SpineTag = MakeGameplayTag(battleSetup.myselfPetTag or "Unit.Spine.Pet.Fly")
+        myselfPet.VisualScale = 1.0
+        myselfPet.Attributes.Attack = 0.0
+        myselfPet.Attributes.Defense = 0.0
+        myselfPet.Attributes.MaxHp = 1.0
+        myselfPet.Attributes.Speed = 0.0
+        local petSkillTag = battleSetup.myselfPetActiveSkillTag
+        if not petSkillTag or petSkillTag == "" then
+            petSkillTag = "Battle.Skill.Pet.Default"
+        end
+        AddUniqueSkillTag(myselfPet.BattleSkillTags, petSkillTag)
+        battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Myself, "Battle.Unit.Myself.Pet", myselfPet)
     end
 
-    local enemyData = UE.FBattleTeamData()
-    enemyData.UnitName = battleSetup.enemyName or ""
-    enemyData.CharacterTag = MakeGameplayTag(battleSetup.enemyCharTag or "Unit.Spine.Character.Enemy")
-    enemyData.Attributes.Attack = battleSetup.enemyAttack or 0
-    enemyData.Attributes.Defense = battleSetup.enemyDefense or 0
-    enemyData.Attributes.MaxHp = battleSetup.enemyMaxHp or 0
-    enemyData.Attributes.Speed = battleSetup.enemySpeed or 0
-    enemyData.Attributes.FinalBonus = battleSetup.enemyFinalBonus or 0
-    enemyData.Attributes.FinalReduction = battleSetup.enemyFinalReduction or 0
-    enemyData.Attributes.Crit = battleSetup.enemyCrit or 0
-    enemyData.Attributes.Combo = battleSetup.enemyCombo or 0
-    enemyData.Attributes.Dodge = battleSetup.enemyDodge or 0
-    enemyData.Attributes.Counter = battleSetup.enemyCounter or 0
-    enemyData.Attributes.Stun = battleSetup.enemyStun or 0
-    enemyData.Attributes.LifeSteal = battleSetup.enemyLifeSteal or 0
-    enemyData.Attributes.AntiCrit = battleSetup.enemyAntiCrit or 0
-    enemyData.Attributes.AntiCombo = battleSetup.enemyAntiCombo or 0
-    enemyData.Attributes.AntiDodge = battleSetup.enemyAntiDodge or 0
-    enemyData.Attributes.AntiCounter = battleSetup.enemyAntiCounter or 0
-    enemyData.Attributes.AntiStun = battleSetup.enemyAntiStun or 0
-    enemyData.Attributes.AntiLifeSteal = battleSetup.enemyAntiLifeSteal or 0
-    enemyData.NormalAttackSkillId = battleSetup.enemyNormalAttackSkillId or 0
-    enemyData.ActiveSkillId = battleSetup.enemyActiveSkillId or 0
-    enemyData.NormalAttackSkillTag = MakeGameplayTag(battleSetup.enemyNormalAttackSkillTag or "")
-    enemyData.ActiveSkillTag = MakeGameplayTag(battleSetup.enemyActiveSkillTag or "")
-    enemyData.PetActiveSkillTag = MakeGameplayTag(battleSetup.enemyPetActiveSkillTag or "")
-    for _, idText in ipairs(ParseTextList(battleSetup.enemyPassiveSkillIds)) do
-        local skillId = tonumber(idText)
-        if skillId and skillId > 0 then
-            enemyData.PassiveSkillIds:Add(skillId)
-        end
+    --2) 敌方主角与可选伴生灵宠
+    local enemyChar = UE.FBattleUnitData()
+    enemyChar.UnitName = battleSetup.enemyName or ""
+    enemyChar.SpineTag = MakeGameplayTag(battleSetup.enemyCharTag or "Unit.Spine.Character.Enemy")
+    enemyChar.VisualScale = (battleSetup.enemyEntry and battleSetup.enemyEntry.VisualScale) or 1.0
+    enemyChar.Attributes.Attack = battleSetup.enemyAttack or 0
+    enemyChar.Attributes.Defense = battleSetup.enemyDefense or 0
+    enemyChar.Attributes.MaxHp = battleSetup.enemyMaxHp or 0
+    enemyChar.Attributes.Speed = battleSetup.enemySpeed or 0
+    enemyChar.Attributes.FinalBonus = battleSetup.enemyFinalBonus or 0
+    enemyChar.Attributes.FinalReduction = battleSetup.enemyFinalReduction or 0
+    enemyChar.Attributes.Crit = battleSetup.enemyCrit or 0
+    enemyChar.Attributes.Combo = battleSetup.enemyCombo or 0
+    enemyChar.Attributes.Dodge = battleSetup.enemyDodge or 0
+    enemyChar.Attributes.Counter = battleSetup.enemyCounter or 0
+    enemyChar.Attributes.Stun = battleSetup.enemyStun or 0
+    enemyChar.Attributes.LifeSteal = battleSetup.enemyLifeSteal or 0
+    enemyChar.Attributes.AntiCrit = battleSetup.enemyAntiCrit or 0
+    enemyChar.Attributes.AntiCombo = battleSetup.enemyAntiCombo or 0
+    enemyChar.Attributes.AntiDodge = battleSetup.enemyAntiDodge or 0
+    enemyChar.Attributes.AntiCounter = battleSetup.enemyAntiCounter or 0
+    enemyChar.Attributes.AntiStun = battleSetup.enemyAntiStun or 0
+    enemyChar.Attributes.AntiLifeSteal = battleSetup.enemyAntiLifeSteal or 0
+
+    local enemyNormalTag = battleSetup.enemyNormalAttackSkillTag
+    if not enemyNormalTag or enemyNormalTag == "" then
+        enemyNormalTag = "Battle.Skill.Normal.Default"
     end
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, enemyNormalTag)
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, battleSetup.enemyActiveSkillTag)
     for _, tagName in ipairs(ParseTextList(battleSetup.enemyPassiveSkillTags)) do
-        enemyData.PassiveSkillTags:Add(MakeGameplayTag(tagName))
+        AddUniqueSkillTag(enemyChar.BattleSkillTags, tagName)
     end
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, "Battle.Action.Counter")
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, "Battle.Action.Death")
+    battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Character", enemyChar)
 
     local enemyPetId = battleSetup.enemyPetId or 0
-    enemyData.PetId = enemyPetId
     if enemyPetId > 0 then
-        enemyData.PetName = battleSetup.enemyPetName or ""
-        enemyData.PetTag = MakeGameplayTag(battleSetup.enemyPetTag or "Unit.Spine.Pet.Fly")
-        enemyData.PetActiveSkillId = battleSetup.enemyPetActiveSkillId or 0
-        enemyData.PetActionIntervalRounds = battleSetup.enemyPetInterval or 0
+        local enemyPet = UE.FBattleUnitData()
+        enemyPet.UnitName = battleSetup.enemyPetName or "敌方灵宠"
+        enemyPet.SpineTag = MakeGameplayTag(battleSetup.enemyPetTag or "Unit.Spine.Pet.Fly")
+        enemyPet.VisualScale = 1.0
+        enemyPet.Attributes.Attack = 0.0
+        enemyPet.Attributes.Defense = 0.0
+        enemyPet.Attributes.MaxHp = 1.0
+        enemyPet.Attributes.Speed = 0.0
+        local enemyPetSkillTag = battleSetup.enemyPetActiveSkillTag
+        if not enemyPetSkillTag or enemyPetSkillTag == "" then
+            enemyPetSkillTag = "Battle.Skill.Pet.Default"
+        end
+        AddUniqueSkillTag(enemyPet.BattleSkillTags, enemyPetSkillTag)
+        battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Pet", enemyPet)
     end
-
-    local teamDatas = UE.TMap(UE.EBattleTeam, UE.FBattleTeamData)
-    teamDatas:Add(UE.EBattleTeam.Myself, myselfData)
-    teamDatas:Add(UE.EBattleTeam.Enemy, enemyData)
-
-    local startData = UE.FStartBattleData()
-    startData.RoundCap = battleSetup.roundCap or 30
-    startData.TeamDatas = teamDatas
-    --舞台站位: 我方在左且朝右, 敌方在右且朝左
-    startData.MyselfCharacterSlot = MakeStageSlot(-320.0, 0.0, true)
-    startData.MyselfPetSlot = MakeStageSlot(-560.0, 140.0, true)
-    startData.EnemyCharacterSlot = MakeStageSlot(320.0, 0.0, false)
-    startData.EnemyPetSlot = MakeStageSlot(560.0, 140.0, false)
-    return startData
+    return true
 end
 
 return M
