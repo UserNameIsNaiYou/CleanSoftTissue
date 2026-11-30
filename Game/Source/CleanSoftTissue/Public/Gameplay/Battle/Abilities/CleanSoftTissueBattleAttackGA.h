@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGA.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "CleanSoftTissueBattleAttackGA.generated.h"
 
 //普通攻击与反击共用的通用技能: 普攻授予时自主按速度入队, 由show事件帧驱动结算, 含连击衰减与反击插队

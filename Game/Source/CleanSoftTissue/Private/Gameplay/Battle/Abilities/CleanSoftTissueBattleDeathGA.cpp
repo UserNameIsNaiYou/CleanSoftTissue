@@ -6,7 +6,6 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
 
 //构造使用基础死亡标签的通用技能
@@ -75,15 +74,14 @@ void UCleanSoftTissueBattleDeathGA::ActivateAbility(const FGameplayAbilitySpecHa
 
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
 	UCleanSoftTissueBattleComponent* UnitBattleComponent = GetBattleComponent();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!OwnerUnit || !UnitBattleComponent || !SkillSubsystem)
+	if (!OwnerUnit || !UnitBattleComponent)
 	{
 		print(Battle, Error, TEXT("UCleanSoftTissueBattleDeathGA::ActivateAbility missing battle context"));
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
 
-	if (SkillSubsystem->IsUnitAlive(OwnerUnit))
+	if (CleanSoftTissueBattleHelper::IsUnitAlive(OwnerUnit))
 	{
 		print(Battle, Warning, TEXT("UCleanSoftTissueBattleDeathGA::ActivateAbility battle unit is not dead"));
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

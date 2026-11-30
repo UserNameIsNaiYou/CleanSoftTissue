@@ -7,6 +7,8 @@
 
 class ACameraActor;
 class ACleanSoftTissueUnit;
+class UDataTable;
+struct FSkillConfigRow;
 
 //行动队列
 USTRUCT(BlueprintType)
@@ -61,18 +63,21 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Battle") FCleanSoftTissueBattleActionStarted OnBattleActionStarted; //行动开始广播
 	//战斗事件
 
-	//Unit
+	//Unit与技能配置
+	UPROPERTY(EditDefaultsOnly, Category = "Battle|Data") TObjectPtr<UDataTable> SkillTable = nullptr; //技能配置表(DT_Skill), 未配时延迟加载默认资产
 	UPROPERTY(EditAnywhere, Category = "Battle|Unit", meta = (Categories = "Battle.Unit")) TMap<FGameplayTag, TSubclassOf<ACleanSoftTissueUnit>> BattleUnitClasses; //Gameplay --> class
+	const FSkillConfigRow* FindSkillRowByTag(const FGameplayTag& SkillTag) const; //按SkillTag从DT_Skill以O(1)原生哈希查找技能配置行
 	UFUNCTION(BlueprintPure, Category = "Battle|Unit") TSubclassOf<ACleanSoftTissueUnit> ResolveBattleUnitClass(const FGameplayTag& UnitTag) const; //GameplayTag-->类,未配置时向上回退
 	UFUNCTION(BlueprintPure, Category = "Battle|Unit") ACleanSoftTissueUnit* FindBattleUnit(const FGameplayTag& UnitTag) const; //精确查找unit
 	UFUNCTION(BlueprintPure, Category = "Battle|Unit") void FindBattleUnitsByTag(const FGameplayTag& UnitRootTag, TArray<ACleanSoftTissueUnit*>& OutUnits) const; //找某个GamePlayTag下所有unit
-	//Unit
+	//Unit与技能配置
 
 private:
 
 	//内部实现
 	bool SpawnBattleUnits(const FStartBattleData& InStartBattleData); //生成双方战斗单位并建立对等引用
 	bool FindNextAction(int32& OutActionIndex) const; //查找排序最优的行动下标
+	void AdvanceRoundStartTurnEffects(); //推进全部存活单位回合开始阶段的回合制GE
 	bool ExecuteNextActionQueue(); //推进到下一次行动
 	void ReturnBattleResult(EBattleEndReason Reason, EBattleTeam Winner); //结算, 保留场上单位
 	void ClearPreviousBattle(); //销毁旧单位并复位运行时状态

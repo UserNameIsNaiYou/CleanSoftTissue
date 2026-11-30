@@ -7,7 +7,7 @@
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 
 //构造使用基础大招标签的通用技能
@@ -76,18 +76,22 @@ void UCleanSoftTissueBattleActiveSkillGA::HandleRoundChanged(int32 NewRound, int
 //读取大招释放所需能量门槛
 double UCleanSoftTissueBattleActiveSkillGA::ResolveRequiredEnergy() const
 {
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	const ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
-	if (SkillSubsystem)
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(
+		GetBattleFlowComponent(), InstanceActionTag))
 	{
-		if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InstanceActionTag))
+		if (SkillRow->EnergyCost > 0)
 		{
-			if (SkillRow->EnergyCost > 0)
-			{
-				return static_cast<double>(SkillRow->EnergyCost);
-			}
+			return static_cast<double>(SkillRow->EnergyCost);
 		}
-		return SkillSubsystem->GetUnitAttributeMagnitude(OwnerUnit, UCleanSoftTissueBattleAttributeSet::GetMaxEnergyAttribute());
+	}
+	if (const ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit())
+	{
+		const double MaxEnergy = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
+			OwnerUnit, UCleanSoftTissueBattleAttributeSet::GetMaxEnergyAttribute());
+		if (MaxEnergy > 0.0)
+		{
+			return MaxEnergy;
+		}
 	}
 	return static_cast<double>(CleanSoftTissueBattleRule::DefaultMaxEnergy);
 }
@@ -96,14 +100,13 @@ double UCleanSoftTissueBattleActiveSkillGA::ResolveRequiredEnergy() const
 void UCleanSoftTissueBattleActiveSkillGA::TryQueueUltIfReady()
 {
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!OwnerUnit || !SkillSubsystem || !SkillSubsystem->IsUnitAlive(OwnerUnit))
+	if (!OwnerUnit || !CleanSoftTissueBattleHelper::IsUnitAlive(OwnerUnit))
 	{
 		return;
 	}
 
 	const double RequiredEnergy = ResolveRequiredEnergy();
-	const double CurrentEnergy = SkillSubsystem->GetUnitAttributeMagnitude(
+	const double CurrentEnergy = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
 		OwnerUnit, UCleanSoftTissueBattleAttributeSet::GetEnergyAttribute());
 	if (RequiredEnergy > 0.0 && CurrentEnergy + 0.0001 >= RequiredEnergy)
 	{
@@ -124,9 +127,9 @@ void UCleanSoftTissueBattleActiveSkillGA::ActivateAbility(const FGameplayAbility
 
 	ACleanSoftTissueUnit* CasterUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!CasterUnit || !TargetUnit || !SkillSubsystem
-		|| !SkillSubsystem->IsUnitAlive(CasterUnit) || !SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (!CasterUnit || !TargetUnit
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(CasterUnit)
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		FinishBattleAction(true);
 		return;
@@ -154,7 +157,7 @@ void UCleanSoftTissueBattleActiveSkillGA::ActivateAbility(const FGameplayAbility
 	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = CasterUnit->GetUnitAbilitySystemComponent())
 	{
 		const double RequiredEnergy = ResolveRequiredEnergy();
-		const double CurrentEnergy = SkillSubsystem->GetUnitAttributeMagnitude(
+		const double CurrentEnergy = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
 			CasterUnit, UCleanSoftTissueBattleAttributeSet::GetEnergyAttribute());
 		const double RemainingEnergy = FMath::Max(0.0, CurrentEnergy - RequiredEnergy);
 		AbilitySystemComponent->SetNumericAttributeBase(
@@ -162,7 +165,8 @@ void UCleanSoftTissueBattleActiveSkillGA::ActivateAbility(const FGameplayAbility
 	}
 
 	ECleanSoftTissueUnitAnimSlot AnimationSlot = ECleanSoftTissueUnitAnimSlot::Skill;
-	if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InstanceActionTag))
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(
+		GetBattleFlowComponent(), InstanceActionTag))
 	{
 		AnimationSlot = SkillRow->AnimationSlot;
 	}
@@ -174,9 +178,9 @@ void UCleanSoftTissueBattleActiveSkillGA::OnHitFrameReached()
 {
 	ACleanSoftTissueUnit* CasterUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!CasterUnit || !TargetUnit || !SkillSubsystem
-		|| !SkillSubsystem->IsUnitAlive(CasterUnit) || !SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (!CasterUnit || !TargetUnit
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(CasterUnit)
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		return;
 	}

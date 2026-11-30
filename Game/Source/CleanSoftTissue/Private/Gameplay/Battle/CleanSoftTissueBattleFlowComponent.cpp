@@ -1,16 +1,20 @@
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
+#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
+#include "Gameplay/CleanSoftTissueConfigRows.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
@@ -18,6 +22,7 @@ namespace
 {
 	constexpr float BattleTimeEpsilon = 0.0001f; //剩余时间比较时能接受的误差
 	const TCHAR* DefaultSpineRegistryPath = TEXT("/Game/Data/DA_BattleSpineRegistry.DA_BattleSpineRegistry"); //默认骨骼总表路径
+	const TCHAR* DefaultSkillTablePath = TEXT("/Game/Data/DT_Skill.DT_Skill"); //默认技能总表路径
 	const TCHAR* StageBackdropMeshPath = TEXT("/Engine/BasicShapes/Plane.Plane"); //舞台背景面片网格
 	const TCHAR* StageBackdropMaterialPath = TEXT("/Game/Maps/Test/Shared/Scene/M_BattleQuad.M_BattleQuad"); //舞台背景Unlit材质
 	const TCHAR* StageBackdropTexturePath = TEXT("/Game/Art/ui/ui_bg_qianli.ui_bg_qianli"); //水墨千里江山背景纹理
@@ -244,6 +249,44 @@ bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
 }
 //摄像机逻辑
 
+//按SkillTag以原生O(1)哈希从DT_Skill查找技能配置行, 未配置表指针时延迟加载默认技能表
+const FSkillConfigRow* UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag(const FGameplayTag& SkillTag) const
+{
+	if (!SkillTag.IsValid())
+	{
+		return nullptr;
+	}
+
+	const UDataTable* ResolvedTable = SkillTable.Get();
+	if (!ResolvedTable)
+	{
+		UDataTable* LoadedTable = LoadObject<UDataTable>(nullptr, DefaultSkillTablePath);
+		const_cast<UCleanSoftTissueBattleFlowComponent*>(this)->SkillTable = LoadedTable;
+		ResolvedTable = LoadedTable;
+	}
+	if (!ResolvedTable)
+	{
+		return nullptr;
+	}
+
+	if (const FSkillConfigRow* FoundByRowName = ResolvedTable->FindRow<FSkillConfigRow>(
+		SkillTag.GetTagName(), TEXT("UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag"), false))
+	{
+		return FoundByRowName;
+	}
+
+	//兜底: 兼容RowName与SkillTag字段不一致的历史表行
+	for (const TPair<FName, uint8*>& RowEntry : ResolvedTable->GetRowMap())
+	{
+		const FSkillConfigRow* CandidateRow = reinterpret_cast<const FSkillConfigRow*>(RowEntry.Value);
+		if (CandidateRow && CandidateRow->SkillTag == SkillTag)
+		{
+			return CandidateRow;
+		}
+	}
+	return nullptr;
+}
+
 //GameplayTag-->类,未配置时先沿父级回退再按单位角色兜底默认C++类
 TSubclassOf<ACleanSoftTissueUnit> UCleanSoftTissueBattleFlowComponent::ResolveBattleUnitClass(const FGameplayTag& UnitTag) const
 {
@@ -469,6 +512,15 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 		}
 		bRoundAdvanced = true;
 		print_dev(Battle, Display, TEXT("UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue round=%d"), CurrentRound);
+		if (CurrentRound > 1)
+		{
+			//先在当前回合广播前推进存活单位的RoundStart周期Effect, 避免DoT致死与灵宠插队产生时序竞态
+			AdvanceRoundStartTurnEffects();
+			if (!bBattleStart)
+			{
+				return false;
+			}
+		}
 		OnBattleRoundChanged.Broadcast(CurrentRound, MaxRound);
 		if (!bBattleStart)
 		{
@@ -694,4 +746,35 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 	}
 
 	return true;
+}
+
+//推进全部存活单位回合开始阶段的回合制GE与周期DoT结算
+void UCleanSoftTissueBattleFlowComponent::AdvanceRoundStartTurnEffects()
+{
+	TArray<TWeakObjectPtr<ACleanSoftTissueUnit>> SnapshotUnits;
+	SnapshotUnits.Reserve(BattleUnits.Num());
+	for (const TPair<FGameplayTag, TObjectPtr<ACleanSoftTissueUnit>>& Pair : BattleUnits)
+	{
+		if (IsValid(Pair.Value) && CleanSoftTissueBattleHelper::IsUnitAlive(Pair.Value))
+		{
+			SnapshotUnits.Add(Pair.Value);
+		}
+	}
+
+	for (const TWeakObjectPtr<ACleanSoftTissueUnit>& UnitPtr : SnapshotUnits)
+	{
+		if (!bBattleStart)
+		{
+			break;
+		}
+		ACleanSoftTissueUnit* Unit = UnitPtr.Get();
+		if (!IsValid(Unit) || !CleanSoftTissueBattleHelper::IsUnitAlive(Unit))
+		{
+			continue;
+		}
+		if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = Unit->GetUnitAbilitySystemComponent())
+		{
+			AbilitySystemComponent->AdvanceTurnEffects(CleanSoftTissueBattleGameplayTags::BattleTickRoundStart);
+		}
+	}
 }

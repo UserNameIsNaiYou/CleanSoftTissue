@@ -27,6 +27,21 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(EventOnDamaged, "Battle.Event.Damaged");
 
 	UE_DEFINE_GAMEPLAY_TAG(BattleStateStunned, "Battle.State.Stunned");
+	UE_DEFINE_GAMEPLAY_TAG(BattleStateBurn, "Battle.State.Burn");
+	UE_DEFINE_GAMEPLAY_TAG(BattleTickRoundStart, "Battle.Tick.RoundStart");
+	UE_DEFINE_GAMEPLAY_TAG(BattleTickOwnerAction, "Battle.Tick.OwnerAction");
+
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleDamage, "GameplayCue.Battle.Damage");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleDodge, "GameplayCue.Battle.Dodge");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleHeal, "GameplayCue.Battle.Heal");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleShield, "GameplayCue.Battle.Shield");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleStun, "GameplayCue.Battle.Stun");
+	UE_DEFINE_GAMEPLAY_TAG(CueFlagCrit, "Battle.CueFlag.Crit");
+	UE_DEFINE_GAMEPLAY_TAG(CueFlagCombo, "Battle.CueFlag.Combo");
+	UE_DEFINE_GAMEPLAY_TAG(CueFlagCounter, "Battle.CueFlag.Counter");
+	UE_DEFINE_GAMEPLAY_TAG(CueFlagPet, "Battle.CueFlag.Pet");
+	UE_DEFINE_GAMEPLAY_TAG(CueFlagDot, "Battle.CueFlag.Dot");
+	UE_DEFINE_GAMEPLAY_TAG(CueFlagStunSkipped, "Battle.CueFlag.StunSkipped");
 
 	UE_DEFINE_GAMEPLAY_TAG(StatAttack, "Battle.Stat.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(StatDefense, "Battle.Stat.Defense");

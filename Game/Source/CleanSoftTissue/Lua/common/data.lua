@@ -22,6 +22,14 @@ M.Hero = {
     Speed = 320,
     FinalBonus = 0,
     FinalReduction = 0,
+    Crit = 1600,
+    Combo = 1400,
+    Dodge = 600,
+    Counter = 800,
+    Stun = 600,
+    LifeSteal = 800,
+    CritDamageBonus = 2000,
+    ActiveSkillTag = "Battle.Skill.Active.ZhanXian",
 }
 
 M.Monsters = {}
@@ -164,29 +172,11 @@ local function SortPreferArt(a, b)
     return a.MonsterID < b.MonsterID
 end
 
--- 解析并加载一次持久化配置(只保存选中的PetID/EnemyID/EnemyPetID/RoundCap)
+--演示期只保留内存临时布阵态, 不读盘也不落盘持久化存档
 local function LoadPersistedSelection()
-    local raw = UE.UCleanSoftTissueCommonLibrary.SaveRead()
-    if not raw or raw == "" then return end
-    local pet = string.match(raw, '"selectedPetId"%s*:%s*(%d+)')
-    local enemy = string.match(raw, '"selectedEnemyId"%s*:%s*(%d+)')
-    local enemyPet = string.match(raw, '"selectedEnemyPetId"%s*:%s*(%d+)')
-    local cap = string.match(raw, '"roundCap"%s*:%s*(%d+)')
-    if pet then M.State.SelectedPetID = tonumber(pet) end
-    if enemy then M.State.SelectedEnemyID = tonumber(enemy) end
-    if enemyPet then M.State.SelectedEnemyPetID = tonumber(enemyPet) end
-    if cap then M.State.RoundCap = math.max(1, math.min(30, tonumber(cap))) end
 end
 
 function M.SaveSelection()
-    local payload = string.format(
-        '{"selectedPetId":%d,"selectedEnemyId":%d,"selectedEnemyPetId":%d,"roundCap":%d}',
-        M.State.SelectedPetID or 111001,
-        M.State.SelectedEnemyID or 100001,
-        M.State.SelectedEnemyPetID or 0,
-        M.State.RoundCap or 30
-    )
-    UE.UCleanSoftTissueCommonLibrary.SaveWrite(payload)
 end
 
 -- 读取DT_Monster: 只产出怪物与Boss
@@ -411,6 +401,14 @@ function M.BuildBattleSetup()
         myselfSpeed = M.Hero.Speed,
         myselfFinalBonus = M.Hero.FinalBonus,
         myselfFinalReduction = M.Hero.FinalReduction,
+        myselfCrit = M.Hero.Crit or 0,
+        myselfCombo = M.Hero.Combo or 0,
+        myselfDodge = M.Hero.Dodge or 0,
+        myselfCounter = M.Hero.Counter or 0,
+        myselfStun = M.Hero.Stun or 0,
+        myselfLifeSteal = M.Hero.LifeSteal or 0,
+        myselfCritDamageBonus = M.Hero.CritDamageBonus or 0,
+        myselfActiveSkillTag = M.Hero.ActiveSkillTag or "Battle.Skill.Active.ZhanXian",
 
         enemyName = enemy and enemy.DisplayName or "大孔雀明王",
         enemyCharTag = enemy and enemy.SpineTag or "Unit.Spine.Character.Enemy",
@@ -509,8 +507,15 @@ function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     myselfChar.Attributes.Speed = battleSetup.myselfSpeed or 0
     myselfChar.Attributes.FinalBonus = battleSetup.myselfFinalBonus or 0
     myselfChar.Attributes.FinalReduction = battleSetup.myselfFinalReduction or 0
+    myselfChar.Attributes.Crit = battleSetup.myselfCrit or 0
+    myselfChar.Attributes.Combo = battleSetup.myselfCombo or 0
+    myselfChar.Attributes.Dodge = battleSetup.myselfDodge or 0
+    myselfChar.Attributes.Counter = battleSetup.myselfCounter or 0
+    myselfChar.Attributes.Stun = battleSetup.myselfStun or 0
+    myselfChar.Attributes.LifeSteal = battleSetup.myselfLifeSteal or 0
+    myselfChar.Attributes.CritDamageBonus = battleSetup.myselfCritDamageBonus or 0
     AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Skill.Normal.Default")
-    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Skill.Active.Default")
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, battleSetup.myselfActiveSkillTag or "Battle.Skill.Active.ZhanXian")
     AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Action.Counter")
     AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Action.Death")
     battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Myself, "Battle.Unit.Myself.Character", myselfChar)

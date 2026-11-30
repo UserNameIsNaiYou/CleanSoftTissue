@@ -22,6 +22,7 @@ nodes:
   lua_Lua_gameplay_battle_main_lua: YES
   # --- Lua/gameplay/battle/skills ---
   lua_Lua_gameplay_battle_skills_dispatcher_lua: YES
+  lua_Lua_gameplay_battle_skills_hero_zhanxian_ult_lua: YES
   # --- Private/Base/Core/Unit/Component ---
   cls_UCleanSoftTissueSpineEventBridge: YES
   # --- Private/Z_Tests ---

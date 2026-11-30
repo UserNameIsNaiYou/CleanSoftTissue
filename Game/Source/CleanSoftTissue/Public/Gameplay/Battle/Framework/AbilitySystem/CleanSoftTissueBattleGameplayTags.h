@@ -36,8 +36,24 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(EventOnDodge);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(EventOnDamaged);
 
-	//状态标签
+	//状态标签与回合推进时机标签
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleStateStunned);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleStateBurn);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleTickRoundStart);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleTickOwnerAction);
+
+	//表现反馈GameplayCue与细分标记标签
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCueBattleDamage);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCueBattleDodge);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCueBattleHeal);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCueBattleShield);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCueBattleStun);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CueFlagCrit);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CueFlagCombo);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CueFlagCounter);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CueFlagPet);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CueFlagDot);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CueFlagStunSkipped);
 
 	//属性标签, 供原子效果以数据驱动方式指定修正目标
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(StatAttack);

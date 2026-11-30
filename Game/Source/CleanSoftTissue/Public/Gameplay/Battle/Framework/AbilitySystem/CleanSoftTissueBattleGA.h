@@ -8,10 +8,8 @@
 #include "CleanSoftTissueBattleGA.generated.h"
 
 class ACleanSoftTissueUnit;
-class UCleanSoftTissueBattleBuffComponent;
 class UCleanSoftTissueBattleComponent;
 class UCleanSoftTissueBattleFlowComponent;
-class UCleanSoftTissueBattleSkillSubsystem;
 
 //单次战斗技能基类: 承接授予初始化, 目标查询, show事件帧等待, 队列桥接与Private层UnLua轻桥
 UCLASS(Abstract)
@@ -52,12 +50,6 @@ public:
 	//获取所属战斗流程组件
 	UFUNCTION(BlueprintPure, Category = "Battle|Ability") UCleanSoftTissueBattleFlowComponent* GetBattleFlowComponent() const;
 
-	//获取当前World唯一的战斗技能子系统
-	UFUNCTION(BlueprintPure, Category = "Battle|Ability") UCleanSoftTissueBattleSkillSubsystem* GetSkillSubsystem() const;
-
-	//获取宿主单位挂载的回合Buff组件
-	UFUNCTION(BlueprintPure, Category = "Battle|Ability") UCleanSoftTissueBattleBuffComponent* GetBuffComponent() const;
-
 	//通过BattleFlowComponent获取敌方主目标单位
 	UFUNCTION(BlueprintPure, Category = "Battle|Ability") ACleanSoftTissueUnit* GetTargetUnit() const;
 
@@ -66,6 +58,17 @@ public:
 
 	//执行DT_Skill中当前SkillTag配置的全部原子效果(供C++与Lua定制技能共同复用)
 	UFUNCTION(BlueprintCallable, Category = "Battle|Ability") void ExecuteConfiguredAtomicEffects();
+
+	//获取持有者当前生命比例([0,1]), 供Lua斩杀或条件倍率公式读取
+	UFUNCTION(BlueprintPure, Category = "Battle|Ability") float GetOwnerHpRatio() const;
+
+	//对当前敌方主目标执行自定义倍率命中伤害(含暴击/闪避/吸血/受击充能与GameplayCue)
+	UFUNCTION(BlueprintCallable, Category = "Battle|Ability") bool DealCustomDamageToTarget(
+		float MultiplierBps, bool bCanCrit = true, bool bIgnoreDodge = false);
+
+	//按施法者攻击力万分比向敌方主目标施加回合制DoT(RoundStart扣血并支持叠层与StateTag)
+	UFUNCTION(BlueprintCallable, Category = "Battle|Ability") bool ApplyTurnDotToTarget(
+		int32 BuffId, FName StateTagName, float AttackMultiplierBps, int32 DurationRounds, int32 MaxStacks = 1);
 
 	//委托本单位战斗组件按当前速度排队
 	UFUNCTION(BlueprintCallable, Category = "Battle|Ability") bool QueueActionBySpeed(const FGameplayTag& ActionTagOverride = FGameplayTag());
@@ -127,6 +130,7 @@ protected:
 
 	bool bAwaitingHitFrame = false; //是否正在等待show事件帧
 	bool bHitFrameReached = false; //本次动作是否已落地结算
+	int32 ExecutedTriggerCount = 0; //本场战斗内本GA实例已触发原子效果次数(天然随GA实例销毁清零)
 
 private:
 

@@ -7,7 +7,7 @@
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 
 //构造承载全部被动触发技能的通用GA
@@ -19,14 +19,13 @@ UCleanSoftTissueBattlePassiveGA::UCleanSoftTissueBattlePassiveGA()
 //按DT_Skill.TriggerTiming自主订阅开场, 回合, GAS事件或血线委托
 void UCleanSoftTissueBattlePassiveGA::OnDefaultBattleAbilityGranted()
 {
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	const FSkillConfigRow* SkillRow = SkillSubsystem ? SkillSubsystem->FindSkillRowByTag(InstanceActionTag) : nullptr;
+	UCleanSoftTissueBattleFlowComponent* FlowComponent = GetBattleFlowComponent();
+	const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(FlowComponent, InstanceActionTag);
 	if (!SkillRow)
 	{
 		return;
 	}
 
-	UCleanSoftTissueBattleFlowComponent* FlowComponent = GetBattleFlowComponent();
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent =
 		OwnerUnit ? OwnerUnit->GetUnitAbilitySystemComponent() : nullptr;
@@ -128,10 +127,9 @@ void UCleanSoftTissueBattlePassiveGA::OnBattleAbilityRemoved()
 void UCleanSoftTissueBattlePassiveGA::TriggerPassiveAbility()
 {
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent =
 		OwnerUnit ? OwnerUnit->GetUnitAbilitySystemComponent() : nullptr;
-	if (!OwnerUnit || !SkillSubsystem || !AbilitySystemComponent || !SkillSubsystem->IsUnitAlive(OwnerUnit))
+	if (!OwnerUnit || !AbilitySystemComponent || !CleanSoftTissueBattleHelper::IsUnitAlive(OwnerUnit))
 	{
 		return;
 	}
@@ -164,12 +162,11 @@ void UCleanSoftTissueBattlePassiveGA::HandleBattleGameplayEvent(FGameplayTag Eve
 void UCleanSoftTissueBattlePassiveGA::HandleHpChanged(const FOnAttributeChangeData& ChangeData)
 {
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!OwnerUnit || !SkillSubsystem || ChangeData.NewValue <= 0.0f)
+	if (!OwnerUnit || ChangeData.NewValue <= 0.0f)
 	{
 		return;
 	}
-	const double MaxHp = SkillSubsystem->GetUnitAttributeMagnitude(
+	const double MaxHp = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
 		OwnerUnit, UCleanSoftTissueUnitAttributeSet::GetMaxHPAttribute());
 	if (MaxHp > 0.0 && (static_cast<double>(ChangeData.NewValue) / MaxHp) < HpThresholdPercent)
 	{

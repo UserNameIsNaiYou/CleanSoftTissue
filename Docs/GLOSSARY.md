@@ -19,7 +19,7 @@
 | 能量与大招 | `Energy` / `ActiveSkill` | 主角战中动态资源, 上限 `10000`; 普攻充能 `2000`, 受击按掉血比例充能 (单次封顶 `5000`), 反击不充能不耗能; 大招 GA 自主监听能量属性变化, 能量满时立即插队消耗能量释放, 不替代普攻队列 |
 | 单表双轨技能 | `DT_Skill` + `LuaModulePath` | 全部战斗能力 (普攻, 大招, 反击, 死亡, 灵宠主动, 被动触发) 统一收纳于单一 `DT_Skill` (主键 `SkillTag`); 常规技能走 C++ 通用 GA + 原子效果纯配置执行, 少量特殊技能在同行填 `LuaModulePath`, 经 GA 基类 UnLua 轻桥做全量或局部钩子覆写 |
 | 原子效果原语 | `AtomicEffect` | 技能系统的最小正交结算单元, 固定收敛为 8 类: 直伤, 治疗, 护盾, 能量变更, 属性 Buff, 状态控制, 持续效果 (DoT/HoT), 追加行动; 所有技能均由原语数组数据组合而成 |
-| 回合制 Buff 与 DoT | Turn-Based Buff / DoT | 战斗内所有增益, 减益, 控制与持续伤害统一概念: 属性与状态标签通过 GAS `Infinite GE` 生效, 持续寿命按回合开始 (`RoundStart`) 或自身行动 (`OwnerAction`) 计数, 绝不使用真实秒数定时器 |
+| 回合制 Buff 与 DoT | Turn-Based GE (`ASC` 内聚) | 战斗内所有增益, 减益, 控制, 持续伤害与回合冷却统一由原生 `Infinite GE` 承载, 由 `UCleanSoftTissueAbilitySystemComponent` 按 `FGameplayTag` 时机 (`Battle.Tick.RoundStart / OwnerAction`) 驱动寿命递减, 周期 Instant GE 与到期移除, 绝不使用真实秒数定时器 |
 | 语义动画槽位 | `UnitAnimSlot` | 屏蔽不同 Spine 骨骼命名差异的统一动作抽象 (`Idle / Attack / Skill / Hit / Death / Run`), 由视觉层自动映射到骨骼实际动画名 |
 | 命中事件帧 | Spine `show` Event | 攻击与技能 Spine 骨骼内嵌的标准事件标记, 指示挥击命中或弹道发出的精确时刻, 用于触发实时 GAS 结算与受击表现 |
 | GAS 三轨 UI 反馈 | `AttributeChange / TagEvent / GameplayCue` | 战斗表现与状态同步的标准分轨机制: 血量/护盾/能量走属性变更委托, 控制/状态走 GameplayTag 事件, 飘字/暴击/闪避/治疗走原生 `GameplayCue.Battle.*`, 全部经通用 `ASC` 薄转发给 UI |

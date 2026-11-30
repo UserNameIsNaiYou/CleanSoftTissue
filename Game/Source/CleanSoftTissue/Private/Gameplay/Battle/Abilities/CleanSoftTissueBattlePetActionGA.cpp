@@ -5,7 +5,7 @@
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 
 namespace
@@ -48,14 +48,12 @@ void UCleanSoftTissueBattlePetActionGA::HandleRoundChanged(int32 NewRound, int32
 		return;
 	}
 	int32 IntervalRounds = DefaultPetIntervalRounds;
-	if (UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem())
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(
+		GetBattleFlowComponent(), InstanceActionTag))
 	{
-		if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InstanceActionTag))
+		if (SkillRow->CooldownRounds > 0)
 		{
-			if (SkillRow->CooldownRounds > 0)
-			{
-				IntervalRounds = SkillRow->CooldownRounds;
-			}
+			IntervalRounds = SkillRow->CooldownRounds;
 		}
 	}
 	if (IntervalRounds > 0 && (NewRound % IntervalRounds == 0))
@@ -77,8 +75,7 @@ void UCleanSoftTissueBattlePetActionGA::ActivateAbility(const FGameplayAbilitySp
 
 	ACleanSoftTissueUnit* PetUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!PetUnit || !TargetUnit || !SkillSubsystem || !SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (!PetUnit || !TargetUnit || !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		FinishBattleAction(true);
 		return;
@@ -91,7 +88,8 @@ void UCleanSoftTissueBattlePetActionGA::ActivateAbility(const FGameplayAbilitySp
 	}
 
 	ECleanSoftTissueUnitAnimSlot AnimationSlot = ECleanSoftTissueUnitAnimSlot::Skill;
-	if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InstanceActionTag))
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(
+		GetBattleFlowComponent(), InstanceActionTag))
 	{
 		AnimationSlot = SkillRow->AnimationSlot;
 	}
@@ -103,26 +101,25 @@ void UCleanSoftTissueBattlePetActionGA::OnHitFrameReached()
 {
 	ACleanSoftTissueUnit* PetUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!PetUnit || !TargetUnit || !SkillSubsystem || !SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (!PetUnit || !TargetUnit || !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		return;
 	}
 
-	if (SkillSubsystem->FindSkillRowByTag(InstanceActionTag) != nullptr)
+	if (CleanSoftTissueBattleHelper::FindSkillRowByTag(GetBattleFlowComponent(), InstanceActionTag) != nullptr)
 	{
 		ExecuteConfiguredAtomicEffects();
 		return;
 	}
 
 	//未配置技能行时按主人实时攻击与兜底倍率打一段灵宠伤害
-	ACleanSoftTissueUnit* OwnerCharacter = SkillSubsystem->ResolveTargetUnit(
+	ACleanSoftTissueUnit* OwnerCharacter = CleanSoftTissueBattleHelper::ResolveTargetUnit(
 		PetUnit, GetBattleFlowComponent(), false, false);
-	const double OwnerAttack = SkillSubsystem->GetUnitAttributeMagnitude(
+	const double OwnerAttack = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
 		OwnerCharacter, UCleanSoftTissueUnitAttributeSet::GetAttackAttribute());
-	const FBattleHitResolution Resolution = SkillSubsystem->ResolveHitByTag(PetUnit, TargetUnit,
+	const FBattleHitResolution Resolution = CleanSoftTissueBattleHelper::ResolveHitByTag(PetUnit, TargetUnit,
 		GetBattleFlowComponent(), FGameplayTag(), DefaultPetAttackMultiplierBps, true, false, true, OwnerAttack);
-	SkillSubsystem->ChargeTargetEnergy(TargetUnit, Resolution.HpLoss);
+	CleanSoftTissueBattleHelper::ChargeTargetEnergy(TargetUnit, Resolution.HpLoss);
 }
 
 //动作播完: 灵宠行动不重排, 由回合边界再次插队

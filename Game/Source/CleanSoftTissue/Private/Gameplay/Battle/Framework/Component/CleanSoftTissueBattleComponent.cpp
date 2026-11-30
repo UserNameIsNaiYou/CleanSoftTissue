@@ -9,8 +9,7 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGA.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
-#include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleBuffComponent.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 
 //构造无Tick的极简战斗组件
 UCleanSoftTissueBattleComponent::UCleanSoftTissueBattleComponent()
@@ -41,9 +40,11 @@ void UCleanSoftTissueBattleComponent::CleanupBattleState()
 	}
 	ClearBattleAbilities();
 
-	//卸载仅战中挂载的动态资源属性集, 保持Unit离开战斗后只保留通用面板属性集
+	//卸载仅战中挂载的动态资源属性集并清理ASC回合制GE与监听句柄, 保持Unit离开战斗后只保留通用面板属性集
 	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent())
 	{
+		AbilitySystemComponent->ClearAllTurnEffects();
+		AbilitySystemComponent->ClearWatchedSignals();
 		if (const UCleanSoftTissueBattleAttributeSet* BattleAttributeSet =
 			AbilitySystemComponent->GetSet<UCleanSoftTissueBattleAttributeSet>())
 		{
@@ -53,7 +54,7 @@ void UCleanSoftTissueBattleComponent::CleanupBattleState()
 	}
 }
 
-//初始化战斗阵营, 单位身份标签, 双属性集数值, 独立Buff组件并按BattleSkillTags统一授技
+//初始化战斗阵营, 单位身份标签, 双属性集与ASC监听并按BattleSkillTags统一授技
 bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleTeam, const FGameplayTag& InUnitTag,
 	const FBattleUnitData& InUnitData, UCleanSoftTissueBattleFlowComponent* InBattleFlowComponent)
 {
@@ -78,23 +79,6 @@ bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleT
 	if (!InitializeUnitAndBattleAttributes(InUnitData.Attributes))
 	{
 		return false;
-	}
-
-	//回合制Buff记账由独立组件承接, 与BattleComponent解耦
-	UCleanSoftTissueBattleBuffComponent* BuffComponent =
-		OwnerUnit->FindComponentByClass<UCleanSoftTissueBattleBuffComponent>();
-	if (!BuffComponent)
-	{
-		BuffComponent = NewObject<UCleanSoftTissueBattleBuffComponent>(OwnerUnit, TEXT("BattleBuffComponent"));
-		if (BuffComponent)
-		{
-			OwnerUnit->AddInstanceComponent(BuffComponent);
-			BuffComponent->RegisterComponent();
-		}
-	}
-	if (BuffComponent)
-	{
-		BuffComponent->Initialize(InBattleFlowComponent);
 	}
 
 	//把战斗行动激活入口挂到宿主的通用委托插座上, Base层无需认识Battle组件
@@ -203,6 +187,15 @@ bool UCleanSoftTissueBattleComponent::InitializeUnitAndBattleAttributes(const FB
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetEnergyAttribute(), 0.0f);
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetIncomingDamageAttribute(), 0.0f);
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetIncomingHealAttribute(), 0.0f);
+
+	//在ASC完成初始化后再挂接核心属性与状态Tag的三轨UI监听
+	AbilitySystemComponent->WatchAttribute(UnitAttributeSet->GetMaxHPAttribute());
+	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetHPAttribute());
+	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetShieldAttribute());
+	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetEnergyAttribute());
+	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetMaxEnergyAttribute());
+	AbilitySystemComponent->WatchGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned);
+	AbilitySystemComponent->WatchGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateBurn);
 	return true;
 }
 
@@ -211,8 +204,7 @@ bool UCleanSoftTissueBattleComponent::GrantBattleAbility(const FGameplayTag& Ski
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
 	UCleanSoftTissueBattleFlowComponent* FlowComponent = BattleFlowComponent.Get();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = UCleanSoftTissueBattleSkillSubsystem::Get(this);
-	if (!AbilitySystemComponent || !FlowComponent || !SkillSubsystem || !SkillTag.IsValid())
+	if (!AbilitySystemComponent || !FlowComponent || !SkillTag.IsValid())
 	{
 		return false;
 	}
@@ -221,7 +213,8 @@ bool UCleanSoftTissueBattleComponent::GrantBattleAbility(const FGameplayTag& Ski
 		return true;
 	}
 
-	TSubclassOf<UCleanSoftTissueBattleGA> AbilityClass = SkillSubsystem->ResolveAbilityClassForSkill(SkillTag);
+	TSubclassOf<UCleanSoftTissueBattleGA> AbilityClass = CleanSoftTissueBattleHelper::ResolveAbilityClassForSkill(
+		FlowComponent, SkillTag);
 	if (!AbilityClass || AbilityClass->HasAnyClassFlags(CLASS_Abstract))
 	{
 		print(Battle, Error, TEXT("UCleanSoftTissueBattleComponent::GrantBattleAbility missing GA class for tag=%s"),

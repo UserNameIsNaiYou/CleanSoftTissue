@@ -1,11 +1,13 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGA.h"
 
 #include "Base/Core/Unit/CleanSoftTissueUnit.h"
+#include "Base/Core/Unit/Component/CleanSoftTissueAbilitySystemComponent.h"
+#include "Base/Core/Unit/Component/CleanSoftTissueUnitAttributeSet.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
+#include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleAttributeSet.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
-#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillSubsystem.h"
-#include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleBuffComponent.h"
+#include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 #include "UnLua.h"
@@ -46,13 +48,11 @@ void UCleanSoftTissueBattleGA::OnBattleAbilityGranted(const FGameplayTag& InSkil
 	BattleFlowComponent = InBattleFlowComponent;
 	BattleComponent = InBattleComponent;
 	LuaModulePath.Reset();
+	ExecutedTriggerCount = 0;
 
-	if (UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem())
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(InBattleFlowComponent, InSkillTag))
 	{
-		if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InSkillTag))
-		{
-			LuaModulePath = SkillRow->LuaModulePath;
-		}
+		LuaModulePath = SkillRow->LuaModulePath;
 	}
 
 	if (!TryDispatchLuaHook(TEXT("OnGranted")))
@@ -136,30 +136,10 @@ UCleanSoftTissueBattleFlowComponent* UCleanSoftTissueBattleGA::GetBattleFlowComp
 	return BattleFlowComponent.Get();
 }
 
-//获取当前World唯一的战斗技能子系统
-UCleanSoftTissueBattleSkillSubsystem* UCleanSoftTissueBattleGA::GetSkillSubsystem() const
-{
-	if (const ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit())
-	{
-		return UCleanSoftTissueBattleSkillSubsystem::Get(OwnerUnit);
-	}
-	return UCleanSoftTissueBattleSkillSubsystem::Get(BattleFlowComponent.Get());
-}
-
-//获取宿主单位挂载的回合Buff组件
-UCleanSoftTissueBattleBuffComponent* UCleanSoftTissueBattleGA::GetBuffComponent() const
-{
-	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
-	return OwnerUnit ? OwnerUnit->FindComponentByClass<UCleanSoftTissueBattleBuffComponent>() : nullptr;
-}
-
 //通过BattleFlowComponent获取敌方主目标单位
 ACleanSoftTissueUnit* UCleanSoftTissueBattleGA::GetTargetUnit() const
 {
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	return SkillSubsystem
-		? SkillSubsystem->ResolveTargetUnit(GetOwnerUnit(), BattleFlowComponent.Get(), true, false)
-		: nullptr;
+	return CleanSoftTissueBattleHelper::ResolveTargetUnit(GetOwnerUnit(), BattleFlowComponent.Get(), true, false);
 }
 
 //播放动作并等待Spine内嵌show事件帧
@@ -168,13 +148,86 @@ void UCleanSoftTissueBattleGA::BeginActionAnimation(ECleanSoftTissueUnitAnimSlot
 	PlayActionAnimation(AnimationSlot);
 }
 
-//执行DT_Skill中当前SkillTag配置的全部原子效果
+//执行DT_Skill中当前SkillTag配置的全部原子效果(带本GA实例触发上限校验)
 void UCleanSoftTissueBattleGA::ExecuteConfiguredAtomicEffects()
 {
-	if (UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem())
+	UCleanSoftTissueBattleFlowComponent* FlowComponent = BattleFlowComponent.Get();
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(FlowComponent, InstanceActionTag))
 	{
-		SkillSubsystem->ExecuteSkillByTag(GetOwnerUnit(), BattleFlowComponent.Get(), InstanceActionTag);
+		if (SkillRow->MaxTriggerCount > 0 && ExecutedTriggerCount >= SkillRow->MaxTriggerCount)
+		{
+			return;
+		}
 	}
+	++ExecutedTriggerCount;
+	CleanSoftTissueBattleHelper::ExecuteSkillByTag(GetOwnerUnit(), FlowComponent, InstanceActionTag);
+}
+
+//获取持有者当前生命比例([0,1]), 供Lua斩杀或条件倍率公式读取
+float UCleanSoftTissueBattleGA::GetOwnerHpRatio() const
+{
+	const ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	if (!OwnerUnit)
+	{
+		return 1.0f;
+	}
+	const double MaxHp = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
+		OwnerUnit, UCleanSoftTissueUnitAttributeSet::GetMaxHPAttribute());
+	if (MaxHp <= 0.0)
+	{
+		return 1.0f;
+	}
+	const double CurrentHp = CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(
+		OwnerUnit, UCleanSoftTissueBattleAttributeSet::GetHPAttribute());
+	return static_cast<float>(FMath::Clamp(CurrentHp / MaxHp, 0.0, 1.0));
+}
+
+//对当前敌方主目标执行自定义倍率命中伤害(含暴击/闪避/吸血/受击充能与GameplayCue)
+bool UCleanSoftTissueBattleGA::DealCustomDamageToTarget(float MultiplierBps, bool bCanCrit, bool bIgnoreDodge)
+{
+	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
+	if (!OwnerUnit || !TargetUnit)
+	{
+		return false;
+	}
+	const FBattleHitResolution Resolution = CleanSoftTissueBattleHelper::ResolveHitByTag(
+		OwnerUnit,
+		TargetUnit,
+		BattleFlowComponent.Get(),
+		InstanceActionTag,
+		static_cast<double>(MultiplierBps),
+		bCanCrit,
+		bIgnoreDodge,
+		false);
+	if (Resolution.HpLoss > 0.0)
+	{
+		CleanSoftTissueBattleHelper::ChargeTargetEnergy(TargetUnit, Resolution.HpLoss);
+	}
+	return Resolution.bHit;
+}
+
+//按施法者攻击力万分比向敌方主目标施加回合制DoT
+bool UCleanSoftTissueBattleGA::ApplyTurnDotToTarget(int32 BuffId, FName StateTagName, float AttackMultiplierBps,
+	int32 DurationRounds, int32 MaxStacks)
+{
+	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
+	if (!OwnerUnit || !TargetUnit)
+	{
+		return false;
+	}
+	const FGameplayTag StateTag = StateTagName.IsNone()
+		? FGameplayTag()
+		: FGameplayTag::RequestGameplayTag(StateTagName, false);
+	return CleanSoftTissueBattleHelper::ApplyTurnDotByMultiplier(
+		OwnerUnit,
+		TargetUnit,
+		BuffId,
+		StateTag,
+		static_cast<double>(AttackMultiplierBps),
+		DurationRounds,
+		MaxStacks);
 }
 
 //委托本单位战斗组件按当前速度排队
@@ -210,16 +263,26 @@ bool UCleanSoftTissueBattleGA::QueueImmediateActionForUnit(ACleanSoftTissueUnit*
 	return TargetBattleComponent->QueueImmediateAction(ActionTag);
 }
 
-//眩晕跳过: 消耗一层眩晕并按需重新排队
+//眩晕跳过: 直接向宿主ASC消耗1回合眩晕并发射跳过Cue
 bool UCleanSoftTissueBattleGA::TrySkipByStun(bool bRequeueAction, const FGameplayTag& RequeueTagOverride)
 {
-	UCleanSoftTissueBattleBuffComponent* BuffComponent = GetBuffComponent();
-	if (!BuffComponent || !BuffComponent->HasStateTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned))
+	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
+	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent =
+		OwnerUnit ? OwnerUnit->GetUnitAbilitySystemComponent() : nullptr;
+	if (!AbilitySystemComponent
+		|| !AbilitySystemComponent->HasMatchingGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned))
 	{
 		return false;
 	}
 
-	BuffComponent->ConsumeStateBuff(CleanSoftTissueBattleGameplayTags::BattleStateStunned);
+	AbilitySystemComponent->ConsumeTurnEffectByTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned, 1);
+
+	FGameplayCueParameters CueParameters;
+	CueParameters.Instigator = OwnerUnit;
+	CueParameters.AggregatedSourceTags.AddTag(CleanSoftTissueBattleGameplayTags::CueFlagStunSkipped);
+	AbilitySystemComponent->ExecuteLocalGameplayCue(
+		CleanSoftTissueBattleGameplayTags::GameplayCueBattleStun, CueParameters);
+
 	print_dev(Battle, Display, TEXT("UCleanSoftTissueBattleGA::TrySkipByStun skipped by stun tag=%s"),
 		*InstanceActionTag.ToString());
 
@@ -231,30 +294,20 @@ bool UCleanSoftTissueBattleGA::TrySkipByStun(bool bRequeueAction, const FGamepla
 	return true;
 }
 
-//结算持有者出手时机的Buff与持续效果, 返回结算后宿主是否仍然存活
+//结算持有者出手时机的回合制GE, 返回结算后宿主是否仍然存活
 bool UCleanSoftTissueBattleGA::TickOwnerActionBuffs()
 {
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!OwnerUnit || !SkillSubsystem || !SkillSubsystem->IsUnitAlive(OwnerUnit))
+	if (!OwnerUnit || !CleanSoftTissueBattleHelper::IsUnitAlive(OwnerUnit))
 	{
 		return false;
 	}
 
-	if (UCleanSoftTissueBattleBuffComponent* BuffComponent = GetBuffComponent())
+	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = OwnerUnit->GetUnitAbilitySystemComponent())
 	{
-		TArray<FBattleBuffInstance> DueDots;
-		BuffComponent->AdvanceBuffTimers(EBattleBuffTickTiming::OwnerAction, DueDots);
-		for (const FBattleBuffInstance& DotBuff : DueDots)
-		{
-			SkillSubsystem->ApplyDotInstance(OwnerUnit, DotBuff);
-			if (!SkillSubsystem->IsUnitAlive(OwnerUnit))
-			{
-				break;
-			}
-		}
+		AbilitySystemComponent->AdvanceTurnEffects(CleanSoftTissueBattleGameplayTags::BattleTickOwnerAction);
 	}
-	return SkillSubsystem->IsUnitAlive(OwnerUnit);
+	return CleanSoftTissueBattleHelper::IsUnitAlive(OwnerUnit);
 }
 
 //按指定原因与胜方结束整场战斗流程

@@ -35,9 +35,9 @@ void UCleanSoftTissueBattleAttackGA::ActivateAbility(const FGameplayAbilitySpecH
 
 	ACleanSoftTissueUnit* AttackerUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!AttackerUnit || !TargetUnit || !SkillSubsystem
-		|| !SkillSubsystem->IsUnitAlive(AttackerUnit) || !SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (!AttackerUnit || !TargetUnit
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(AttackerUnit)
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		print_dev(Battle, Display, TEXT("UCleanSoftTissueBattleAttackGA::ActivateAbility skip attack for dead or invalid unit"));
 		FinishBattleAction(true);
@@ -70,21 +70,23 @@ void UCleanSoftTissueBattleAttackGA::ActivateAbility(const FGameplayAbilitySpecH
 	//正常普攻出手前派发BeforeAttack事件供被动GA响应
 	if (!bCounterAction)
 	{
-		SkillSubsystem->SendBattleGameplayEvent(AttackerUnit,
+		CleanSoftTissueBattleHelper::SendBattleGameplayEvent(AttackerUnit,
 			CleanSoftTissueBattleGameplayTags::EventBeforeAttack, TargetUnit);
-		if (!SkillSubsystem->IsUnitAlive(AttackerUnit) || !SkillSubsystem->IsUnitAlive(TargetUnit))
+		if (!CleanSoftTissueBattleHelper::IsUnitAlive(AttackerUnit)
+			|| !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 		{
 			FinishBattleAction(true);
 			return;
 		}
 		ComboChanceBps = FMath::Clamp(
-			SkillSubsystem->GetUnitAttributeMagnitude(AttackerUnit, UCleanSoftTissueUnitAttributeSet::GetComboAttribute())
-			- SkillSubsystem->GetUnitAttributeMagnitude(TargetUnit, UCleanSoftTissueUnitAttributeSet::GetAntiComboAttribute()),
+			CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(AttackerUnit, UCleanSoftTissueUnitAttributeSet::GetComboAttribute())
+			- CleanSoftTissueBattleHelper::GetUnitAttributeMagnitude(TargetUnit, UCleanSoftTissueUnitAttributeSet::GetAntiComboAttribute()),
 			0.0, static_cast<double>(CleanSoftTissueBattleRule::BasisPointScale));
 	}
 
 	ECleanSoftTissueUnitAnimSlot AnimationSlot = ECleanSoftTissueUnitAnimSlot::Attack;
-	if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InstanceActionTag))
+	if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(
+		GetBattleFlowComponent(), InstanceActionTag))
 	{
 		AnimationSlot = SkillRow->AnimationSlot;
 	}
@@ -96,9 +98,9 @@ void UCleanSoftTissueBattleAttackGA::OnHitFrameReached()
 {
 	ACleanSoftTissueUnit* AttackerUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
-	if (!AttackerUnit || !TargetUnit || !SkillSubsystem
-		|| !SkillSubsystem->IsUnitAlive(AttackerUnit) || !SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (!AttackerUnit || !TargetUnit
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(AttackerUnit)
+		|| !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		return;
 	}
@@ -106,7 +108,8 @@ void UCleanSoftTissueBattleAttackGA::OnHitFrameReached()
 	double DamageMultiplierBps = CleanSoftTissueBattleRule::BasisPointScale;
 	if (!bCounterAction)
 	{
-		if (const FSkillConfigRow* SkillRow = SkillSubsystem->FindSkillRowByTag(InstanceActionTag))
+		if (const FSkillConfigRow* SkillRow = CleanSoftTissueBattleHelper::FindSkillRowByTag(
+			GetBattleFlowComponent(), InstanceActionTag))
 		{
 			if (SkillRow->DamageMultiplierBps > 0)
 			{
@@ -115,19 +118,24 @@ void UCleanSoftTissueBattleAttackGA::OnHitFrameReached()
 		}
 	}
 
-	LastResolution = SkillSubsystem->ResolveHitByTag(AttackerUnit, TargetUnit, GetBattleFlowComponent(),
-		InstanceActionTag, DamageMultiplierBps, true, false, false);
+	FGameplayTagContainer ExtraCueFlags;
+	if (!bCounterAction && HitIndex > 1)
+	{
+		ExtraCueFlags.AddTag(CleanSoftTissueBattleGameplayTags::CueFlagCombo);
+	}
+	LastResolution = CleanSoftTissueBattleHelper::ResolveHitByTag(AttackerUnit, TargetUnit, GetBattleFlowComponent(),
+		InstanceActionTag, DamageMultiplierBps, true, false, false, 0.0, nullptr, ExtraCueFlags);
 
 	//充能按出手结算攻方, 按扣血结算受击方; 反击行动双向都不充能
 	if (!bCounterAction)
 	{
 		if (HitIndex == 1)
 		{
-			SkillSubsystem->ChargeAttackerEnergy(AttackerUnit);
+			CleanSoftTissueBattleHelper::ChargeAttackerEnergy(AttackerUnit);
 		}
 		if (LastResolution.HpLoss > 0.0)
 		{
-			SkillSubsystem->ChargeTargetEnergy(TargetUnit, LastResolution.HpLoss);
+			CleanSoftTissueBattleHelper::ChargeTargetEnergy(TargetUnit, LastResolution.HpLoss);
 		}
 	}
 }
@@ -137,10 +145,9 @@ void UCleanSoftTissueBattleAttackGA::OnActionAnimationComplete()
 {
 	ACleanSoftTissueUnit* AttackerUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
-	UCleanSoftTissueBattleSkillSubsystem* SkillSubsystem = GetSkillSubsystem();
 
 	//反击行动不再参与连击与二次反击, 直接收口
-	if (bCounterAction || !AttackerUnit || !TargetUnit || !SkillSubsystem)
+	if (bCounterAction || !AttackerUnit || !TargetUnit)
 	{
 		FinishBattleAction();
 		return;
@@ -148,10 +155,11 @@ void UCleanSoftTissueBattleAttackGA::OnActionAnimationComplete()
 
 	//连击: 双方存活且未达5击上限时有概率续播下一段普攻
 	if (HitIndex < CleanSoftTissueBattleRule::MaxComboHitCount
-		&& SkillSubsystem->IsUnitAlive(AttackerUnit) && SkillSubsystem->IsUnitAlive(TargetUnit)
+		&& CleanSoftTissueBattleHelper::IsUnitAlive(AttackerUnit)
+		&& CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit)
 		&& HitIndex > 0 && LastResolution.bHit && !LastResolution.bDodged)
 	{
-		if (SkillSubsystem->RollCombo(AttackerUnit, TargetUnit, ComboChanceBps))
+		if (CleanSoftTissueBattleHelper::RollCombo(AttackerUnit, TargetUnit, ComboChanceBps))
 		{
 			++HitIndex;
 			BeginActionAnimation(ECleanSoftTissueUnitAnimSlot::Attack);
@@ -160,19 +168,19 @@ void UCleanSoftTissueBattleAttackGA::OnActionAnimationComplete()
 	}
 
 	//反击插队: 受击方存活, 未被眩晕且持有反击GA时委托目标单位插入立即反击
-	if (SkillSubsystem->IsUnitAlive(TargetUnit))
+	if (CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		const UAbilitySystemComponent* TargetAsc = TargetUnit->GetAbilitySystemComponent();
 		const bool bTargetStunned = TargetAsc
 			&& TargetAsc->HasMatchingGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned);
-		if (!bTargetStunned && SkillSubsystem->RollCounter(AttackerUnit, TargetUnit))
+		if (!bTargetStunned && CleanSoftTissueBattleHelper::RollCounter(AttackerUnit, TargetUnit))
 		{
 			QueueImmediateActionForUnit(TargetUnit, CleanSoftTissueBattleGameplayTags::GetCounterTag());
 		}
 	}
 
 	//攻击方仍存活时委托单位按当前速度续排下一次普攻
-	if (SkillSubsystem->IsUnitAlive(AttackerUnit))
+	if (CleanSoftTissueBattleHelper::IsUnitAlive(AttackerUnit))
 	{
 		QueueActionBySpeed();
 	}

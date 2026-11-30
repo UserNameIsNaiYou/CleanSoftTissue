@@ -40,6 +40,18 @@ Tools\run_editor.bat
 
 `check_machine.ps1` 全部 PASS 再开工. 双击 `Game\CleanSoftTissue.uproject` 也应能直接打开, 且关闭后 `git status` 保持干净.
 
+### 4. (可选) 多 Agent CLI 检查
+
+若本机需要使用反重力通过 CLI 单向派单给 CodeBuddy:
+
+```bat
+codebuddy.cmd --version
+```
+
+- 确认 CodeBuddy CLI 已安装并在 `PATH` 中, 且已在本机完成账号登录.
+- Windows 下统一调用 `codebuddy.cmd` (或通过 `Tools\Invoke-CodeBuddy.ps1`), 避免直接执行 `codebuddy` 触发 PowerShell 执行策略拦截 `codebuddy.ps1`.
+- 无需额外同步配置: `.agents/rules/`, `.agents/skills/`, `.codebuddy/rules/` 与 `Tools\Invoke-CodeBuddy.ps1` 均随 Git 同步, 长任务临时目录 `.agents/handoff/` 首次派单时自动创建.
+
 ## 失败排查表
 
 | 现象 | 原因 | 处理 |
@@ -53,6 +65,7 @@ Tools\run_editor.bat
 | `git status` 里 `.uproject` 总是被改 | 别名失效, UE 回写成本机 GUID | 修别名; 不要提交该改动 |
 | LFS 资源是 130 字节的指针文本 | 未装 git-lfs 或未 `git lfs pull` | `git lfs install` 后 `git lfs pull` |
 | 大量文件显示整篇修改, 但内容没变 | 行尾被另一台机器改写 | 统一用 `.gitattributes` 的 `text=auto`; 不要手动改 `core.autocrlf` |
+| 运行 `codebuddy` 报 `PSSecurityException` / `running scripts is disabled` | Windows PowerShell 执行策略拦截了全局 npm 的 `codebuddy.ps1` | 改用 `codebuddy.cmd` 或统一通过 `Tools\Invoke-CodeBuddy.ps1` 调用 |
 
 ## 环境基准 (2026-11-27, 主开发机)
 
