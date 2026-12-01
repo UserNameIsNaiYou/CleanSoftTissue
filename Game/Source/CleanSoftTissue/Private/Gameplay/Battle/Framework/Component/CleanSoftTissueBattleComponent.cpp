@@ -38,10 +38,10 @@ void UCleanSoftTissueBattleComponent::CleanupBattleState()
 	ClearAllTurnEffects();
 	UnbindRemovedDelegate();
 
-	//卸载仅战中挂载的动态资源属性集并清理ASC监听句柄, 保持Unit离开战斗后只保留通用面板属性集
+	//卸载仅战中挂载的动态资源属性集并清理ASC属性监听句柄, 保持Unit离开战斗后只保留通用面板属性集
 	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent())
 	{
-		AbilitySystemComponent->ClearWatchedSignals();
+		AbilitySystemComponent->ClearWatchedAttributes();
 		if (const UCleanSoftTissueBattleAttributeSet* BattleAttributeSet =
 			AbilitySystemComponent->GetSet<UCleanSoftTissueBattleAttributeSet>())
 		{
@@ -182,14 +182,7 @@ bool UCleanSoftTissueBattleComponent::InitializeUnitAndBattleAttributes(const FB
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetIncomingDamageAttribute(), 0.0f);
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetIncomingHealAttribute(), 0.0f);
 
-	//在ASC完成初始化后再挂接核心属性与状态Tag的三轨UI监听
-	AbilitySystemComponent->WatchAttribute(UnitAttributeSet->GetMaxHPAttribute());
-	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetHPAttribute());
-	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetShieldAttribute());
-	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetEnergyAttribute());
-	AbilitySystemComponent->WatchAttribute(BattleAttributeSet->GetMaxEnergyAttribute());
-	AbilitySystemComponent->WatchGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned);
-	AbilitySystemComponent->WatchGameplayTag(CleanSoftTissueBattleGameplayTags::BattleStateBurn);
+	//属性与状态Tag的监听由表现层按需注册, 战斗组件不替UI决定订阅哪些属性
 	return true;
 }
 
@@ -591,6 +584,31 @@ FGameplayTag UCleanSoftTissueBattleComponent::GetUnitTag() const
 	return UnitTag;
 }
 
+//按单位Actor取其挂载的战斗组件
+UCleanSoftTissueBattleComponent* UCleanSoftTissueBattleComponent::FindBattleComponent(const AActor* UnitActor)
+{
+	return UnitActor ? UnitActor->FindComponentByClass<UCleanSoftTissueBattleComponent>() : nullptr;
+}
+
+//判断本次反馈的来源修饰标记中是否包含指定Tag
+bool UCleanSoftTissueBattleComponent::DoesFeedbackHaveFlagByName(
+	const FGameplayTagContainer& SourceFlags, FName FlagTagName)
+{
+	const FGameplayTag FlagTag = FGameplayTag::RequestGameplayTag(FlagTagName, false);
+	return FlagTag.IsValid() && SourceFlags.HasTag(FlagTag);
+}
+
+//派发一次战斗瞬态表现反馈, 表现层通过OnBattleFeedback消费
+void UCleanSoftTissueBattleComponent::EmitBattleFeedback(const FGameplayTag& FeedbackTag, float Magnitude,
+	const FGameplayTagContainer& SourceFlags)
+{
+	if (!FeedbackTag.IsValid())
+	{
+		return;
+	}
+	OnBattleFeedback.Broadcast(FeedbackTag, Magnitude, SourceFlags);
+}
+
 //保证ActiveGameplayEffect移除监听只注册一次, 若更换了ASC实例则先解绑旧监听
 void UCleanSoftTissueBattleComponent::EnsureRemovedDelegateBound(
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent)
@@ -641,7 +659,7 @@ void UCleanSoftTissueBattleComponent::HandleActiveGameplayEffectRemoved(
 	}
 }
 
-//按当前堆叠层数执行周期性GE, 并通过属性前后台阶变化量触发本地GameplayCue
+//按当前堆叠层数执行周期性GE, 并通过属性前后差量派发战斗表现反馈
 void UCleanSoftTissueBattleComponent::TriggerPeriodicEffectForEntry(const FTurnBasedEffectEntry& Entry)
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
@@ -659,7 +677,8 @@ void UCleanSoftTissueBattleComponent::TriggerPeriodicEffectForEntry(const FTurnB
 	{
 		for (const FGameplayAttribute& MeasuredAttribute : Entry.PeriodicCueDeltaAttributes)
 		{
-			BeforeAttributeSum += AbilitySystemComponent->GetAttributeValue(MeasuredAttribute);
+			BeforeAttributeSum += MeasuredAttribute.IsValid()
+				? AbilitySystemComponent->GetNumericAttribute(MeasuredAttribute) : 0.0f;
 		}
 	}
 
@@ -677,18 +696,14 @@ void UCleanSoftTissueBattleComponent::TriggerPeriodicEffectForEntry(const FTurnB
 		float AfterAttributeSum = 0.0f;
 		for (const FGameplayAttribute& MeasuredAttribute : Entry.PeriodicCueDeltaAttributes)
 		{
-			AfterAttributeSum += AbilitySystemComponent->GetAttributeValue(MeasuredAttribute);
+			AfterAttributeSum += MeasuredAttribute.IsValid()
+				? AbilitySystemComponent->GetNumericAttribute(MeasuredAttribute) : 0.0f;
 		}
 
 		const float ResolvedDelta = FMath::Abs(BeforeAttributeSum - AfterAttributeSum);
 		if (ResolvedDelta > 0.0f)
 		{
-			FGameplayCueParameters CueParameters;
-			CueParameters.RawMagnitude = ResolvedDelta;
-			CueParameters.NormalizedMagnitude = static_cast<float>(StackCount);
-			CueParameters.AggregatedSourceTags.AppendTags(Entry.PeriodicCueSourceTags);
-			CueParameters.Instigator = GetOwner();
-			AbilitySystemComponent->ExecuteLocalGameplayCue(Entry.PeriodicCueTag, CueParameters);
+			EmitBattleFeedback(Entry.PeriodicCueTag, ResolvedDelta, Entry.PeriodicCueSourceTags);
 		}
 	}
 }

@@ -1,6 +1,7 @@
 # Plan: CleanSoftTissue 战斗最终定稿架构 (详细到每个 C++ 类与 Lua 脚本)
 
 > 记录时间: 2026-11-30. 读者: 人 + AI. 状态: 生效.
+> 修订 2026-12-01: 通用 `ASC` 只保留属性读取与属性变更委托; 状态 Tag 由 HUD 直读 `GetGameplayTagCount`; 瞬态表现改由 `UCleanSoftTissueBattleComponent::OnBattleFeedback` 广播. 以 `ADR_0006` 修订小节为准, 下文的拓扑图与时序图是 2026-11-30 的快照, 三轨相关连线按修订内容理解.
 > 定位: 个人练手 + UE 客户端面试作品. 当前只聚焦**战斗模式完整跑通** (洞府/图鉴/内视冻结不投入, 战斗入口用临时变量组装对阵, 不依赖玩家存档).
 > 决策依据: `AGENTS.md`, `ADR_0004`, `ADR_0005`, `ADR_0006`, `ADR_0007`, `Docs/GLOSSARY.md`.
 
@@ -11,7 +12,7 @@
 1. **不做多余中间组件**: 不拆 `BattleStageComponent`, 不套 `BattleViewModel`, 不加 `UTurnDurationGameplayEffectComponent`, 并直接退役删掉 405 行的 `BattleBuffComponent`.
 2. **保留全 GA 自主入队风格**: 5 个通用战斗 GA (普攻 / 大招 / 灵宠 / 死亡 / 被动) 延续 `ADR_0005` 自主订阅与入队; 跨回合 DoT/Buff 由 `Flow` 显式先推进 `ASC->AdvanceTurnEffects`, 再广播回合事件, 消除 DoT 与灵宠抢时序的竞态.
 3. **回合制 GE 全内聚在 `ASC`**: 属性 Buff, 控制状态, 灼烧 DoT, 回合冷却统一用原生 `Infinite GE` + `ASC` 回合追踪表 (`ADR_0007`), 不改一行 UE 引擎源码.
-4. **UI 想显示啥自己去绑**: `WBP_BattleHUD.lua` 直接订阅 `BattleFlowComponent` 流程委托 + 双方主角 `ASC` 的 GAS 标准三轨 (`AttributeValueChange` / `GameplayTagChanged` / `GameplayCueExecuted`, 见 `ADR_0006`), 不做 `FBattleFeedbackEvent` 妥协结构体.
+4. **UI 想显示啥自己去绑**: `WBP_BattleHUD.lua` 直接订阅 `BattleFlowComponent` 流程委托, 双方主角 `ASC` 的属性变更委托与 `BattleComponent` 的表现反馈委托 (见 `ADR_0006` 修订), 不做 `FBattleFeedbackEvent` 妥协结构体.
 5. **纯数据与临时配置驱动**: 战斗开战输入经 `ScenarioBattle` 提供的 C++ 安全方法写入, Lua 绝不直接创建或查询 `TMap<FGameplayTag, ...>` 规避 UnLua 反射哈希崩溃.
 
 ---

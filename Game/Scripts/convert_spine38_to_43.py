@@ -958,7 +958,119 @@ def convert_spine38_bin_to_43_dict(bin_path: Path) -> dict:
     return result
 
 
-def convert_spine_directory(source_dir: Path, output_dir: Path, asset_base_name: str) -> None:
+# Standard slot name to candidate raw animation names, resolved in order.
+# character and monster share the same chains; character keeps idle1~idle3 as a last resort
+# because the legacy player_140501 sample only exports idle variants.
+PROFILE_RULES: dict[str, dict[str, list[str]]] = {
+    "character": {
+        "idle": ["idle", "stand"],
+        "attack": ["attack", "attack01", "attack02", "attack03", "attack04", "idle1"],
+        "skill": ["skill", "attack02", "attack03", "attack04", "attack01", "attack", "idle2"],
+        "hit": ["hit", "beAtk", "idle3"],
+        "death": ["death", "dead", "die", "idle3"],
+        "run": ["run", "move"],
+    },
+    "monster": {
+        "idle": ["idle", "stand"],
+        "attack": ["attack", "attack01", "attack02", "attack03", "attack04"],
+        "skill": ["skill", "attack02", "attack03", "attack04", "attack01"],
+        "hit": ["hit", "beAtk"],
+        "death": ["death", "dead", "die"],
+        "run": ["run", "move"],
+    },
+    "pet": {
+        "idle": ["idle", "stand"],
+        "skill": ["skill", "attack", "attack01", "attack02"],
+        "run": ["run", "move"],
+    },
+    "effect": {
+        "idle": ["idle", "idle1", "idle2", "idle3"],
+    },
+}
+
+# Legacy idle variants may be reused by several slots, the old player sample has nothing else.
+LEGACY_DUPLICATE_CANDIDATES = {"idle1", "idle2", "idle3"}
+
+# Animation names that mark a hit frame inside a Spine skeleton event timeline.
+SHOW_EVENT_NAME = "show"
+
+
+def normalize_animations(animations: dict, profile: str, overrides: dict[str, str],
+                         keep_unmapped: bool) -> tuple[dict, dict[str, str], list[str], list[str]]:
+    """Rename raw animation keys to the six semantic slot names used by ECleanSoftTissueUnitAnimSlot."""
+    visible = {name: data for name, data in animations.items() if not name.endswith("_NoBg")}
+    if profile == "raw" and not overrides:
+        return visible, {}, [], []
+
+    rules = PROFILE_RULES.get(profile)
+    if rules is None:
+        raise ValueError(f"Unknown profile: {profile}")
+
+    normalized: dict = {}
+    mapping: dict[str, str] = {}
+    used: set[str] = set()
+
+    # Explicit overrides win and occupy their source name first.
+    for slot, source_name in overrides.items():
+        if slot not in rules:
+            raise ValueError(f"Override slot {slot} is not valid for profile {profile}")
+        if source_name not in visible:
+            print(f"[WARN] override {slot}={source_name} not found in source animations")
+            continue
+        normalized[slot] = visible[source_name]
+        mapping[slot] = source_name
+        used.add(source_name)
+
+    for slot, candidates in rules.items():
+        if slot in normalized:
+            continue
+        for candidate in candidates:
+            if candidate not in visible:
+                continue
+            if candidate in used and candidate not in LEGACY_DUPLICATE_CANDIDATES:
+                continue
+            normalized[slot] = visible[candidate]
+            mapping[slot] = candidate
+            used.add(candidate)
+            break
+        else:
+            # A skeleton with a single strike animation reuses it for the skill slot.
+            if slot == "skill" and mapping.get("attack"):
+                attack_source = mapping["attack"]
+                normalized[slot] = visible[attack_source]
+                mapping[slot] = attack_source
+
+    if keep_unmapped:
+        for name, data in visible.items():
+            if name not in used and name not in normalized:
+                normalized[name] = data
+
+    missing = [slot for slot in rules if slot not in normalized]
+    no_show = [slot for slot in ("attack", "skill") if slot in normalized
+               and not any(key.get("name") == SHOW_EVENT_NAME
+                           for key in normalized[slot].get("events", []))]
+    return normalized, mapping, missing, no_show
+
+
+def parse_anim_map(text: str) -> dict[str, str]:
+    """Parse --anim-map such as 'attack=attack03,skill=attack04' into a slot dictionary."""
+    overrides: dict[str, str] = {}
+    for item in text.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        slot, _, source = item.partition("=")
+        slot = slot.strip()
+        source = source.strip()
+        if not slot or not source:
+            raise ValueError(f"Bad --anim-map item: {item}")
+        overrides[slot] = source
+    return overrides
+
+
+def convert_spine_directory(source_dir: Path, output_dir: Path, asset_base_name: str,
+                            profile: str = "raw", overrides: dict[str, str] | None = None,
+                            keep_unmapped: bool = False) -> None:
     bin_path = source_dir / "skeleton.bin"
     atlas_path = source_dir / "skeleton.atlas"
     png_path = source_dir / "skeleton.png"
@@ -967,6 +1079,14 @@ def convert_spine_directory(source_dir: Path, output_dir: Path, asset_base_name:
 
     output_dir.mkdir(parents=True, exist_ok=True)
     skeleton_dict = convert_spine38_bin_to_43_dict(bin_path)
+
+    raw_animations = skeleton_dict.get("animations", {})
+    normalized, mapping, missing, no_show = normalize_animations(
+        raw_animations, profile, overrides or {}, keep_unmapped)
+    if normalized:
+        skeleton_dict["animations"] = normalized
+    else:
+        skeleton_dict.pop("animations", None)
 
     out_json = output_dir / f"{asset_base_name}-data.json"
     out_atlas = output_dir / f"{asset_base_name}-atlas.atlas"
@@ -988,6 +1108,9 @@ def convert_spine_directory(source_dir: Path, output_dir: Path, asset_base_name:
     shutil.copy2(png_path, out_png)
     anims = list(skeleton_dict.get("animations", {}).keys())
     print(f"CONVERTED {source_dir.name} -> {out_json.as_posix()} anims={anims}")
+    if profile != "raw" or overrides:
+        pairs = ", ".join(f"{source}->{slot}" for slot, source in mapping.items())
+        print(f"NORMALIZED {asset_base_name} [{profile}]: {pairs} | missing={missing} | no_show={no_show}")
 
 
 def main() -> int:
@@ -995,8 +1118,14 @@ def main() -> int:
     parser.add_argument("--source", required=True, help="Source directory containing skeleton.bin/.atlas/.png")
     parser.add_argument("--out-dir", required=True, help="Output directory for converted Spine 4.3 files")
     parser.add_argument("--name", required=True, help="Base asset filename (e.g. player_140501)")
+    parser.add_argument("--profile", choices=["raw", "character", "monster", "pet", "effect"], default="raw",
+                        help="Animation normalization rule set, raw keeps source animation names")
+    parser.add_argument("--anim-map", default="", help="Explicit slot overrides, e.g. attack=attack03,skill=attack04")
+    parser.add_argument("--keep-unmapped", action="store_true",
+                        help="Keep source animation names that were not mapped to a slot")
     args = parser.parse_args()
-    convert_spine_directory(Path(args.source), Path(args.out_dir), args.name)
+    convert_spine_directory(Path(args.source), Path(args.out_dir), args.name,
+                            args.profile, parse_anim_map(args.anim_map), args.keep_unmapped)
     return 0
 
 

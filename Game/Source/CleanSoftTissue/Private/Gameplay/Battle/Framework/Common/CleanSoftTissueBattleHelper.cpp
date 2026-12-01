@@ -112,20 +112,18 @@ namespace
 			: CleanSoftTissueBattleGameplayTags::BattleTickRoundStart;
 	}
 
-	//向目标单位ASC本地派发一次GameplayCue表现事件
-	void EmitBattleCue(UCleanSoftTissueAbilitySystemComponent* TargetAsc, const FGameplayTag& CueTag,
-		AActor* InstigatorActor, float RawMagnitude,
-		const FGameplayTagContainer& SourceFlags = FGameplayTagContainer())
+	//向目标单位战斗组件派发一次战斗表现反馈
+	void EmitBattleCue(ACleanSoftTissueUnit* TargetUnit, const FGameplayTag& CueTag,
+		float RawMagnitude, const FGameplayTagContainer& SourceFlags = FGameplayTagContainer())
 	{
-		if (!TargetAsc || !CueTag.IsValid())
+		if (!TargetUnit || !CueTag.IsValid())
 		{
 			return;
 		}
-		FGameplayCueParameters CueParameters;
-		CueParameters.RawMagnitude = RawMagnitude;
-		CueParameters.Instigator = InstigatorActor;
-		CueParameters.AggregatedSourceTags.AppendTags(SourceFlags);
-		TargetAsc->ExecuteLocalGameplayCue(CueTag, CueParameters);
+		if (UCleanSoftTissueBattleComponent* TargetBattleComponent = GetUnitBattleComponent(TargetUnit))
+		{
+			TargetBattleComponent->EmitBattleFeedback(CueTag, RawMagnitude, SourceFlags);
+		}
 	}
 
 	//构造DoT每回合触发的即时伤害或治疗Spec
@@ -239,7 +237,7 @@ namespace
 			TargetBattleComponent->ApplyOrRefreshTurnGameplayEffect(BuffSpecHandle, Options);
 		if (AppliedHandle.IsValid() && EffectSpec.StateTag == BattleStateStunned)
 		{
-			EmitBattleCue(TargetAsc, GameplayCueBattleStun, CasterUnit, 0.0f);
+			EmitBattleCue(TargetUnit, GameplayCueBattleStun, 0.0f);
 		}
 		return AppliedHandle.IsValid();
 	}
@@ -808,13 +806,13 @@ namespace CleanSoftTissueBattleHelper
 			{
 				CueFlags.AddTag(CueFlagCrit);
 			}
-			EmitBattleCue(TargetAsc, GameplayCueBattleDamage, AttackerUnit,
+			EmitBattleCue(TargetUnit, GameplayCueBattleDamage,
 				static_cast<float>(Resolution.Damage), CueFlags);
 		}
 		else if (Resolution.bDodged)
 		{
 			SendBattleGameplayEvent(TargetUnit, EventOnDodge, AttackerUnit);
-			EmitBattleCue(TargetAsc, GameplayCueBattleDodge, AttackerUnit, 0.0f, ExtraCueFlags);
+			EmitBattleCue(TargetUnit, GameplayCueBattleDodge, 0.0f, ExtraCueFlags);
 		}
 		return Resolution;
 	}
@@ -910,18 +908,18 @@ namespace CleanSoftTissueBattleHelper
 
 		if (Heal > 0.0)
 		{
-			EmitBattleCue(AbilitySystemComponent, CleanSoftTissueBattleGameplayTags::GameplayCueBattleHeal,
-				TargetUnit, static_cast<float>(Heal));
+			EmitBattleCue(TargetUnit, CleanSoftTissueBattleGameplayTags::GameplayCueBattleHeal,
+				static_cast<float>(Heal));
 		}
 		if (ShieldGain > 0.0)
 		{
-			EmitBattleCue(AbilitySystemComponent, CleanSoftTissueBattleGameplayTags::GameplayCueBattleShield,
-				TargetUnit, static_cast<float>(ShieldGain));
+			EmitBattleCue(TargetUnit, CleanSoftTissueBattleGameplayTags::GameplayCueBattleShield,
+				static_cast<float>(ShieldGain));
 		}
 		if (FlatDamage > 0.0)
 		{
-			EmitBattleCue(AbilitySystemComponent, CleanSoftTissueBattleGameplayTags::GameplayCueBattleDamage,
-				TargetUnit, static_cast<float>(FlatDamage));
+			EmitBattleCue(TargetUnit, CleanSoftTissueBattleGameplayTags::GameplayCueBattleDamage,
+				static_cast<float>(FlatDamage));
 		}
 		return true;
 	}

@@ -132,7 +132,24 @@ def sanitize_tag_segment(text: str) -> str:
     return re.sub(r"[^0-9A-Za-z_]", "_", text)
 
 
-def stage_and_convert(category: str, asset_name: str, source_files: dict[str, Path]) -> bool:
+def run_converter(staging_dir: Path, out_dir: Path, asset_name: str, profile: str) -> bool:
+    """Run the Spine 3.8 to 4.3 converter with one normalization profile."""
+    result = subprocess.run(
+        [sys.executable, str(CONVERTER), "--source", str(staging_dir),
+         "--out-dir", str(out_dir), "--name", asset_name, "--profile", profile],
+        check=False, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print(f"[FAIL] {asset_name}: {result.stderr.strip()[:200]}")
+        return False
+    for line in result.stdout.splitlines():
+        if line.startswith(("NORMALIZED", "CONVERTED")):
+            print(f"  {line}")
+    return True
+
+
+def stage_and_convert(category: str, asset_name: str, source_files: dict[str, Path],
+                      profile: str) -> bool:
     """Stage one Spine 3.8 asset triple and convert it to Spine 4.3."""
     staging_dir = SPINE38_STAGING / asset_name
     if staging_dir.exists():
@@ -148,13 +165,42 @@ def stage_and_convert(category: str, asset_name: str, source_files: dict[str, Pa
         shutil.copy2(source, staging_dir / target_name)
 
     out_dir = SPINE43_OUTPUT / category
-    result = subprocess.run(
-        [sys.executable, str(CONVERTER), "--source", str(staging_dir),
-         "--out-dir", str(out_dir), "--name", asset_name],
-        check=False, capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        print(f"[FAIL] {asset_name}: {result.stderr.strip()[:200]}")
+    if not run_converter(staging_dir, out_dir, asset_name, profile):
+        return False
+    print(f"[OK] {asset_name} -> {out_dir.name}")
+    return True
+
+
+def stage_player_from_pack(pack_path: Path, player_id: str, asset_name: str) -> bool:
+    """Stage one player skeleton from the player pack (zip or extracted folder) and convert it."""
+    members = {suffix: f"player_spine2/{player_id}.{suffix}" for suffix in ("skel", "atlas", "png")}
+    staging_dir = SPINE38_STAGING / asset_name
+    if staging_dir.exists():
+        shutil.rmtree(staging_dir)
+    staging_dir.mkdir(parents=True, exist_ok=True)
+
+    targets = {"skel": "skeleton.bin", "atlas": "skeleton.atlas", "png": "skeleton.png"}
+    if pack_path.is_file():
+        import zipfile
+        with zipfile.ZipFile(pack_path) as archive:
+            names = set(archive.namelist())
+            for suffix, target_name in targets.items():
+                member = members[suffix]
+                if member not in names:
+                    print(f"[SKIP] {asset_name}: missing {member} in {pack_path.name}")
+                    return False
+                (staging_dir / target_name).write_bytes(archive.read(member))
+    else:
+        source_root = pack_path / "player_spine2" if (pack_path / "player_spine2").exists() else pack_path
+        for suffix, target_name in targets.items():
+            source = source_root / f"{player_id}.{suffix}"
+            if not source.exists():
+                print(f"[SKIP] {asset_name}: missing {source}")
+                return False
+            shutil.copy2(source, staging_dir / target_name)
+
+    out_dir = SPINE43_OUTPUT / "players"
+    if not run_converter(staging_dir, out_dir, asset_name, "character"):
         return False
     print(f"[OK] {asset_name} -> {out_dir.name}")
     return True
@@ -422,8 +468,13 @@ def append_gameplay_tags() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Import the xddq battle pack into battle tables")
     parser.add_argument("--pack-dir", default="", help="Path to the extracted resource pack")
+    parser.add_argument("--player-pack", default="",
+                        help="Optional xddq player pack zip or extracted folder for the friendly character")
+    parser.add_argument("--player-id", default="144116", help="Player skeleton id inside --player-pack")
     parser.add_argument("--mode", choices=["starter", "all"], default="starter")
     parser.add_argument("--skip-spine", action="store_true", help="Only regenerate tables and tags")
+    parser.add_argument("--skip-tables", action="store_true",
+                        help="Only convert spine assets, leave the hand-maintained CSV tables untouched")
     args = parser.parse_args()
 
     name_map: dict[str, str] = {}
@@ -444,14 +495,21 @@ def main() -> int:
         converted = 0
         for _pid, hint, appearance_id, _interval, _specs in STARTER_PETS:
             triple = find_spine_triplet(pack_dir / "pets_spine", f"remotePetsFight_{appearance_id}")
-            converted += 1 if stage_and_convert("pets", f"P{appearance_id}", triple) else 0
+            converted += 1 if stage_and_convert("pets", f"P{appearance_id}", triple, "pet") else 0
         for _mid, hint, appearance_id, _boss, _pet in STARTER_MONSTERS:
             triple = find_spine_triplet(pack_dir / "monsters_spine", appearance_id)
-            converted += 1 if stage_and_convert("monsters", f"M{appearance_id}", triple) else 0
+            converted += 1 if stage_and_convert("monsters", f"M{appearance_id}", triple, "monster") else 0
         for _eid, effect_key, stem, _attach, _speed in STARTER_EFFECTS:
             triple = find_spine_triplet(pack_dir / "battle_effect", stem)
-            converted += 1 if stage_and_convert("effects", f"E{sanitize_tag_segment(effect_key)}", triple) else 0
+            converted += 1 if stage_and_convert("effects", f"E{sanitize_tag_segment(effect_key)}", triple, "effect") else 0
+        if args.player_pack:
+            converted += 1 if stage_player_from_pack(Path(args.player_pack).resolve(), args.player_id, "Friendly") else 0
         print(f"[INFO] converted={converted}")
+
+    if args.skip_tables:
+        print("[SKIP] --skip-tables set, hand-maintained CSV tables are left untouched")
+        append_gameplay_tags()
+        return 0
 
     write_csv(CSV_OUTPUT / "DT_Monster_Import.csv",
               ["MonsterID", "DisplayName", "Quality", "bIsBoss", "SpineTag", "PortraitPath", "VisualScale",

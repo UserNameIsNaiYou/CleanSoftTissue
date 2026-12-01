@@ -279,11 +279,10 @@ bool UCleanSoftTissueBattleGA::TrySkipByStun(bool bRequeueAction, const FGamepla
 
 	UnitBattleComponent->ConsumeTurnEffectByTag(CleanSoftTissueBattleGameplayTags::BattleStateStunned, 1);
 
-	FGameplayCueParameters CueParameters;
-	CueParameters.Instigator = OwnerUnit;
-	CueParameters.AggregatedSourceTags.AddTag(CleanSoftTissueBattleGameplayTags::CueFlagStunSkipped);
-	AbilitySystemComponent->ExecuteLocalGameplayCue(
-		CleanSoftTissueBattleGameplayTags::GameplayCueBattleStun, CueParameters);
+	FGameplayTagContainer FeedbackFlags;
+	FeedbackFlags.AddTag(CleanSoftTissueBattleGameplayTags::CueFlagStunSkipped);
+	UnitBattleComponent->EmitBattleFeedback(
+		CleanSoftTissueBattleGameplayTags::GameplayCueBattleStun, 0.0f, FeedbackFlags);
 
 	print_dev(Battle, Display, TEXT("UCleanSoftTissueBattleGA::TrySkipByStun skipped by stun tag=%s"),
 		*InstanceActionTag.ToString());

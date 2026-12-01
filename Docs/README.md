@@ -42,7 +42,7 @@
 | `Docs/Decisions/ADR_0003_AI过程产物不入库.md` | 人 + AI | 已定 | 过程产物移出版本控制, 仅白名单放行三处声明式配置与 `Docs/` 定稿文档 |
 | `Docs/Decisions/ADR_0004_战斗实时演算与原子效果降熵架构.md` | 人 + AI | 已定 | 单路径实时步进演算, 保留速度路程队列, 不可选中伴生灵宠, 原子效果原语+3通用GE回合制Buff/DoT, 四表正交归一 |
 | `Docs/Decisions/ADR_0005_战斗组件瘦身与全GA数据Lua混合架构.md` | 人 + AI | 已定 | 双属性集分层, BattleComponent 极简 4 成员, 全局单份 SkillSubsystem + 独立 BuffComponent, 全能力统一入池与 GA 自入队 (满能大招立即插队), 单表 DT_Skill + BattleGA 基类 UnLua 轻桥 |
-| `Docs/Decisions/ADR_0006_战斗UI三轨GAS解耦与表现回传.md` | 人 + AI | 已定 | 放弃单一 Feedback 聚合结构体, 改用 GAS 标准三轨 (属性委托 + Tag 事件 + 原生 GameplayCue) 经通用 ASC 薄转发给 UI |
+| `Docs/Decisions/ADR_0006_战斗UI三轨GAS解耦与表现回传.md` | 人 + AI | 已定 (2026-12-01 修订) | 放弃单一 Feedback 聚合结构体: 属性变更经通用 ASC 转发, 状态 Tag 由 HUD 直读计数, 瞬态表现改由 BattleComponent 的 OnBattleFeedback 广播 |
 | `Docs/Decisions/ADR_0007_ASC内聚回合制GE并退役Buff组件.md` | 人 + AI | 已定 | 不改引擎源码, 不新建 GE 组件, 直接在通用 ASC 内聚回合制 GE (FGameplayTag 时机驱动) 并退役删除 405 行 BattleBuffComponent |
 
 ## 5. 架构看板与规则工作台

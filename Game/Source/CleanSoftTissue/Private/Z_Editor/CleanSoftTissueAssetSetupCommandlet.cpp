@@ -39,6 +39,7 @@
 #include "SpineSkeletonAnimationComponent.h"
 #include "SpineSkeletonDataAsset.h"
 #include "UObject/SavePackage.h"
+#include "UObject/UObjectGlobals.h"
 #include "UObject/UnrealType.h"
 
 namespace
@@ -477,7 +478,7 @@ namespace
 		TArray<FName> AnimNames;
 		Visual->GetAvailableAnimationNames(AnimNames);
 		const bool bHasIdle = AnimNames.Contains(FName(TEXT("idle")));
-		const bool bHasIdle1 = AnimNames.Contains(FName(TEXT("idle1")));
+		const bool bHasAttack = AnimNames.Contains(FName(TEXT("attack")));
 
 		FName CompletedAnim = NAME_None;
 		Visual->OnAnimationFinished.AddLambda([&CompletedAnim](FName FinishedAnim)
@@ -485,7 +486,7 @@ namespace
 			CompletedAnim = FinishedAnim;
 		});
 
-		const bool bPlayed = Scenario->PlayShowcaseAnimation(FName(TEXT("idle1")), false);
+		const bool bPlayed = Scenario->PlayShowcaseAnimation(FName(TEXT("attack")), false);
 		for (int32 StepIndex = 0; StepIndex < 60 && CompletedAnim.IsNone(); ++StepIndex)
 		{
 			//Commandlet中无主循环递增GFrameCounter, 必须手动推进帧号否则FTickTaskManager会因TickVisitedGFrameCounter==0跳过全部组件Tick
@@ -493,7 +494,7 @@ namespace
 			TestWorld->Tick(LEVELTICK_All, 0.1f);
 		}
 
-		//验证非循环动作idle1播完后已自动切回循环待机idle
+		//验证非循环动作attack播完后已自动切回循环待机idle
 		FName PostCompleteTrackAnim = NAME_None;
 		if (USpineSkeletonAnimationComponent* SpineAnimComp = Unit->FindComponentByClass<USpineSkeletonAnimationComponent>())
 		{
@@ -513,10 +514,10 @@ namespace
 
 		const bool bReturnedToIdle = PostCompleteTrackAnim == FName(TEXT("idle"));
 		const bool bFacingFlipped = BeforeFacing != AfterFacing;
-		const bool bPassed = bHasIdle && bHasIdle1 && bPlayed && CompletedAnim == FName(TEXT("idle1"))
+		const bool bPassed = bHasIdle && bHasAttack && bPlayed && CompletedAnim == FName(TEXT("attack"))
 			&& bReturnedToIdle && bFacingFlipped;
-		LogSetupMessage(FString::Printf(TEXT("default scenario spine smoke ok=%d animCount=%d hasIdle=%d hasIdle1=%d played=%d completed=%s postTrack=%s flipped=%d"),
-			bPassed ? 1 : 0, AnimNames.Num(), bHasIdle ? 1 : 0, bHasIdle1 ? 1 : 0,
+		LogSetupMessage(FString::Printf(TEXT("default scenario spine smoke ok=%d animCount=%d hasIdle=%d hasAttack=%d played=%d completed=%s postTrack=%s flipped=%d"),
+			bPassed ? 1 : 0, AnimNames.Num(), bHasIdle ? 1 : 0, bHasAttack ? 1 : 0,
 			bPlayed ? 1 : 0, *CompletedAnim.ToString(), *PostCompleteTrackAnim.ToString(), bFacingFlipped ? 1 : 0));
 		return bPassed;
 	}
@@ -653,7 +654,7 @@ namespace
 			return 1;
 		}
 
-		//三类骨骼的目标Content目录与标签前缀
+		//四类骨骼的目标Content目录与标签前缀, 主角骨骼同时登记友方与敌方默认外观
 		struct FSpineCategory
 		{
 			const TCHAR* SourceFolder;
@@ -662,10 +663,16 @@ namespace
 			bool bStripFirstCharacter;
 		};
 		const FSpineCategory Categories[] = {
+			{ TEXT("players"), TEXT("/Game/Art/spines/players"), TEXT("Unit.Spine.Character."), false },
 			{ TEXT("pets"), TEXT("/Game/Art/spines/pets"), TEXT("Unit.Spine.Pet."), false },
 			{ TEXT("monsters"), TEXT("/Game/Art/spines/monsters"), TEXT("Unit.Spine.Monster."), false },
 			{ TEXT("effects"), TEXT("/Game/Art/spines/effects"), TEXT("Unit.Spine.Effect."), true },
 		};
+
+		USpineSkeletonDataAsset* PlayerSkeleton = nullptr;
+		USpineAtlasAsset* PlayerAtlas = nullptr;
+		USpineSkeletonDataAsset* PetFlySkeleton = nullptr;
+		USpineAtlasAsset* PetFlyAtlas = nullptr;
 
 		for (const FSpineCategory& Category : Categories)
 		{
@@ -688,7 +695,28 @@ namespace
 				const FString TagName = FString(Category.TagPrefix)
 					+ (Category.bStripFirstCharacter ? AssetName.Mid(1) : AssetName);
 				SetSpineRegistryEntry(RegistryAsset, *TagName, SkeletonAsset, AtlasAsset, 1.0f);
+				if (FString(Category.SourceFolder) == TEXT("players"))
+				{
+					PlayerSkeleton = SkeletonAsset;
+					PlayerAtlas = AtlasAsset;
+				}
+				//灵宠未配置时的Fly回退标签指向一号灵宠, 旧pet_111001骨骼仍是未洗名的攻击/立绘动画
+				if (AssetName == TEXT("P1110010"))
+				{
+					PetFlySkeleton = SkeletonAsset;
+					PetFlyAtlas = AtlasAsset;
+				}
 			}
+		}
+
+		//敌方默认外观与友方共用同一套主角骨骼, 避免两套资源重复导入
+		if (PlayerSkeleton && PlayerAtlas)
+		{
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Enemy"), PlayerSkeleton, PlayerAtlas, 1.0f);
+		}
+		if (PetFlySkeleton && PetFlyAtlas)
+		{
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Pet.Fly"), PetFlySkeleton, PetFlyAtlas, 1.0f);
 		}
 		RegistryAsset->PostEditChange();
 		AssetsToSave.AddUnique(RegistryAsset);
@@ -759,10 +787,19 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 	}
 	else
 	{
-		USpineSkeletonDataAsset* PlayerSkeleton = nullptr;
-		USpineAtlasAsset* PlayerAtlas = nullptr;
-		if (ImportSpinePairAsset(TEXT("player_140501"), TEXT("/Game/Art/spines/player_140501"),
-			PlayerSkeleton, PlayerAtlas, AssetsToSave))
+		//优先复用批导管线洗好的标准主角骨骼, 旧player_140501只作兼容回退
+		USpineSkeletonDataAsset* PlayerSkeleton = LoadObject<USpineSkeletonDataAsset>(nullptr,
+			TEXT("/Game/Art/spines/players/Friendly-data.Friendly-data"));
+		USpineAtlasAsset* PlayerAtlas = LoadObject<USpineAtlasAsset>(nullptr,
+			TEXT("/Game/Art/spines/players/Friendly-atlas.Friendly-atlas"));
+		if (!PlayerSkeleton || !PlayerAtlas)
+		{
+			PlayerSkeleton = nullptr;
+			PlayerAtlas = nullptr;
+			ImportSpinePairAsset(TEXT("player_140501"), TEXT("/Game/Art/spines/player_140501"),
+				PlayerSkeleton, PlayerAtlas, AssetsToSave);
+		}
+		if (PlayerSkeleton && PlayerAtlas)
 		{
 			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Friendly"), PlayerSkeleton, PlayerAtlas, 1.0f);
 			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Enemy"), PlayerSkeleton, PlayerAtlas, 1.0f);
@@ -772,10 +809,19 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 			++FailCount;
 		}
 
-		USpineSkeletonDataAsset* PetSkeleton = nullptr;
-		USpineAtlasAsset* PetAtlas = nullptr;
-		if (ImportSpinePairAsset(TEXT("pet_111001"), TEXT("/Game/Art/spines/pet_111001"),
-			PetSkeleton, PetAtlas, AssetsToSave))
+		//优先复用批导管线洗好的一号灵宠骨骼, 旧pet_111001只作兼容回退
+		USpineSkeletonDataAsset* PetSkeleton = LoadObject<USpineSkeletonDataAsset>(nullptr,
+			TEXT("/Game/Art/spines/pets/P1110010-data.P1110010-data"));
+		USpineAtlasAsset* PetAtlas = LoadObject<USpineAtlasAsset>(nullptr,
+			TEXT("/Game/Art/spines/pets/P1110010-atlas.P1110010-atlas"));
+		if (!PetSkeleton || !PetAtlas)
+		{
+			PetSkeleton = nullptr;
+			PetAtlas = nullptr;
+			ImportSpinePairAsset(TEXT("pet_111001"), TEXT("/Game/Art/spines/pet_111001"),
+				PetSkeleton, PetAtlas, AssetsToSave);
+		}
+		if (PetSkeleton && PetAtlas)
 		{
 			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Pet.Fly"), PetSkeleton, PetAtlas, 1.0f);
 		}

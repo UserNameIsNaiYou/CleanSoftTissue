@@ -14,7 +14,7 @@ namespace
 {
 	const TCHAR* DefaultShowcaseUnitBlueprintPath =
 		TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissueFriendlyCharacter.BP_CleanSoftTissueFriendlyCharacter_C"); //默认友方配置蓝图路径
-	const FName DefaultShowcasePlayAnimName(TEXT("idle1")); //GM未传动作名时的默认非循环测试动作
+	const FName DefaultShowcasePlayAnimName(TEXT("attack")); //GM未传动作名时的默认非循环测试动作, 走导入管线洗出的标准名
 	const FRotator StageCameraLookAtXZRotation(0.0f, -90.0f, 0.0f); //沿-Y方向正视Spine所在的XZ平面
 	const FName MainShellUIKey(TEXT("MainShell")); //主壳界面在UIList中的主键
 }

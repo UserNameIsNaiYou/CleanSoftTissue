@@ -1,6 +1,7 @@
 # ADR 0006: 战斗 UI 三轨 GAS 解耦与表现回传
 
 > 记录时间: 2026-11-30. 读者: 人 + AI. 状态: 已定.
+> 修订 2026-12-01: 第 2, 3 轨不再经过通用 `ASC`, 状态轨改由 HUD 直读 `GetGameplayTagCount`, 表现轨迁到 `UCleanSoftTissueBattleComponent::OnBattleFeedback`, 详见文末修订小节.
 
 ## 背景
 
@@ -43,3 +44,13 @@
 
 - **在 `BattleFlowComponent` 新增 `OnBattleFeedback(FBattleFeedbackEvent)`**: 改动最少但属于妥协做法, 把所有表现和状态塞进单一结构体, 破坏 GAS 唯一真源并污染流程组件边界.
 - **复用 `ASC->HandleGameplayEvent` 同时承载逻辑事件与 UI 飘字**: 少配一层 `GameplayCue.*` 标签, 但会把逻辑触发 (被动 GA) 和纯表现 (飘字/战报) 混在同一条通道里, 后期难拆分.
+
+## 2026-12-01 修订
+
+通用 `ASC` 只保留属性读取与属性变更委托, 不再做 Tag 与 Cue 转发:
+
+1. **持久数值轨**: 不变. `OnAttributeValueChanged(AttributeName, NewValue, OldValue)` 仍由 `ASC` 转发; 具体订阅哪些属性由 HUD 调 `WatchAttributeByName` 自己声明, 战斗侧不再写死订阅列表.
+2. **持久状态轨**: 删除 `OnGameplayTagChanged` 与 `WatchGameplayTag`. HUD 每帧对 `Battle.State.Stunned` 与 `Battle.State.Burn` 调引擎自带的 `UAbilitySystemComponent::GetGameplayTagCount` 做脏检查, 只在布尔翻转时刷新状态行. 该函数本身是 `BlueprintPure`, 不需要 Base 层再包一层.
+3. **瞬态演出轨**: 删除 `OnGameplayCueExecuted`, `ExecuteLocalGameplayCue` 与 `FGameplayCueParameters` 转发. 战斗侧改为 `UCleanSoftTissueBattleComponent::EmitBattleFeedback(FeedbackTag, Magnitude, SourceFlags)` 广播 `OnBattleFeedback`, HUD 绑定该委托消费. 表现标签仍用 `GameplayCue.Battle.*` 与 `Battle.CueFlag.*`, 名字不变.
+
+原因: `GameplayTagEvent` 与 `GameplayCueParameters` 只在战斗里有意义, 挂在 Base 层通用 `ASC` 上属于过度设计; 表现事件的发生单位本身就有战斗组件, 由该组件广播更贴合归属, 也让 `ASC` 的公开面等于 Lua 真正需要的那几个函数.

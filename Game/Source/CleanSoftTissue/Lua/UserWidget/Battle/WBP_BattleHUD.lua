@@ -1,5 +1,5 @@
 --WBP_BattleHUD.lua - 千里江山实战水墨演武HUD
---职责: 直接订阅BattleFlowComponent与双方主角ASC三轨GAS委托(属性/Tag/GameplayCue)驱动HUD与战报
+--职责: 订阅BattleFlowComponent事件, ASC属性变更委托与战斗组件表现反馈驱动HUD与战报
 local M = UnLua.Class()
 local UI = require "common.ui"
 local Data = require "common.data"
@@ -19,6 +19,7 @@ local function MakeDefaultSide(name, atk, def, maxHp, spd)
         TrailPct = 1.0,
         States = {},
         Asc = nil,
+        BattleComp = nil,
     }
 end
 
@@ -64,6 +65,12 @@ local function SafeRemoveDelegate(delegate, obj, fn)
         pcall(function() delegate:Remove(obj, fn) end)
     end
 end
+
+--HUD状态行关心的GAS状态Tag, 每帧直读计数, 只在布尔翻转时刷新文本
+local StateTags = {
+    Stunned = MakeGameplayTag("Battle.State.Stunned"),
+    Burn = MakeGameplayTag("Battle.State.Burn"),
+}
 
 local function SetLogPanelVisible(visible)
     S.bLogVisible = visible and true or false
@@ -157,6 +164,23 @@ local function RefreshSideTagLine(sideKey)
 
     local tagWidget = (sideKey == "ally") and Refs.HeroTag or Refs.FoeTag
     UI.SetText(tagWidget, text)
+end
+
+--按名直读ASC的Tag计数, 仅在眩晕/灼烧状态翻转时刷新状态行
+local function SyncSideStateTags(sideKey)
+    local side = S.Sides[sideKey]
+    local asc = side and side.Asc or nil
+    if not asc then return end
+
+    local stunned = asc:GetGameplayTagCount(StateTags.Stunned) > 0
+    local burn = asc:GetGameplayTagCount(StateTags.Burn) > 0
+    if side.States.Stunned == stunned and side.States.Burn == burn then
+        return
+    end
+
+    side.States.Stunned = stunned
+    side.States.Burn = burn
+    RefreshSideTagLine(sideKey)
 end
 
 local function ShowPopupOnSide(sideKey, text)
@@ -319,26 +343,34 @@ local function ShowBattleResultModal(reasonEnum, winnerEnum, endRound, maxRound)
     UI.Show(Refs.ResultOverlay, true)
 end
 
---解绑旧单位ASC上的三轨委托
+--解绑旧单位ASC与战斗组件上的表现委托
 local function UnbindUnitASCs(self)
-    local allyAsc = S.Sides.ally and S.Sides.ally.Asc or nil
-    if allyAsc then
-        SafeRemoveDelegate(allyAsc.OnAttributeValueChanged, self, self.HandleAllyAttrChanged)
-        SafeRemoveDelegate(allyAsc.OnGameplayTagChanged, self, self.HandleAllyTagChanged)
-        SafeRemoveDelegate(allyAsc.OnGameplayCueExecuted, self, self.HandleAllyCueExecuted)
-        S.Sides.ally.Asc = nil
+    local allySide = S.Sides.ally
+    if allySide then
+        if allySide.Asc then
+            SafeRemoveDelegate(allySide.Asc.OnAttributeValueChanged, self, self.HandleAllyAttrChanged)
+            allySide.Asc = nil
+        end
+        if allySide.BattleComp then
+            SafeRemoveDelegate(allySide.BattleComp.OnBattleFeedback, self, self.HandleAllyBattleFeedback)
+            allySide.BattleComp = nil
+        end
     end
 
-    local foeAsc = S.Sides.foe and S.Sides.foe.Asc or nil
-    if foeAsc then
-        SafeRemoveDelegate(foeAsc.OnAttributeValueChanged, self, self.HandleFoeAttrChanged)
-        SafeRemoveDelegate(foeAsc.OnGameplayTagChanged, self, self.HandleFoeTagChanged)
-        SafeRemoveDelegate(foeAsc.OnGameplayCueExecuted, self, self.HandleFoeCueExecuted)
-        S.Sides.foe.Asc = nil
+    local foeSide = S.Sides.foe
+    if foeSide then
+        if foeSide.Asc then
+            SafeRemoveDelegate(foeSide.Asc.OnAttributeValueChanged, self, self.HandleFoeAttrChanged)
+            foeSide.Asc = nil
+        end
+        if foeSide.BattleComp then
+            SafeRemoveDelegate(foeSide.BattleComp.OnBattleFeedback, self, self.HandleFoeBattleFeedback)
+            foeSide.BattleComp = nil
+        end
     end
 end
 
-local function BindSideUnitASC(self, sideKey, unit, onAttr, onTag, onCue)
+local function BindSideUnitASC(self, sideKey, unit, onAttr, onFeedback)
     local side = S.Sides[sideKey]
     if not (side and unit) then return end
 
@@ -349,12 +381,19 @@ local function BindSideUnitASC(self, sideKey, unit, onAttr, onTag, onCue)
     side.States = {}
 
     asc.OnAttributeValueChanged:Remove(self, onAttr)
-    asc.OnGameplayTagChanged:Remove(self, onTag)
-    asc.OnGameplayCueExecuted:Remove(self, onCue)
-
     asc.OnAttributeValueChanged:Add(self, onAttr)
-    asc.OnGameplayTagChanged:Add(self, onTag)
-    asc.OnGameplayCueExecuted:Add(self, onCue)
+
+    --HUD自己声明关心哪几个属性, 由ASC按名补挂底层GAS监听
+    for _, attrName in ipairs({ "MaxHP", "HP", "Shield", "Energy", "MaxEnergy" }) do
+        asc:WatchAttributeByName(attrName)
+    end
+
+    local battleComp = UE.UCleanSoftTissueBattleComponent.FindBattleComponent(unit)
+    side.BattleComp = battleComp
+    if battleComp then
+        battleComp.OnBattleFeedback:Remove(self, onFeedback)
+        battleComp.OnBattleFeedback:Add(self, onFeedback)
+    end
 
     side.MaxHp = math.max(1, asc:GetNumericAttributeByName("MaxHP"))
     side.Hp = asc:GetNumericAttributeByName("HP")
@@ -369,6 +408,7 @@ local function BindSideUnitASC(self, sideKey, unit, onAttr, onTag, onCue)
     local trailBar = (sideKey == "ally") and Refs.HeroTrailBar or Refs.FoeTrailBar
     if trailBar then trailBar:SetPercent(side.TrailPct) end
     RefreshSideHealth(sideKey)
+    SyncSideStateTags(sideKey)
     RefreshSideTagLine(sideKey)
 end
 
@@ -395,55 +435,40 @@ local function HandleSideAttrChanged(sideKey, attrName, newVal, oldVal)
     end
 end
 
-local function HandleSideTagChanged(sideKey, tag, newCount)
+local function HandleSideBattleFeedback(sideKey, feedbackTag, magnitude, sourceFlags)
     local side = S.Sides[sideKey]
     if not side then return end
 
-    local tagStr = tostring(tag and tag.TagName or "")
-    local active = (newCount or 0) > 0
-    if tagStr == "Battle.State.Stunned" then
-        side.States.Stunned = active
-        RefreshSideTagLine(sideKey)
-    elseif tagStr == "Battle.State.Burn" then
-        side.States.Burn = active
-        RefreshSideTagLine(sideKey)
-    end
-end
+    local tagStr = tostring(feedbackTag and feedbackTag.TagName or "")
+    local val = math.floor((magnitude or 0) + 0.5)
+    local battleLib = UE.UCleanSoftTissueBattleComponent
 
-local function HandleSideCueExecuted(sideKey, cueTag, params)
-    local side = S.Sides[sideKey]
-    if not side then return end
-
-    local cueStr = tostring(cueTag and cueTag.TagName or "")
-    local val = math.floor(((params and params.RawMagnitude) or 0) + 0.5)
-    local ascLib = UE.UCleanSoftTissueAbilitySystemComponent
-
-    if cueStr == "GameplayCue.Battle.Damage" then
+    if tagStr == "GameplayCue.Battle.Damage" then
         local prefix = ""
-        if ascLib.DoesCueHaveSourceTagByName(params, "Battle.CueFlag.Dot") then
+        if battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Dot") then
             prefix = "灼烧 "
-        elseif ascLib.DoesCueHaveSourceTagByName(params, "Battle.CueFlag.Pet") then
+        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Pet") then
             prefix = "灵宠 "
-        elseif ascLib.DoesCueHaveSourceTagByName(params, "Battle.CueFlag.Counter") then
+        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Counter") then
             prefix = "反击 "
-        elseif ascLib.DoesCueHaveSourceTagByName(params, "Battle.CueFlag.Combo") then
+        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Combo") then
             prefix = "连击 "
-        elseif ascLib.DoesCueHaveSourceTagByName(params, "Battle.CueFlag.Crit") then
+        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Crit") then
             prefix = "暴击 "
         end
         ShowPopupOnSide(sideKey, prefix .. "-" .. UI.Group(val))
         PushLog(string.format("%s 受到 %s%s 伤害", side.Name, prefix, UI.Group(val)))
-    elseif cueStr == "GameplayCue.Battle.Dodge" then
+    elseif tagStr == "GameplayCue.Battle.Dodge" then
         ShowPopupOnSide(sideKey, "闪避")
         PushLog(string.format("%s 闪避了攻击", side.Name))
-    elseif cueStr == "GameplayCue.Battle.Heal" then
+    elseif tagStr == "GameplayCue.Battle.Heal" then
         ShowPopupOnSide(sideKey, "+" .. UI.Group(val))
         PushLog(string.format("%s 回复 %s 生命", side.Name, UI.Group(val)))
-    elseif cueStr == "GameplayCue.Battle.Shield" then
+    elseif tagStr == "GameplayCue.Battle.Shield" then
         ShowPopupOnSide(sideKey, "盾 +" .. UI.Group(val))
         PushLog(string.format("%s 获得 %s 护盾", side.Name, UI.Group(val)))
-    elseif cueStr == "GameplayCue.Battle.Stun" then
-        if ascLib.DoesCueHaveSourceTagByName(params, "Battle.CueFlag.StunSkipped") then
+    elseif tagStr == "GameplayCue.Battle.Stun" then
+        if battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.StunSkipped") then
             ShowPopupOnSide(sideKey, "眩晕跳过")
             UI.SetText(Refs.StatusText, string.format("%s 被眩晕跳过", side.Name))
             PushLog(string.format("%s 陷入眩晕, 跳过本次出手", side.Name))
@@ -462,23 +487,15 @@ function M:HandleFoeAttrChanged(attrName, newVal, oldVal)
     HandleSideAttrChanged("foe", attrName, newVal, oldVal)
 end
 
-function M:HandleAllyTagChanged(tag, newCount)
-    HandleSideTagChanged("ally", tag, newCount)
+function M:HandleAllyBattleFeedback(feedbackTag, magnitude, sourceFlags)
+    HandleSideBattleFeedback("ally", feedbackTag, magnitude, sourceFlags)
 end
 
-function M:HandleFoeTagChanged(tag, newCount)
-    HandleSideTagChanged("foe", tag, newCount)
+function M:HandleFoeBattleFeedback(feedbackTag, magnitude, sourceFlags)
+    HandleSideBattleFeedback("foe", feedbackTag, magnitude, sourceFlags)
 end
 
-function M:HandleAllyCueExecuted(cueTag, params)
-    HandleSideCueExecuted("ally", cueTag, params)
-end
-
-function M:HandleFoeCueExecuted(cueTag, params)
-    HandleSideCueExecuted("foe", cueTag, params)
-end
-
---开战广播: 生成单位与ASC已就绪, 在此挂载双方三轨委托并拉取初始属性快照
+--开战广播: 生成单位与ASC已就绪, 在此挂载双方属性委托与战斗表现反馈并拉取初始属性快照
 function M:HandleBattleStarted()
     UnbindUnitASCs(self)
     local battleScenario = UI.ActiveScenario(self)
@@ -487,8 +504,8 @@ function M:HandleBattleStarted()
 
     local allyUnit = flow:FindBattleUnit(MakeGameplayTag("Battle.Unit.Myself.Character"))
     local foeUnit = flow:FindBattleUnit(MakeGameplayTag("Battle.Unit.Enemy.Character"))
-    BindSideUnitASC(self, "ally", allyUnit, self.HandleAllyAttrChanged, self.HandleAllyTagChanged, self.HandleAllyCueExecuted)
-    BindSideUnitASC(self, "foe", foeUnit, self.HandleFoeAttrChanged, self.HandleFoeTagChanged, self.HandleFoeCueExecuted)
+    BindSideUnitASC(self, "ally", allyUnit, self.HandleAllyAttrChanged, self.HandleAllyBattleFeedback)
+    BindSideUnitASC(self, "foe", foeUnit, self.HandleFoeAttrChanged, self.HandleFoeBattleFeedback)
 end
 
 --回合变更: 直接刷新顶栏
@@ -541,7 +558,7 @@ local function BindBattleEvents(self, battleScenario)
     flow.OnBattleResultReturned:Add(self, self.HandleResult)
 end
 
---开启一场真实Spine2D战斗, 全程由Flow事件与ASC三轨委托驱动UI
+--开启一场真实Spine2D战斗, 由Flow事件, ASC属性委托与战斗组件表现反馈驱动UI
 local function StartNewBattle(self)
     local battleScenario = UI.ActiveScenario(self)
     if not battleScenario then
@@ -558,7 +575,7 @@ local function StartNewBattle(self)
     RefreshInitialHeader(self)
     BindBattleEvents(self, battleScenario)
 
-    PushLog("开战: 三轨GAS实时联动演武")
+    PushLog("开战: GAS属性与战斗反馈实时联动演武")
     battleScenario:BeginBattle()
 end
 
@@ -686,6 +703,11 @@ end
 function M:Tick(MyGeometry, InDeltaTime)
     local allySide = S.Sides.ally
     local foeSide = S.Sides.foe
+
+    if S.bPlaying then
+        SyncSideStateTags("ally")
+        SyncSideStateTags("foe")
+    end
 
     if S.TrailDelayTimer > 0 then
         S.TrailDelayTimer = S.TrailDelayTimer - InDeltaTime

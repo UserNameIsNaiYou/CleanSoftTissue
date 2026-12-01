@@ -81,6 +81,14 @@ struct CLEANSOFTTISSUE_API FTurnBasedEffectEntry
 	TArray<FGameplayAttribute> PeriodicCueDeltaAttributes;
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FCleanSoftTissueBattleFeedbackSignature,
+	FGameplayTag,
+	FeedbackTag,
+	float,
+	Magnitude,
+	const FGameplayTagContainer&,
+	SourceFlags);
+
 //战斗组件: 负责战中动态属性集, 战斗GA授予与清理, 回合制GE追踪及BattleFlowComponent队列交互
 UCLASS(ClassGroup = (Battle))
 class CLEANSOFTTISSUE_API UCleanSoftTissueBattleComponent : public UActorComponent
@@ -153,6 +161,22 @@ public:
 
 	//获取本单位在BattleFlowComponent中的身份标签
 	UFUNCTION(BlueprintPure, Category = "Battle") FGameplayTag GetUnitTag() const;
+
+	//按单位Actor取其挂载的战斗组件, 供Lua与外部模块安全取用
+	UFUNCTION(BlueprintPure, Category = "Battle|Feedback") static UCleanSoftTissueBattleComponent* FindBattleComponent(
+		const AActor* UnitActor);
+
+	//判断本次反馈的来源修饰标记中是否包含指定Tag
+	UFUNCTION(BlueprintPure, Category = "Battle|Feedback") static bool DoesFeedbackHaveFlagByName(
+		const FGameplayTagContainer& SourceFlags, FName FlagTagName);
+
+	//派发一次战斗瞬态表现反馈(飘字, 战报), 由HUD绑定OnBattleFeedback消费
+	void EmitBattleFeedback(const FGameplayTag& FeedbackTag, float Magnitude,
+		const FGameplayTagContainer& SourceFlags = FGameplayTagContainer());
+
+	//战斗瞬态表现输出委托: (FeedbackTag, Magnitude, SourceFlags)
+	UPROPERTY(BlueprintAssignable, Category = "Battle|Feedback")
+	FCleanSoftTissueBattleFeedbackSignature OnBattleFeedback;
 
 private:
 
