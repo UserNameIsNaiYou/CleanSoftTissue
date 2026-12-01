@@ -11,6 +11,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogCSTGrow,   Log, All);
 DECLARE_LOG_CATEGORY_EXTERN(LogCSTUI,     Log, All);
 DECLARE_LOG_CATEGORY_EXTERN(LogCSTGM,     Log, All);
 DECLARE_LOG_CATEGORY_EXTERN(LogCSTScenario, Log, All);
+DECLARE_LOG_CATEGORY_EXTERN(LogCSTAnimation, Log, All);
 
 //日志类别
 UENUM(BlueprintType)
@@ -21,7 +22,8 @@ enum class ECleanSoftTissueLogFlow : uint8
 	Battle,    //战斗流程
 	UI,         //用户界面
 	GM,         //GM系统
-	Scenario    //玩法调度
+	Scenario,    //玩法调度
+	Animation,	//动画
 };
 
 //日志等级
@@ -42,7 +44,7 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueLogLibrary : public UBlueprintFunction
 	GENERATED_BODY()
 
 public:
-	
+
 	//开放给Lua
 	//最后日志的收缩口
 	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|Log")
@@ -62,7 +64,7 @@ public:
 	}
 
 private:
-	
+
 	static void LogFormatted(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const TCHAR* Format, ...);
 };
 

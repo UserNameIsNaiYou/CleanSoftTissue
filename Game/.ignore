@@ -1,0 +1,16 @@
+/.idea
+/.vs
+/.vscode
+/Content
+/DerivedDataCache
+/Intermediate
+/Saved
+/Scripts
+/Plugins/SpinePlugin/Content
+/Plugins/SpinePlugin/Intermediate
+/Plugins/UnLua/Content
+/Plugins/UnLua/Intermediate
+/Plugins/UnrealMCP/Intermediate
+/Plugins/UnrealMCP/Logs
+/Plugins/UnrealMCP/MCP
+/Plugins/UnLua/Source/ThirdParty/Lua/lua-5.4.3/build

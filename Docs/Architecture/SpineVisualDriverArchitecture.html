@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>CleanSoftTissue Spine Visual Driver Architecture</title>
+<style>
+	body { margin: 0; background: #ffffff; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+	#canvas { position: relative; width: 1560px; height: 1400px; background: #ffffff; margin: 0 auto; }
+	.title { position: absolute; left: 0; top: 18px; width: 1560px; text-align: center; font-size: 22px; font-weight: 700; color: #111827; }
+	.subtitle { position: absolute; left: 0; top: 48px; width: 1560px; text-align: center; font-size: 13px; color: #6b7280; }
+	.layer { position: absolute; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.12); background: #f8fafc; overflow: hidden; }
+	.layer-header { height: 38px; line-height: 38px; padding: 0 16px; font-size: 16px; font-weight: 700; color: #ffffff; }
+	.layer-body { display: flex; gap: 10px; padding: 10px 12px 12px 12px; }
+	.col { flex: 1; border: 1px solid #d1d5db; border-radius: 6px; background: #ffffff; padding: 6px 8px; }
+	.col-title { font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 5px; border-bottom: 1px dashed #d1d5db; padding-bottom: 3px; }
+	.sig { font-family: Consolas, "Courier New", monospace; font-size: 11.5px; color: #1f2937; line-height: 20px; white-space: nowrap; }
+	.sig b { color: #1d4ed8; }
+	.sig .kw { color: #b45309; }
+	.sig .cm { color: #6b7280; }
+	.l1 .layer-header { background: #2563eb; }
+	.l2 .layer-header { background: #7c3aed; }
+	.l3 .layer-header { background: #059669; }
+	.arrow-label { position: absolute; font-size: 12px; line-height: 19px; color: #111827; }
+	.arrow-label .head { font-weight: 700; }
+	.wall-note { position: absolute; font-size: 12px; color: #6b7280; text-align: center; font-style: italic; }
+	.plugin-card { flex: 1; border: 1px solid #a7f3d0; border-radius: 8px; background: #ecfdf5; padding: 8px 10px; }
+	.plugin-card .pt { font-family: Consolas, monospace; font-size: 13px; font-weight: 700; color: #065f46; margin-bottom: 4px; }
+	.footer { position: absolute; left: 40px; top: 1268px; width: 1480px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fffbeb; padding: 8px 14px; font-size: 12px; line-height: 21px; color: #374151; }
+	.footer .head { font-weight: 700; color: #92400e; }
+</style>
+</head>
+<body>
+<div id="canvas">
+	<div class="title">CleanSoftTissue 2D 单位视觉 : 三层 Spine 驱动架构</div>
+	<div class="subtitle">门面层 UCleanSoftTissueUnitVisualComponent - 驱动层 FCleanSoftTissueSpineVisualDriver (PIMPL 纯 C++) - 插件层 SpinePlugin</div>
+
+	<svg style="position:absolute; left:0; top:0; pointer-events:none;" width="1560" height="1400">
+		<defs>
+			<marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#2563eb"/></marker>
+			<marker id="arrowPurple" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#7c3aed"/></marker>
+			<marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#059669"/></marker>
+		</defs>
+		<line x1="460" y1="440" x2="460" y2="550" stroke="#2563eb" stroke-width="3" marker-end="url(#arrowBlue)"/>
+		<line x1="1100" y1="560" x2="1100" y2="450" stroke="#7c3aed" stroke-width="3" marker-end="url(#arrowPurple)"/>
+		<line x1="460" y1="920" x2="460" y2="1030" stroke="#7c3aed" stroke-width="3" marker-end="url(#arrowPurple)"/>
+		<line x1="1100" y1="1040" x2="1100" y2="930" stroke="#059669" stroke-width="3" marker-end="url(#arrowGreen)"/>
+	</svg>
+
+	<div class="layer l1" style="left:40px; top:80px; width:1480px; height:360px;">
+		<div class="layer-header">第 1 层 : Public 业务门面层 &nbsp;&nbsp;UCleanSoftTissueUnitVisualComponent : USceneComponent &nbsp;(唯一对外边界, 零 Spine 类型)</div>
+		<div class="layer-body">
+			<div class="col">
+				<div class="col-title">对外接口 (上层玩法唯一入口)</div>
+				<div class="sig"><b>ApplySpineByTag</b>(<span class="kw">const FGameplayTag</span>&amp; InSpineTag) : <span class="kw">bool</span> <span class="cm">//查表应用骨骼</span></div>
+				<div class="sig"><b>ApplySpineAsset</b>(<span class="kw">const FUnitSpineAssetEntry</span>&amp; SpineEntry) : <span class="kw">bool</span></div>
+				<div class="sig"><b>PlaySemanticAnimation</b>(ECleanSoftTissueUnitAnimSlot Slot, <span class="kw">bool</span> bLoop) : <span class="kw">bool</span></div>
+				<div class="sig"><b>PlayAnimationByName</b>(FName AnimationName, <span class="kw">bool</span> bLoop) : <span class="kw">bool</span> <span class="cm">//缺动作回退idle</span></div>
+				<div class="sig"><b>SetFacing</b>(ECleanSoftTissueUnitFacing InFacing) / <b>GetFacing</b>()</div>
+				<div class="sig"><b>SetDefaultFacing</b>(ECleanSoftTissueUnitFacing InDefaultFacing)</div>
+				<div class="sig"><b>SetPlaybackRate</b>(<span class="kw">float</span> InPlaybackRate) / <b>GetPlaybackRate</b>() : <span class="kw">float</span></div>
+				<div class="sig"><b>SetAnimationPaused</b>(<span class="kw">bool</span> bInPaused) <span class="cm">//战斗暂停冻结</span></div>
+				<div class="sig"><b>HasLoadedSpineAsset</b>() : <span class="kw">bool</span> / <b>HasAnimationName</b>(FName AnimationName)</div>
+				<div class="sig"><b>GetAvailableAnimationNames</b>(TArray&lt;FName&gt;&amp; OutAnimationNames)</div>
+				<div class="sig"><b>ResetVisual</b>() <span class="cm">//清理挂接的运行组件</span></div>
+			</div>
+			<div class="col">
+				<div class="col-title">事件通知 (广播给上层, 签名不变)</div>
+				<div class="sig">FCleanSoftTissueUnitAnimationFinished</div>
+				<div class="sig">&nbsp;&nbsp;<b>OnAnimationFinished</b> (FName 播完的动画名)</div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//非循环播完或被顶掉时广播</span></div>
+				<div class="sig" style="margin-top:8px;">FCleanSoftTissueUnitAnimationEvent</div>
+				<div class="sig">&nbsp;&nbsp;<b>OnAnimationEvent</b> (FName 事件名, 如 show)</div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//Spine 内嵌关键帧事件透出</span></div>
+				<div class="sig" style="margin-top:8px;"><span class="cm">//上层只认 FName 与语义槽位,</span></div>
+				<div class="sig"><span class="cm">//不感知 Spine / 轨道 / 监听器</span></div>
+			</div>
+			<div class="col">
+				<div class="col-title">私有状态与内部函数</div>
+				<div class="sig">SpineDriver : TPimplPtr&lt;FCleanSoftTissueSpineVisualDriver&gt;</div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//PIMPL 独占, 头文件仅前向声明</span></div>
+				<div class="sig">PlaybackRate : <span class="kw">float</span> = 1.0f / bAnimationPaused : <span class="kw">bool</span></div>
+				<div class="sig">bHasExplicitFacing : <span class="kw">bool</span> / CurrentFacing / DefaultFacing</div>
+				<div class="sig">SpineRegistry : TObjectPtr&lt;UCleanSoftTissueSpineRegistryAsset&gt;</div>
+				<div class="sig" style="margin-top:6px;"><b>GetOrCreateSpineDriver</b>() <span class="cm">//懒创建驱动器</span></div>
+				<div class="sig"><b>SyncDriverTimeScale</b>() <span class="cm">//bAnimationPaused ? 0 : PlaybackRate</span></div>
+				<div class="sig"><b>PlayIdleFallbackIfAvailable</b>() <span class="cm">//防无idle递归爆栈</span></div>
+				<div class="sig"><b>HandleDriverTrackFinished</b>(FName, <span class="kw">bool</span> bInterrupted, <span class="kw">bool</span> bHoldEndFrame)</div>
+				<div class="sig"><b>HandleDriverTrackEvent</b>(FName EventName)</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="arrow-label" style="left:60px; top:448px; width:375px; text-align:right;">
+		<span class="head">下行调用 (门面 -&gt; 驱动, 单向)</span><br>
+		PlayTrackAnimation(FName, bool bLoop, bool bHoldEndFrame)<br>
+		ApplySpineEntry(USceneComponent*, const FUnitSpineAssetEntry&amp;)<br>
+		SyncDriverTimeScale() / SetScaleX 朝向翻转
+	</div>
+	<div class="arrow-label" style="left:1130px; top:448px; width:390px; text-align:left;">
+		<span class="head">上行事件 (驱动 -&gt; 门面, BindUObject)</span><br>
+		OnTrackFinished.ExecuteIfBound(FName, bool bInterrupted, bool bHoldEndFrame)<br>
+		OnTrackEvent.ExecuteIfBound(FName)<br>
+		门面侧接收: HandleDriverTrackFinished / HandleDriverTrackEvent
+	</div>
+	<div class="wall-note" style="left:560px; top:470px; width:460px;">PIMPL 隔离墙 : 门面只持一个不透明指针,<br>驱动器完整定义只存在于 .cpp 内部</div>
+
+	<div class="layer l2" style="left:40px; top:560px; width:1480px; height:360px;">
+		<div class="layer-header">第 2 层 : Private Spine 驱动层 &nbsp;&nbsp;FCleanSoftTissueSpineVisualDriver : spine::AnimationStateListenerObject &nbsp;(纯 C++, 非 UCLASS)</div>
+		<div class="layer-body">
+			<div class="col">
+				<div class="col-title">成员 (纯 C++ 数据, 零反射)</div>
+				<div class="sig">AnimationComponent : TWeakObjectPtr&lt;USpineSkeletonAnimationComponent&gt;</div>
+				<div class="sig">RendererComponent : TWeakObjectPtr&lt;USpineSkeletonRendererComponent&gt;</div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//弱持有, 组件由 Owner Actor 保活</span></div>
+				<div class="sig">BoundAnimationState : spine::AnimationState* = nullptr</div>
+				<div class="sig">ActiveTrackEntry : spine::TrackEntry* = nullptr</div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//池化裸指针, 成对记录防悬空</span></div>
+				<div class="sig">ActiveTrackAnimationName : FName = NAME_None</div>
+				<div class="sig">bActiveTrackLoop / bHoldActiveEndFrame / bHasAppliedAsset : bool</div>
+				<div class="sig" style="margin-top:6px;">OnTrackFinished : TDelegate&lt;void(FName, bool, bool)&gt;</div>
+				<div class="sig">OnTrackEvent : TDelegate&lt;void(FName)&gt;</div>
+			</div>
+			<div class="col">
+				<div class="col-title">驱动方法 (被第 1 层调用)</div>
+				<div class="sig"><b>EnsureComponentsReady</b>(USceneComponent* InVisualRoot) : <span class="kw">bool</span></div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//懒创建两个插件组件并 Attach</span></div>
+				<div class="sig"><b>ApplySpineEntry</b>(USceneComponent*, const FUnitSpineAssetEntry&amp;) : <span class="kw">bool</span></div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//加载资产, 先解绑旧轨道再替换</span></div>
+				<div class="sig"><b>PlayTrackAnimation</b>(FName InAnimationName, <span class="kw">bool</span> bInLoop, <span class="kw">bool</span> bInHoldEndFrame) : <span class="kw">bool</span></div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//解绑旧轨道 -&gt; 直调 setAnimation(0,...)</span></div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//-&gt; 绑定新监听 -&gt; 结算旧动作打断</span></div>
+				<div class="sig"><b>UnbindActiveTrack</b>() <span class="cm">//三重守卫后 setListener(nullptr)</span></div>
+				<div class="sig"><b>Shutdown</b>() / ~析构 <span class="cm">//全路径解绑清理</span></div>
+			</div>
+			<div class="col">
+				<div class="col-title">Spine 事件回调 (唯一监听入口)</div>
+				<div class="sig"><b>callback</b>(spine::AnimationState* State, spine::EventType Type,</div>
+				<div class="sig">&nbsp;&nbsp;&nbsp;&nbsp;spine::TrackEntry* Entry, spine::Event* Event) <span class="kw">override</span></div>
+				<div class="sig" style="margin-top:4px;">守卫: Entry == ActiveTrackEntry &amp;&amp; State == BoundAnimationState</div>
+				<div class="sig">&nbsp;&nbsp;<span class="cm">//过滤同名连击时的旧轨道残余事件</span></div>
+				<div class="sig">EventType_Complete: 非循环则结算并通知播完</div>
+				<div class="sig">EventType_Event: 透传事件名 (如 show)</div>
+				<div class="sig">EventType_End / Dispose: 清空 ActiveTrackEntry 等指针</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="arrow-label" style="left:60px; top:928px; width:375px; text-align:right;">
+		<span class="head">懒创建与驱动 (全工程唯一操作 SpinePlugin)</span><br>
+		NewObject(动画组件 / 渲染组件) + RegisterComponent + Attach<br>
+		ApplySpineEntry 赋 Atlas / SkeletonData<br>
+		直调 spine::AnimationState::setAnimation(0, Animation, Loop)
+	</div>
+	<div class="arrow-label" style="left:1130px; top:928px; width:390px; text-align:left;">
+		<span class="head">事件与生命周期回流</span><br>
+		TrackEntry.setListener(this) 精确单轨回调<br>
+		TWeakObjectPtr 弱持有, 由 Owner Actor 保活<br>
+		换资产 / Shutdown 时先解绑再放手
+	</div>
+	<div class="wall-note" style="left:560px; top:950px; width:460px;">对象边界 : 驱动器不是 UObject,<br>不进 GC 引用图, 随 TPimplPtr 构造析构</div>
+
+	<div class="layer l3" style="left:40px; top:1040px; width:1480px; height:200px;">
+		<div class="layer-header">第 3 层 : 第三方插件层 &nbsp;&nbsp;SpinePlugin (仅存在于 PrivateDependencyModuleNames, 本层只创建不干预)</div>
+		<div class="layer-body">
+			<div class="plugin-card">
+				<div class="pt">USpineSkeletonAnimationComponent</div>
+				<div class="sig">state : spine::AnimationState* <span class="cm">//官方动画状态机</span></div>
+				<div class="sig">skeleton : spine::Skeleton* <span class="cm">//运行时骨骼实例</span></div>
+				<div class="sig">Atlas : USpineAtlasAsset* / SkeletonData : USpineSkeletonDataAsset*</div>
+				<div class="sig">GetAnimationState() / GetSkeleton() 公开访问器</div>
+			</div>
+			<div class="plugin-card">
+				<div class="pt">USpineSkeletonRendererComponent</div>
+				<div class="sig">自动查同 Actor 骨骼组件</div>
+				<div class="sig">每帧把骨骼姿态转成 2D 网格绘制</div>
+				<div class="sig"><span class="cm">//挂接至门面 SceneComponent 下</span></div>
+			</div>
+		</div>
+	</div>
+
+	<div class="footer">
+		<span class="head">边界规则 :</span><br>
+		1. Public 头文件零 spine:: 与 USpine 类型 : 门面 .h 只有 TPimplPtr&lt;FCleanSoftTissueSpineVisualDriver&gt; 前向声明, 上层 include 门面头不感知 SpinePlugin.<br>
+		2. 依赖严格单向 : 门面 -&gt; 驱动 -&gt; 插件; 事件回流只走 TDelegate + BindUObject, 无 friend, 无 Cast&lt;USpine...&gt;, 无循环依赖.<br>
+		3. TrackEntry 池化裸指针 : 解绑前三重守卫 (组件有效 + State 匹配 + getTrack(0) 匹配), 全路径清理, 防 ABA 复用与悬空回调.
+	</div>
+</div>
+</body>
+</html>

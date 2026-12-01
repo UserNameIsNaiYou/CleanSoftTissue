@@ -8,6 +8,7 @@ DEFINE_LOG_CATEGORY(LogCSTGrow);
 DEFINE_LOG_CATEGORY(LogCSTUI);
 DEFINE_LOG_CATEGORY(LogCSTGM);
 DEFINE_LOG_CATEGORY(LogCSTScenario);
+DEFINE_LOG_CATEGORY(LogCSTAnimation);
 
 namespace
 {
@@ -51,6 +52,7 @@ void UCleanSoftTissueLogLibrary::Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTis
 		case ECleanSoftTissueLogFlow::UI:     CSTLOGLIB_DISPATCH(LogCSTUI);     break;
 		case ECleanSoftTissueLogFlow::GM:     CSTLOGLIB_DISPATCH(LogCSTGM);     break;
 		case ECleanSoftTissueLogFlow::Scenario: CSTLOGLIB_DISPATCH(LogCSTScenario); break;
+		case ECleanSoftTissueLogFlow::Animation: CSTLOGLIB_DISPATCH(LogCSTAnimation); break;
 	}
 }
 

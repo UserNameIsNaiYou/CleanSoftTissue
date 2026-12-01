@@ -223,10 +223,6 @@
     "constraints": "属于 Base/Support 层, 只负责玩法注册与单活动实例切换生命周期管理, 不得依赖具体玩法子类(Battle/Default).",
     "note": "GameInstanceSubsystem 玩法调度中心, 管理 ScenarioTag 注册表, 进退切换与 OnScenarioChanged 广播."
   },
-  "cls_UCleanSoftTissueSpineAnimationComponent": {
-    "constraints": "仅限 Private/Base/Core/Unit/Visual/ 内部包含, 不加 CLEANSOFTTISSUE_API, 严禁暴露进 Public/ 头文件, 以隔离 SpinePlugin 反射类型对上层的编译污染.",
-    "note": "私有 Spine 动画组件子类, 继承 USpineSkeletonAnimationComponent 直接承接自身动态委托并转成纯 FName 语义通知, 省去独立事件桥 UObject."
-  },
   "cls_UCleanSoftTissueSpineRegistryAsset": {
     "constraints": "全项目统一的 SpineTag -> 骨骼资源查找表(限定 Unit.Spine 标签域), 禁止在业务代码里硬编码骨骼资产路径.",
     "note": "DataAsset 总表, 支持按 GameplayTag 精确匹配或沿父级 Tag 自动回退查找 Spine 资源配对."
@@ -240,8 +236,8 @@
     "note": "ACleanSoftTissueUnit 默认挂载的通用属性集, 供非战斗养成(洞府/装备)与战斗计算共同读取."
   },
   "cls_UCleanSoftTissueUnitVisualComponent": {
-    "constraints": "工程内唯一允许直接与 SpinePlugin 交互的组件边界. 对外只暴露语义槽位, 朝向与纯 FName 事件; 禁止向外透出 Spine 引擎类型. 缺失动画或事件时必须有保底完成回调以防上层流程卡死.",
-    "note": "2D 单位 Spine 视觉组件, 封装骨骼加载, 语义槽位到标准动画名的一对一映射, 缩放朝向翻转, 倍速/暂停控制与动画事件通知."
+    "constraints": "工程内唯一允许直接与 SpinePlugin 交互的组件边界. 对外只暴露语义槽位, 朝向与纯 FName 事件; 禁止向外透出 Spine 引擎类型. Spine 实现必须收敛在 Private cpp 内的 FCleanSoftTissueSpineVisualDriver (纯 C++ PIMPL 驱动器, 非 UCLASS), Public 头文件零 Spine 类型. 缺失动画或事件时必须有保底完成回调以防上层流程卡死.",
+    "note": "2D 单位 Spine 视觉组件, 门面层只管骨骼查表, 语义槽位映射, 缩放朝向倍速暂停与保底通知; 私有驱动器懒创建插件组件, 按单条 TrackEntry 精确监听并直调 spine-cpp 播放."
   },
   "enum_EBattleAtomicEffectType": {
     "constraints": "全游戏技能只允许通过这 8 类原子原语组合, 禁止为一两个技能随意扩张枚举或硬编码 opcode.",

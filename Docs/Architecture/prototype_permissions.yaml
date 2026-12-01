@@ -23,8 +23,6 @@ nodes:
   # --- Lua/gameplay/battle/skills ---
   lua_Lua_gameplay_battle_skills_dispatcher_lua: YES
   lua_Lua_gameplay_battle_skills_hero_zhanxian_ult_lua: YES
-  # --- Private/Base/Core/Unit/Component ---
-  cls_UCleanSoftTissueSpineAnimationComponent: YES
   # --- Public ---
   cls_CleanSoftTissueModule: YES
   # --- Public/Base/Core ---
