@@ -132,8 +132,8 @@
     "note": "单条 Spine 资源配对结构体, 供 SpineRegistryAsset 映射查找."
   },
   "cls_UCleanSoftTissueAbilitySystemComponent": {
-    "constraints": "属于 Base 层通用 GAS 插座, 禁止直接依赖 Gameplay/Battle 具体类型或引入回合制 Buff 追踪状态. 只负责通用属性读取, 外部玩法 ApplyGE 接入与 UI 三轨信号分发(ADR_0006).",
-    "note": "ACleanSoftTissueUnit 默认持有的轻量通用 ASC, 承载基础面板属性读取与属性/Tag/Cue UI 监听绑定."
+    "constraints": "属于 Base 层通用 GAS 插座, 禁止直接依赖 Gameplay/Battle 具体类型或引入回合制 Buff 追踪状态. 只负责通用属性读取与属性变更委托转发(ADR_0006 修订), 不转发 Tag 计数与 GameplayCue.",
+    "note": "ACleanSoftTissueUnit 默认持有的轻量通用 ASC, 承载按名读取面板属性与属性变更监听绑定."
   },
   "cls_UCleanSoftTissueAssetSetupCommandlet": {
     "constraints": "仅限编辑器 Commandlet 批处理维护 DT_UIList 等权威资产, 禁止被运行时 Gameplay 模块包含.",
@@ -169,7 +169,7 @@
   },
   "cls_UCleanSoftTissueBattleComponent": {
     "constraints": "只维护所属单位的战斗上下文(BattleFlowComponent, BattleAbilityHandlesByTag, TurnTrackedEffects, UnitTag, BattleTeam): 禁止引入对手/灵宠对等引用或硬编码技能槽位. 所有能力必须通过 BattleSkillTags 统一查 DT_Skill 授技.",
-    "note": "挂在参战 Unit 上的战斗桥接组件, 负责初始化双属性集, 授予/清理本局战斗 GA, 追踪战中回合制 GE 与周期 DoT, 并桥接行动队列入队与完成回传."
+    "note": "挂在参战 Unit 上的战斗桥接组件, 负责初始化双属性集, 授予/清理本局战斗 GA, 追踪战中回合制 GE 与周期 DoT, 桥接行动队列入队与完成回传, 并广播战斗瞬态表现反馈 OnBattleFeedback."
   },
   "cls_UCleanSoftTissueBattleDamageExec": {
     "constraints": "伤害公式必须保持平滑乘法防御 Attack * Mul * (K / (K + Defense)), 禁止改为减法扣血; 输出必须写入 IncomingDamage 元属性, 不得直接改写 HP.",
@@ -223,9 +223,9 @@
     "constraints": "属于 Base/Support 层, 只负责玩法注册与单活动实例切换生命周期管理, 不得依赖具体玩法子类(Battle/Default).",
     "note": "GameInstanceSubsystem 玩法调度中心, 管理 ScenarioTag 注册表, 进退切换与 OnScenarioChanged 广播."
   },
-  "cls_UCleanSoftTissueSpineEventBridge": {
-    "constraints": "仅限 Private/Base/Core/Unit/Visual/ 内部包含, 严禁暴露进 Public/ 头文件, 以隔离 SpinePlugin 动态委托类型对上层的编译污染.",
-    "note": "私有动态委托桥接对象, 把 Spine 动画结束与内嵌事件(如 show)转成纯 FName 语义通知."
+  "cls_UCleanSoftTissueSpineAnimationComponent": {
+    "constraints": "仅限 Private/Base/Core/Unit/Visual/ 内部包含, 不加 CLEANSOFTTISSUE_API, 严禁暴露进 Public/ 头文件, 以隔离 SpinePlugin 反射类型对上层的编译污染.",
+    "note": "私有 Spine 动画组件子类, 继承 USpineSkeletonAnimationComponent 直接承接自身动态委托并转成纯 FName 语义通知, 省去独立事件桥 UObject."
   },
   "cls_UCleanSoftTissueSpineRegistryAsset": {
     "constraints": "全项目统一的 SpineTag -> 骨骼资源查找表(限定 Unit.Spine 标签域), 禁止在业务代码里硬编码骨骼资产路径.",
@@ -241,7 +241,7 @@
   },
   "cls_UCleanSoftTissueUnitVisualComponent": {
     "constraints": "工程内唯一允许直接与 SpinePlugin 交互的组件边界. 对外只暴露语义槽位, 朝向与纯 FName 事件; 禁止向外透出 Spine 引擎类型. 缺失动画或事件时必须有保底完成回调以防上层流程卡死.",
-    "note": "2D 单位 Spine 视觉组件, 封装骨骼加载, 语义槽位回退映射, 缩放朝向翻转, 倍速/暂停控制与动画事件通知."
+    "note": "2D 单位 Spine 视觉组件, 封装骨骼加载, 语义槽位到标准动画名的一对一映射, 缩放朝向翻转, 倍速/暂停控制与动画事件通知."
   },
   "enum_EBattleAtomicEffectType": {
     "constraints": "全游戏技能只允许通过这 8 类原子原语组合, 禁止为一两个技能随意扩张枚举或硬编码 opcode.",
@@ -312,8 +312,8 @@
     "note": "GM 命令参数类型枚举."
   },
   "file_CleanSoftTissue.Build.cs": {
-    "constraints": "PublicDependencyModuleNames 禁止引入 UnLua/Lua, 编辑器模块仅限 Target.bBuildEditor 下挂载; include 一律基于 Public/ 根路径.",
-    "note": "CleanSoftTissue 模块依赖配置, 定义 GAS, SpinePlugin 等公共依赖与 UnLua/Lua 等私有依赖."
+    "constraints": "PublicDependencyModuleNames 禁止引入 UnLua/Lua 与 SpinePlugin, 编辑器模块仅限 Target.bBuildEditor 下挂载; include 一律基于 Public/ 根路径.",
+    "note": "CleanSoftTissue 模块依赖配置, 定义 GAS 等公共依赖与 SpinePlugin, UnLua/Lua 等私有依赖."
   },
   "lua_Lua_MainEntry_lua": {
     "constraints": "只做 UnLua 初始化与日志打印, 禁止在 MainEntry 恢复旧 dispatcher 或塞入游戏玩法调度.",

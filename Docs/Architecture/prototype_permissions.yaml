@@ -24,7 +24,7 @@ nodes:
   lua_Lua_gameplay_battle_skills_dispatcher_lua: YES
   lua_Lua_gameplay_battle_skills_hero_zhanxian_ult_lua: YES
   # --- Private/Base/Core/Unit/Component ---
-  cls_UCleanSoftTissueSpineEventBridge: YES
+  cls_UCleanSoftTissueSpineAnimationComponent: YES
   # --- Public ---
   cls_CleanSoftTissueModule: YES
   # --- Public/Base/Core ---
@@ -37,8 +37,8 @@ nodes:
   cls_ACleanSoftTissueEnemyCharacter: YES
   cls_ACleanSoftTissueFriendlyCharacter: YES
   # --- Public/Base/Core/Unit/Component ---
-  cls_FTurnBasedEffectEntry: NO
-  cls_FTurnBasedEffectSpecOptions: NO
+  cls_FTurnBasedEffectEntry: YES
+  cls_FTurnBasedEffectSpecOptions: YES
   cls_UCleanSoftTissueAbilitySystemComponent: YES
   cls_UCleanSoftTissueUnitAttributeSet: YES
   cls_UCleanSoftTissueUnitVisualComponent: YES

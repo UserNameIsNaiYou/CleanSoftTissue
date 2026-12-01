@@ -21,10 +21,7 @@ public class CleanSoftTissue : ModuleRules
 			"ImageWrapper", "Json", "JsonUtilities", "Projects",
 			"GameplayAbilities", //GAS: AttributeSet/ExecCalc/GE(战斗底座, 方案文档 2.0)
 			"GameplayTags",
-			"GameplayTasks", //战斗回放 AbilityTask 的 TickTask 与任务生命周期
-			//2026-11-27: UCleanSoftTissueUnitVisualComponent 以私有 UFUNCTION 直接承接 Spine 动态委托,
-			//Public 头因此出现 UTrackEntry* 反射签名, UHT 要求该类型属于公共依赖, 故由 Private 上移至此
-			"SpinePlugin"
+			"GameplayTasks" //战斗回放 AbilityTask 的 TickTask 与任务生命周期
 		});
 
 		//2026-10-13: Lua 逻辑全量迁回 C++, UnLua 直链依赖移除
@@ -32,7 +29,9 @@ public class CleanSoftTissue : ModuleRules
 		//项目代码重新直链 UnLua(UISubsystem 的 C++→Lua 事件桥需要 LuaCore.h 的 PushFunction/CallFunction).
 		//"Lua" 显式直链: Lua 模块是 dllimport 形态(LUA_BUILD_AS_DLL), 间接依赖不传递它的导入库,
 		//缺了会 LNK2019 __imp_lua_push* -UISubsystem 桥里直接用 lua_push*/luaL_unref C API.
-		PrivateDependencyModuleNames.AddRange(new string[] { "UnLua", "Lua", "ProceduralMeshComponent" });
+		//2026-12-01: SpinePlugin 收回私有依赖, Spine 反射类型只出现在 Private 实现(私有动画子类与编辑器 Commandlet),
+		//Public/ 头文件零 Spine 类型, 由编译器守住边界, 未来拆模块不传染下游
+		PrivateDependencyModuleNames.AddRange(new string[] { "UnLua", "Lua", "ProceduralMeshComponent", "SpinePlugin" });
 
 		//2026-10-15: 无头烤 UI commandlet 需要 UMG 蓝图编辑能力(仅编辑器构建)
 		//2026-11-06: Test->Battle 资产迁移 commandlet 需要 AssetTools.RenameAssets 维护重定向器
