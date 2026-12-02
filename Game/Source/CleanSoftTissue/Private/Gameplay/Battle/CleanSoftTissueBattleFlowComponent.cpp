@@ -719,7 +719,7 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 				{
 					VisualComponent->SpineRegistry = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr, DefaultSpineRegistryPath);
 				}
-				VisualComponent->ApplySpineByTag(UnitData.SpineTag);
+				VisualComponent->FindOneSpineByTag(UnitData.SpineTag);
 			}
 			if (UnitData.VisualScale > 0.0f && !FMath::IsNearlyEqual(UnitData.VisualScale, 1.0f))
 			{

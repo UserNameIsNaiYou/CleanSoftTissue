@@ -53,7 +53,7 @@ void ACleanSoftTissueUnit::ApplyGamePlayTag(const FGameplayTag& InGamePlayTag)
 		print(Core, Error, TEXT("ACleanSoftTissueUnit::ApplyGamePlayTag missing visual component unit=%s"), *UnitDisplayName);
 		return;
 	}
-	VisualComponent->ApplySpineByTag(GamePlayTag);
+	VisualComponent->FindOneSpineByTag(GamePlayTag);
 }
 
 //组件初始化完成后立即绑定ASC宿主信息并确保面板属性集已注册

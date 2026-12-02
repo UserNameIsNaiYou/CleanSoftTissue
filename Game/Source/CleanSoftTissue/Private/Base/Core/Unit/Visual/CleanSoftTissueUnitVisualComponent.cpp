@@ -1,17 +1,8 @@
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
-
 #include "Base/Core/Unit/Visual/CleanSoftTissueSpineRegistryAsset.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
-#include "GameFramework/Actor.h"
 #include "SpineAtlasAsset.h"
-#include "SpineSkeletonAnimationComponent.h"
-#include "SpineSkeletonDataAsset.h"
 #include "SpineSkeletonRendererComponent.h"
-#include "spine/Animation.h"
-#include "spine/AnimationState.h"
-#include "spine/Event.h"
-#include "spine/Skeleton.h"
-#include "spine/SkeletonData.h"
 
 namespace
 {
@@ -42,8 +33,7 @@ namespace
 	}
 }
 
-//私有Spine驱动层: 纯C++类, 全工程唯一操作SpinePlugin的实现, 完整定义封闭在本cpp内
-//继承spine::AnimationStateListenerObject以承接TrackEntry级精确回调, 成对记录状态与轨道防池化裸指针悬空
+//私有Spine驱动层: 纯C++类,完整定义封闭在本cpp内
 class FCleanSoftTissueSpineVisualDriver final : public spine::AnimationStateListenerObject
 {
 public:
@@ -362,7 +352,7 @@ private:
 	TDelegate<void(FName)> OnTrackEvent;
 };
 
-//生命周期
+//*******************************************************************生命周期*******************************************************************//
 UCleanSoftTissueUnitVisualComponent::UCleanSoftTissueUnitVisualComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
@@ -376,86 +366,40 @@ void UCleanSoftTissueUnitVisualComponent::BeginPlay()
 
 void UCleanSoftTissueUnitVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	ResetVisual();
-	Super::EndPlay(EndPlayReason);
-}
-//生命周期
-
-//私有Spine驱动器
-FCleanSoftTissueSpineVisualDriver& UCleanSoftTissueUnitVisualComponent::GetOrCreateSpineDriver()
-{
-	if (!SpineDriver.IsValid())
-	{
-		SpineDriver = MakePimpl<FCleanSoftTissueSpineVisualDriver>();
-		SpineDriver->GetOnTrackFinished().BindUObject(this, &UCleanSoftTissueUnitVisualComponent::HandleDriverTrackFinished);
-		SpineDriver->GetOnTrackEvent().BindUObject(this, &UCleanSoftTissueUnitVisualComponent::HandleDriverTrackEvent);
-	}
-	return *SpineDriver;
-}
-
-void UCleanSoftTissueUnitVisualComponent::SyncDriverTimeScale()
-{
-	//统一出口: 暂停冻结下发0倍速, 恢复后按当前倍速播放
 	if (SpineDriver.IsValid())
 	{
-		SpineDriver->SetTimeScale(bAnimationPaused ? 0.0f : PlaybackRate);
+		SpineDriver->Shutdown();
 	}
+	Super::EndPlay(EndPlayReason);
 }
+//*******************************************************************生命周期*******************************************************************//
 
-void UCleanSoftTissueUnitVisualComponent::PlayIdleFallbackIfAvailable()
-{
-	//仅当骨骼确实含idle时回退, 防止无idle的特效骨骼触发无限递归爆栈
-	if (HasLoadedSpineAsset() && HasAnimationName(IdleAnimationName))
-	{
-		PlayAnimationByName(IdleAnimationName, true);
-	}
-}
 
-void UCleanSoftTissueUnitVisualComponent::HandleDriverTrackFinished(FName AnimationName, bool bInterrupted, bool bHoldEndFrame)
-{
-	//非打断且非定格末帧时先切回待机再广播, 保证监听者在OnAnimationFinished中连播新动作时不被待机覆盖
-	if (!bInterrupted && !bHoldEndFrame)
-	{
-		PlayIdleFallbackIfAvailable();
-	}
-	OnAnimationFinished.Broadcast(AnimationName);
-}
-
-void UCleanSoftTissueUnitVisualComponent::HandleDriverTrackEvent(FName EventName)
-{
-	if (EventName.IsNone())
-	{
-		return;
-	}
-	OnAnimationEvent.Broadcast(EventName);
-}
-//私有Spine驱动器
-
-//骨骼加载
-bool UCleanSoftTissueUnitVisualComponent::ApplySpineByTag(const FGameplayTag& InSpineTag)
+//*******************************************************************骨骼加载*******************************************************************//
+bool UCleanSoftTissueUnitVisualComponent::FindOneSpineByTag(const FGameplayTag& InSpineTag)
 {
 	const FString OwnerName = GetOwner() ? GetOwner()->GetName() : GetName();
 	if (!InSpineTag.IsValid())
 	{
-		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag empty spine tag skipped owner=%s"), *OwnerName);
+		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::FindOneSpineByTag empty spine tag skipped owner=%s"), *OwnerName);
 		return false;
 	}
 
 	if (!SpineRegistry)
 	{
-		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag registry not configured tag=%s"), *InSpineTag.ToString());
+		print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::FindOneSpineByTag registry not configured tag=%s"), *InSpineTag.ToString());
 		return false;
 	}
 
 	FUnitSpineAssetEntry ResolvedEntry;
 	FGameplayTag MatchedTag;
-	if (!SpineRegistry->ResolveSpineAssetByTag(InSpineTag, ResolvedEntry, MatchedTag))
+	if (!SpineRegistry->ResolveSpineAssetByTag(InSpineTag, ResolvedEntry, MatchedTag)) //用GameplayTag向上查找一条可用Spine骨骼
 	{
-		print(Core, Warning, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag no spine asset matched tag=%s"), *InSpineTag.ToString());
+		print(Core, Warning, TEXT("UCleanSoftTissueUnitVisualComponent::FindOneSpineByTag no spine asset matched tag=%s"), *InSpineTag.ToString());
 		return false;
 	}
 
-	print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineByTag resolved requestTag=%s matchedTag=%s"), *InSpineTag.ToString(), *MatchedTag.ToString());
+	print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::FindOneSpineByTag resolved requestTag=%s matchedTag=%s"), *InSpineTag.ToString(), *MatchedTag.ToString());
 	return ApplySpineAsset(ResolvedEntry);
 }
 
@@ -474,21 +418,46 @@ bool UCleanSoftTissueUnitVisualComponent::ApplySpineAsset(const FUnitSpineAssetE
 	}
 
 	const float ClampedScale = FMath::Max(0.01f, SpineEntry.VisualScale);
-	SetRelativeScale3D(FVector(ClampedScale));
-	SyncDriverTimeScale();
-	//保留外部显式设置的朝向, 未显式设置过才落回默认朝向
-	SetFacing(bHasExplicitFacing ? CurrentFacing : DefaultFacing);
-	PlayIdleFallbackIfAvailable();
+	SetRelativeScale3D(FVector(ClampedScale)); //大小
+	SyncDriverTimeScale();	//速度
+	SetFacing(CurrentFacing); //朝向
+	PlayIdleAnimationLoop(); //动画
 	print_dev(Core, Display, TEXT("UCleanSoftTissueUnitVisualComponent::ApplySpineAsset applied scale=%.2f"), ClampedScale);
 	return true;
 }
-//骨骼加载
+//*******************************************************************骨骼加载*******************************************************************//
 
-//动画播放
+
+
+//*******************************************************************朝向*******************************************************************//
+void UCleanSoftTissueUnitVisualComponent::SetFacing(ECleanSoftTissueUnitFacing InFacing)
+{
+	CurrentFacing = InFacing;
+	if (!HasLoadedSpineAsset() || !SpineDriver.IsValid())
+	{
+		return;
+	}
+	SpineDriver->SetScaleX(CurrentFacing == ECleanSoftTissueUnitFacing::Right ? 1.0f : -1.0f);
+}
+
+ECleanSoftTissueUnitFacing UCleanSoftTissueUnitVisualComponent::GetCurrentFacing() const
+{
+	return CurrentFacing;
+}
+
+ECleanSoftTissueUnitFacing UCleanSoftTissueUnitVisualComponent::GetDefaultFacing() const
+{
+	return DefaultFacing;
+}
+//*******************************************************************朝向*******************************************************************//
+
+
+
+
+//*******************************************************************动画播放*******************************************************************//
 bool UCleanSoftTissueUnitVisualComponent::PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot Slot, bool bLoop)
 {
 	const FName AnimationName = GetStandardAnimationName(Slot);
-	//仅在已加载骨骼时提示缺槽位, 避免无头测试未加载骨骼时误报
 	if (HasLoadedSpineAsset() && !HasAnimationName(AnimationName))
 	{
 		const FString OwnerName = GetOwner() ? GetOwner()->GetName() : GetName();
@@ -511,10 +480,9 @@ bool UCleanSoftTissueUnitVisualComponent::PlayAnimationByName(FName AnimationNam
 	if (!GetOrCreateSpineDriver().HasAnimationName(AnimationName))
 	{
 		print_dev(Core, Warning, TEXT("UCleanSoftTissueUnitVisualComponent::PlayAnimationByName missing animation=%s"), *AnimationName.ToString());
-		//仅当请求的不是idle本身时回退待机, 防止无idle骨骼无限递归
 		if (AnimationName != IdleAnimationName)
 		{
-			PlayIdleFallbackIfAvailable();
+			PlayIdleAnimationLoop();
 		}
 		if (!bLoop)
 		{
@@ -526,61 +494,80 @@ bool UCleanSoftTissueUnitVisualComponent::PlayAnimationByName(FName AnimationNam
 	//非循环死亡动作播完后定格末帧, 其余动作正常回退待机
 	return GetOrCreateSpineDriver().PlayTrackAnimation(AnimationName, bLoop, !bLoop && AnimationName == DeathAnimationName);
 }
-//动画播放
+//*******************************************************************动画播放*******************************************************************//
 
-//切换2D朝向, 内部使用Spine骨骼ScaleX翻转
-void UCleanSoftTissueUnitVisualComponent::SetFacing(ECleanSoftTissueUnitFacing InFacing)
-{
-	CurrentFacing = InFacing;
-	bHasExplicitFacing = true;
-	if (!HasLoadedSpineAsset() || !SpineDriver.IsValid())
-	{
-		return;
-	}
-	SpineDriver->SetScaleX(CurrentFacing == ECleanSoftTissueUnitFacing::Right ? 1.0f : -1.0f);
-}
 
-//查询当前2D朝向
-ECleanSoftTissueUnitFacing UCleanSoftTissueUnitVisualComponent::GetFacing() const
-{
-	return CurrentFacing;
-}
 
-//设置默认2D朝向并立即同步当前朝向
-void UCleanSoftTissueUnitVisualComponent::SetDefaultFacing(ECleanSoftTissueUnitFacing InDefaultFacing)
-{
-	DefaultFacing = InDefaultFacing;
-	SetFacing(InDefaultFacing);
-}
-
-//查询默认2D朝向
-ECleanSoftTissueUnitFacing UCleanSoftTissueUnitVisualComponent::GetDefaultFacing() const
-{
-	return DefaultFacing;
-}
-
-//设置播放速率并与战斗倍速同步
+//*******************************************************************播放速率*******************************************************************//
 void UCleanSoftTissueUnitVisualComponent::SetPlaybackRate(float InPlaybackRate)
 {
 	PlaybackRate = FMath::Max(MinimumPlaybackRate, InPlaybackRate);
 	SyncDriverTimeScale();
 }
 
-//查询当前播放速率
 float UCleanSoftTissueUnitVisualComponent::GetPlaybackRate() const
 {
 	return PlaybackRate;
 }
 
-//暂停或恢复骨骼动画, 战斗暂停即冻结表现时间轴
 void UCleanSoftTissueUnitVisualComponent::SetAnimationPaused(bool bInPaused)
 {
-	//缓存暂停态, 防止暂停期间调倍速或换骨骼意外解冻
 	bAnimationPaused = bInPaused;
 	SyncDriverTimeScale();
 }
+//*******************************************************************播放速率*******************************************************************//
 
-//判断当前是否已成功加载可用Spine骨骼
+
+
+//*******************************************************************Spine驱动器*******************************************************************//
+FCleanSoftTissueSpineVisualDriver& UCleanSoftTissueUnitVisualComponent::GetOrCreateSpineDriver()
+{
+	if (!SpineDriver.IsValid())
+	{
+		SpineDriver = MakePimpl<FCleanSoftTissueSpineVisualDriver>();
+		SpineDriver->GetOnTrackFinished().BindUObject(this, &UCleanSoftTissueUnitVisualComponent::HandleDriverTrackFinished);
+		SpineDriver->GetOnTrackEvent().BindUObject(this, &UCleanSoftTissueUnitVisualComponent::HandleDriverTrackEvent);
+	}
+	return *SpineDriver;
+}
+
+void UCleanSoftTissueUnitVisualComponent::SyncDriverTimeScale()
+{
+	if (SpineDriver.IsValid())
+	{
+		SpineDriver->SetTimeScale(bAnimationPaused ? 0.0f : PlaybackRate);
+	}
+}
+
+void UCleanSoftTissueUnitVisualComponent::PlayIdleAnimationLoop()
+{
+	if (HasLoadedSpineAsset() && HasAnimationName(IdleAnimationName))
+	{
+		PlayAnimationByName(IdleAnimationName, true);
+	}
+}
+
+void UCleanSoftTissueUnitVisualComponent::HandleDriverTrackFinished(FName AnimationName, bool bInterrupted, bool bHoldEndFrame)
+{
+	if (!bInterrupted && !bHoldEndFrame)
+	{
+		PlayIdleAnimationLoop();
+	}
+	OnAnimationFinished.Broadcast(AnimationName);
+}
+
+void UCleanSoftTissueUnitVisualComponent::HandleDriverTrackEvent(FName EventName)
+{
+	if (EventName.IsNone())
+	{
+		return;
+	}
+	OnAnimationEvent.Broadcast(EventName);
+}
+//*******************************************************************Spine驱动器*******************************************************************//
+
+
+//*******************************************************************状态查询*******************************************************************//
 bool UCleanSoftTissueUnitVisualComponent::HasLoadedSpineAsset() const
 {
 	return SpineDriver.IsValid() && SpineDriver->HasAppliedAsset();
@@ -604,12 +591,4 @@ void UCleanSoftTissueUnitVisualComponent::GetAvailableAnimationNames(TArray<FNam
 		OutAnimationNames.Reset();
 	}
 }
-
-//清理当前挂接的Spine运行组件, 驱动器实例保留以复用回调绑定
-void UCleanSoftTissueUnitVisualComponent::ResetVisual()
-{
-	if (SpineDriver.IsValid())
-	{
-		SpineDriver->Shutdown();
-	}
-}
+//*******************************************************************状态查询*******************************************************************//

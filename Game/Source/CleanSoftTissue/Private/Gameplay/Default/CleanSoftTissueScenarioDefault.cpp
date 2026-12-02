@@ -168,7 +168,7 @@ void ACleanSoftTissueScenarioDefault::FlipShowcaseFacing()
 		return;
 	}
 	const ECleanSoftTissueUnitFacing NewFacing =
-		(VisualComponent->GetFacing() == ECleanSoftTissueUnitFacing::Right)
+		(VisualComponent->GetCurrentFacing() == ECleanSoftTissueUnitFacing::Right)
 		? ECleanSoftTissueUnitFacing::Left
 		: ECleanSoftTissueUnitFacing::Right;
 	VisualComponent->SetFacing(NewFacing);
@@ -268,7 +268,7 @@ void ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit()
 	const FGameplayTag ResolvedSpineTag = ShowcaseSpineTag.IsValid()
 		? ShowcaseSpineTag
 		: FGameplayTag::RequestGameplayTag(FName(TEXT("Unit.Spine.Character.Friendly")), false);
-	const bool bApplied = VisualComponent ? VisualComponent->ApplySpineByTag(ResolvedSpineTag) : false;
+	const bool bApplied = VisualComponent ? VisualComponent->FindOneSpineByTag(ResolvedSpineTag) : false;
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit applied=%d tag=%s"),
 		bApplied ? 1 : 0, *ResolvedSpineTag.ToString());
 }

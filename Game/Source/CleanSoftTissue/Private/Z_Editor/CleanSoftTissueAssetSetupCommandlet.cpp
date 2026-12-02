@@ -505,9 +505,9 @@ namespace
 			}
 		}
 
-		const ECleanSoftTissueUnitFacing BeforeFacing = Visual->GetFacing();
+		const ECleanSoftTissueUnitFacing BeforeFacing = Visual->GetCurrentFacing();
 		Scenario->FlipShowcaseFacing();
-		const ECleanSoftTissueUnitFacing AfterFacing = Visual->GetFacing();
+		const ECleanSoftTissueUnitFacing AfterFacing = Visual->GetCurrentFacing();
 
 		Scenario->OnExit(TEXT("SmokeComplete"));
 		TeardownSmokeWorld(TestWorld);
