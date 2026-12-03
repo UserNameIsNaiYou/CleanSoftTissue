@@ -210,7 +210,8 @@ void UCleanSoftTissueUnitVisualComponent::SetFacing(ECleanSoftTissueUnitFacing I
 	}
 	if (USpineSkeletonAnimationComponent* AnimComp = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent))
 	{
-		AnimComp->SetScaleX(CurrentFacing == ECleanSoftTissueUnitFacing::Right ? 1.0f : -1.0f);
+		//Spine原生美术统一朝左(-X), 朝右时取ScaleX=-1翻转
+		AnimComp->SetScaleX(CurrentFacing == ECleanSoftTissueUnitFacing::Right ? -1.0f : 1.0f);
 	}
 }
 

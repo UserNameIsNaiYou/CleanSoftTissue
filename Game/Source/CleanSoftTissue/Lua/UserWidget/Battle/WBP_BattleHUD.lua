@@ -1,5 +1,5 @@
---WBP_BattleHUD.lua - 千里江山实战水墨演武HUD
---职责: 订阅BattleFlowComponent事件, ASC属性变更委托与战斗组件表现反馈驱动HUD与战报
+-- WBP_BattleHUD.lua - Hallmark v2.0 宋院宣卷 + 顶栏三联流觞卷实战演武HUD
+-- 职责: 订阅BattleFlowComponent事件, ASC属性变更委托与战斗组件表现反馈驱动HUD与战报
 local M = UnLua.Class()
 local UI = require "common.ui"
 local Data = require "common.data"
@@ -66,17 +66,11 @@ local function SafeRemoveDelegate(delegate, obj, fn)
     end
 end
 
---HUD状态行关心的GAS状态Tag, 每帧直读计数, 只在布尔翻转时刷新文本
+-- HUD状态行关心的GAS状态Tag, 仅在布尔翻转时刷新文本
 local StateTags = {
     Stunned = MakeGameplayTag("Battle.State.Stunned"),
     Burn = MakeGameplayTag("Battle.State.Burn"),
 }
-
-local function SetLogPanelVisible(visible)
-    S.bLogVisible = visible and true or false
-    UI.Show(Refs.LogPanel, S.bLogVisible)
-    UI.SetText(Refs.TxtLogToggle, S.bLogVisible and "笔录战报 v" or "笔录战报 ^")
-end
 
 local function RefreshBattleLogs()
     local notices = UI.GetRecentNotices(8)
@@ -85,14 +79,21 @@ local function RefreshBattleLogs()
     for i = 1, 8 do
         UI.SetText(Refs.LogLines[i], notices[i] or "")
     end
+    UI.SetText(Refs.TxtLogToggle, string.format("战斗日志 (%d)", #notices))
 end
 
-local function PushLog(msg)
-    UI.Notify(string.format("[R%02d] %s", math.max(1, S.CurrentRound or 1), msg))
+local function SetLogPanelVisible(visible)
+    S.bLogVisible = visible and true or false
+    UI.Show(Refs.LogPanel, S.bLogVisible)
     RefreshBattleLogs()
 end
 
---真实Spine舞台接管角色演绎, 旧PNG舞台占位控件保持隐藏
+local function PushLog(msg)
+    UI.Notify(string.format("第%02d回合 %s", math.max(1, S.CurrentRound or 1), msg))
+    RefreshBattleLogs()
+end
+
+-- 真实Spine舞台接管角色演绎, 旧PNG舞台占位控件保持隐藏
 local function HideLegacyStageWidgets()
     UI.Show(Refs.BattleBg, false)
     UI.Show(Refs.ArenaGround, false)
@@ -108,8 +109,8 @@ local function UpdateQueuePositions()
     local function placePin(panel, prog)
         if not panel or not panel.Slot then return end
         local p = Clamp01(prog)
-        local x = 40 + p * 680 - 34
-        local y = 72 + math.sin(p * math.pi * 2.0) * 9.0
+        local x = 40 + p * 682 - 33
+        local y = 70 + math.sin(p * math.pi * 2.0) * 9.0
         panel.Slot:SetPosition(UE.FVector2D(x, y))
     end
     placePin(Refs.QAlly, S.QAllyVisProg)
@@ -146,27 +147,43 @@ local function RefreshSideTagLine(sideKey)
 
     local maxEnergy = math.max(1, side.MaxEnergy or 10000)
     local energyPct = math.floor(Clamp01((side.Energy or 0) / maxEnergy) * 100 + 0.5)
-    local text = string.format("攻 %s . 速 %s . 怒 %d%%",
+    local text = string.format("攻 %s / 速 %s / 怒 %d%%",
         UI.Group(math.floor((side.Atk or 0) + 0.5)),
         UI.Group(math.floor((side.Spd or 0) + 0.5)),
         energyPct
     )
     local shieldVal = math.floor((side.Shield or 0) + 0.5)
     if shieldVal > 0 then
-        text = text .. " . 盾 " .. UI.Group(shieldVal)
-    end
-    if side.States.Burn then
-        text = text .. " [灼烧]"
-    end
-    if side.States.Stunned then
-        text = text .. " [眩晕]"
+        text = text .. " / 盾 " .. UI.Group(shieldVal)
     end
 
     local tagWidget = (sideKey == "ally") and Refs.HeroTag or Refs.FoeTag
     UI.SetText(tagWidget, text)
+
+    local badges = {}
+    if sideKey == "ally" then
+        local occCount = (S.Setup and S.Setup.myselfOccultismTags) and #S.Setup.myselfOccultismTags or 0
+        if occCount > 0 then
+            badges[#badges + 1] = string.format("秘术 %d 门", occCount)
+        else
+            badges[#badges + 1] = "无秘术"
+        end
+    else
+        local bIsBoss = S.Setup and S.Setup.enemyEntry and S.Setup.enemyEntry.bIsBoss
+        badges[#badges + 1] = bIsBoss and "[五品妖王]" or "[山海妖兽]"
+    end
+    if side.States.Burn then
+        badges[#badges + 1] = "[灼烧]"
+    end
+    if side.States.Stunned then
+        badges[#badges + 1] = "[眩晕]"
+    end
+
+    local stateWidget = (sideKey == "ally") and Refs.HeroStateBadges or Refs.FoeStateBadges
+    UI.SetText(stateWidget, table.concat(badges, " "))
 end
 
---按名直读ASC的Tag计数, 仅在眩晕/灼烧状态翻转时刷新状态行
+-- 按名直读ASC的Tag计数, 仅在眩晕/灼烧状态翻转时刷新状态行
 local function SyncSideStateTags(sideKey)
     local side = S.Sides[sideKey]
     local asc = side and side.Asc or nil
@@ -206,7 +223,20 @@ local function FormatActionLabel(actionTagStr)
     elseif string.find(actionTagStr, "Battle.Trick.Death", 1, true) then
         return "身陨"
     end
-    return "普攻"
+    return "普通剑击"
+end
+
+local function ResolveActionSeal(bMyselfAct, actionTagStr)
+    if string.find(actionTagStr, "Battle.Trick.Death", 1, true) then
+        return "身陨"
+    elseif string.find(actionTagStr, "Battle.Trick.Pet", 1, true) then
+        return "协战"
+    elseif string.find(actionTagStr, "Battle.Trick.Counter", 1, true) then
+        return "反击"
+    elseif string.find(actionTagStr, "Battle.Trick.Active", 1, true) then
+        return bMyselfAct and "绝技" or "妖诀"
+    end
+    return bMyselfAct and "剑击" or "敌击"
 end
 
 local function ApplyBattleSetupToScenario(self)
@@ -242,10 +272,12 @@ local function RefreshInitialHeader(self)
     UI.SetText(Refs.RoundText, "01")
     UI.SetText(Refs.RoundCapText, string.format("/ %d", maxRound))
     UI.SetText(Refs.StatusText, "蓄势待发")
-    UI.SetText(Refs.SkillBannerText, "[ 蓄势待发 ]")
+    UI.SetText(Refs.BannerSeal, "待战")
 
     local allyName = (S.Setup and S.Setup.myselfName) or "无名剑修"
     local foeName = (S.Setup and S.Setup.enemyName) or "敌方"
+    UI.SetText(Refs.SkillBannerText, string.format("%s / 蓄势待发", allyName))
+
     local aAtk = S.Setup and S.Setup.myselfAttack or 2400
     local aDef = S.Setup and S.Setup.myselfDefense or 860
     local aHp = S.Setup and S.Setup.myselfMaxHp or 12000
@@ -290,9 +322,9 @@ local function RefreshInitialHeader(self)
     RefreshSideTagLine("ally")
     RefreshSideTagLine("foe")
 
-    --同步头像与灵宠小标
-    UI.SetImagePNG(Refs.HeroAvatar, Data.Hero.Portrait, "ui_ico_home")
-    UI.SetImagePNG(Refs.QAllyAvatar, Data.Hero.Portrait, "ui_ico_home")
+    -- 同步头像与灵宠小标
+    UI.SetAvatarPNG(Refs.HeroAvatar, Data.Hero.Portrait, "ui_ico_home")
+    UI.SetAvatarPNG(Refs.QAllyAvatar, Data.Hero.Portrait, "ui_ico_home")
 
     local enemyIcon = S.Setup and S.Setup.enemyIcon or ""
     UI.SetAvatarPNG(Refs.FoeAvatar, enemyIcon, "ui_ico_battle")
@@ -303,10 +335,21 @@ local function RefreshInitialHeader(self)
     if hasAllyPet then
         UI.SetAvatarPNG(Refs.HeroPetAvatar, S.Setup.myselfPetIcon, "ui_ico_home")
         UI.SetText(Refs.HeroPetName, S.Setup.myselfPetName or "灵宠")
+        UI.SetText(Refs.HeroPetTag, "伴: " .. (S.Setup.myselfPetName or "灵宠"))
+    else
+        UI.SetText(Refs.HeroPetTag, "独行")
     end
 
     local hasFoePet = (S.Setup and S.Setup.enemyPetIcon and S.Setup.enemyPetIcon ~= "")
     UI.Show(Refs.FoePetBadge, hasFoePet)
+    if hasFoePet then
+        UI.SetAvatarPNG(Refs.FoePetAvatar, S.Setup.enemyPetIcon, "ui_ico_battle")
+        UI.SetText(Refs.FoePetName, S.Setup.enemyPetName or "敌宠")
+        UI.SetText(Refs.FoePetTag, "伴: " .. (S.Setup.enemyPetName or "敌宠"))
+    else
+        UI.SetText(Refs.FoePetTag, "独行")
+    end
+
     UI.Show(Refs.QAllyPet, false)
     UI.Show(Refs.QFoePet, false)
 
@@ -323,19 +366,19 @@ local function ShowBattleResultModal(reasonEnum, winnerEnum, endRound, maxRound)
     local title = "演武结束"
     if reasonEnum == UE.EBattleEndReason.Success then
         badge = "大捷"
-        title = "斩妖除魔 . 大获全胜"
+        title = "斩妖除魔 / 大获全胜"
     elseif reasonEnum == UE.EBattleEndReason.Fail then
         badge = "惜败"
-        title = "气海受创 . 败阵而归"
+        title = "气海受创 / 败阵而归"
     elseif reasonEnum == UE.EBattleEndReason.Timeout then
         badge = "超时"
-        title = "缠斗未决 . 回合耗尽"
+        title = "缠斗未决 / 回合耗尽"
     elseif reasonEnum == UE.EBattleEndReason.Aborted then
-        badge = "收剑"
-        title = "主动收剑 . 退出演武"
+        badge = "中止"
+        title = "已中止本场战斗"
     elseif reasonEnum == UE.EBattleEndReason.Error then
         badge = "异常"
-        title = "流程校验异常"
+        title = "战斗异常中断"
     end
 
     UI.SetText(Refs.ResultBadge, badge)
@@ -345,7 +388,7 @@ local function ShowBattleResultModal(reasonEnum, winnerEnum, endRound, maxRound)
     UI.Show(Refs.ResultOverlay, true)
 end
 
---解绑旧单位ASC与战斗组件上的表现委托
+-- 解绑旧单位ASC与战斗组件上的表现委托
 local function UnbindUnitASCs(self)
     local allySide = S.Sides.ally
     if allySide then
@@ -385,7 +428,6 @@ local function BindSideUnitASC(self, sideKey, unit, onAttr, onFeedback)
     asc.OnAttributeValueChanged:Remove(self, onAttr)
     asc.OnAttributeValueChanged:Add(self, onAttr)
 
-    --HUD自己声明关心哪几个属性, 由ASC按名补挂底层GAS监听
     for _, attrName in ipairs({ "MaxHP", "HP", "Shield", "Energy", "MaxEnergy" }) do
         asc:WatchAttributeByName(attrName)
     end
@@ -497,7 +539,7 @@ function M:HandleFoeBattleFeedback(feedbackTag, magnitude, sourceFlags)
     HandleSideBattleFeedback("foe", feedbackTag, magnitude, sourceFlags)
 end
 
---开战广播: 生成单位与ASC已就绪, 在此挂载双方属性委托与战斗表现反馈并拉取初始属性快照
+-- 开战广播: 生成单位与ASC已就绪, 在此挂载双方属性委托与战斗表现反馈并拉取初始属性快照
 function M:HandleBattleStarted()
     UnbindUnitASCs(self)
     local battleScenario = UI.ActiveScenario(self)
@@ -510,7 +552,7 @@ function M:HandleBattleStarted()
     BindSideUnitASC(self, "foe", foeUnit, self.HandleFoeAttrChanged, self.HandleFoeBattleFeedback)
 end
 
---回合变更: 直接刷新顶栏
+-- 回合变更: 直接刷新顶栏
 function M:HandleRoundChanged(round, maxRound)
     S.CurrentRound = math.max(1, round or 1)
     S.MaxRound = math.max(1, maxRound or 30)
@@ -518,16 +560,18 @@ function M:HandleRoundChanged(round, maxRound)
     UI.SetText(Refs.RoundCapText, string.format("/ %d", S.MaxRound))
 end
 
---行动开始: 更新状态栏, 招式横幅与行动序轴插头位置
+-- 行动开始: 更新状态栏, 招式横幅与行动序轴插头位置
 function M:HandleActionStarted(actorTeam, actorName, actionTag)
     local bMyselfAct = (actorTeam == UE.EBattleTeam.Myself) or (actorTeam == tonumber(UE.EBattleTeam.Myself))
     local actorLabel = tostring(actorName or "")
     if actorLabel == "" then
         actorLabel = bMyselfAct and S.Sides.ally.Name or S.Sides.foe.Name
     end
-    local actionLabel = FormatActionLabel(tostring(actionTag and actionTag.TagName or ""))
-    UI.SetText(Refs.StatusText, string.format("%s . %s", actorLabel, actionLabel))
-    UI.SetText(Refs.SkillBannerText, string.format("[ %s . %s ]", actorLabel, actionLabel))
+    local actionTagStr = tostring(actionTag and actionTag.TagName or "")
+    local actionLabel = FormatActionLabel(actionTagStr)
+    UI.SetText(Refs.StatusText, string.format("%s 出手", actorLabel))
+    UI.SetText(Refs.BannerSeal, ResolveActionSeal(bMyselfAct, actionTagStr))
+    UI.SetText(Refs.SkillBannerText, string.format("%s / %s", actorLabel, actionLabel))
     if bMyselfAct then
         S.QAllyTargetProg = 1.0
         S.QFoeTargetProg = 0.18
@@ -537,13 +581,22 @@ function M:HandleActionStarted(actorTeam, actorName, actionTag)
     end
 end
 
---战斗结束: 定格结果弹窗并释放单位ASC引用
+-- 战斗结束: 定格结果弹窗并释放单位ASC引用
 function M:HandleResult(result)
     S.bPlaying = false
     UnbindUnitASCs(self)
     ShowBattleResultModal(result.Reason, result.Winner, result.EndRound, result.MaxRound)
-    PushLog(string.format("[终局] 第%02d回合 原因=%d 胜方=%d",
-        math.max(1, result.EndRound or 1), tonumber(result.Reason) or 0, tonumber(result.Winner) or 0))
+    local resultSummary = "平局"
+    if result.Reason == UE.EBattleEndReason.Aborted then
+        resultSummary = "已中止"
+    elseif result.Winner == UE.EBattleTeam.Myself then
+        resultSummary = "我方获胜"
+    elseif result.Winner == UE.EBattleTeam.Enemy then
+        resultSummary = "敌方获胜"
+    elseif result.Reason == UE.EBattleEndReason.Timeout then
+        resultSummary = "回合耗尽"
+    end
+    PushLog(string.format("第%02d回合 战斗结束 (%s)", math.max(1, result.EndRound or 1), resultSummary))
 end
 
 local function BindBattleEvents(self, battleScenario)
@@ -560,7 +613,7 @@ local function BindBattleEvents(self, battleScenario)
     flow.OnBattleResultReturned:Add(self, self.HandleResult)
 end
 
---开启一场真实Spine2D战斗, 由Flow事件, ASC属性委托与战斗组件表现反馈驱动UI
+-- 开启一场真实Spine2D战斗, 由Flow事件, ASC属性委托与战斗组件表现反馈驱动UI
 local function StartNewBattle(self)
     local battleScenario = UI.ActiveScenario(self)
     if not battleScenario then
@@ -577,7 +630,8 @@ local function StartNewBattle(self)
     RefreshInitialHeader(self)
     BindBattleEvents(self, battleScenario)
 
-    PushLog("开战: GAS属性与战斗反馈实时联动演武")
+    UI.SetText(Refs.TxtStartBtn, "重新开始")
+    PushLog("战斗开始!")
     battleScenario:BeginBattle()
 end
 
@@ -588,7 +642,9 @@ local function Bind(self)
     Refs = {
         HeroAvatar = UI.W(self, "Img_HeroAvatar"),
         HeroName = UI.W(self, "Txt_HeroName"),
+        HeroPetTag = UI.W(self, "Txt_HeroPetTag"),
         HeroTag = UI.W(self, "Txt_HeroTag"),
+        HeroStateBadges = UI.W(self, "Txt_HeroStateBadges"),
         HeroHp = UI.W(self, "Txt_HeroHp"),
         HeroPct = UI.W(self, "Txt_HeroPct"),
         HeroBar = UI.W(self, "PB_Hero"),
@@ -599,12 +655,16 @@ local function Bind(self)
 
         FoeAvatar = UI.W(self, "Img_FoeAvatar"),
         FoeName = UI.W(self, "Txt_FoeName"),
+        FoePetTag = UI.W(self, "Txt_FoePetTag"),
         FoeTag = UI.W(self, "Txt_FoeTag"),
+        FoeStateBadges = UI.W(self, "Txt_FoeStateBadges"),
         FoeHp = UI.W(self, "Txt_FoeHp"),
         FoePct = UI.W(self, "Txt_FoePct"),
         FoeBar = UI.W(self, "PB_Foe"),
         FoeTrailBar = UI.W(self, "PB_FoeTrail"),
         FoePetBadge = UI.W(self, "Panel_FoePetBadge"),
+        FoePetAvatar = UI.W(self, "Img_FoePetAvatar"),
+        FoePetName = UI.W(self, "Txt_FoePetName"),
 
         RoundText = UI.W(self, "Txt_Round"),
         RoundCapText = UI.W(self, "Txt_RoundCap"),
@@ -616,6 +676,7 @@ local function Bind(self)
         QAllyPet = UI.W(self, "Panel_Q_AllyPet"),
         QFoePet = UI.W(self, "Panel_Q_FoePet"),
 
+        BannerSeal = UI.W(self, "Txt_BannerSeal"),
         SkillBannerText = UI.W(self, "Txt_SkillBanner"),
         BattleBg = UI.W(self, "Img_BattleBg"),
         ArenaGround = UI.W(self, "Img_ArenaGround"),
@@ -627,6 +688,7 @@ local function Bind(self)
         SlashVfx = UI.W(self, "Img_SlashVfx"),
         DamageText = UI.W(self, "Txt_Damage"),
 
+        TxtStartBtn = UI.W(self, "Txt_Btn_Start"),
         TxtLogToggle = UI.W(self, "Txt_Btn_LogToggle"),
         LogPanel = UI.W(self, "LogPanel"),
         LogEmpty = UI.W(self, "Txt_LogEmpty"),
@@ -659,7 +721,7 @@ local function Bind(self)
             if battleScenario then
                 battleScenario:FinishBattle("abort_from_hud")
             end
-            PushLog("玩家主动收剑中止演武")
+            PushLog("已中止当前战斗")
             ShowBattleResultModal(UE.EBattleEndReason.Aborted, UE.EBattleTeam.Invalid, S.CurrentRound or 1, S.MaxRound or 30)
         end)
     end
@@ -681,7 +743,13 @@ local function Bind(self)
     if btnLog then
         btnLog.OnClicked:Add(self, function()
             SetLogPanelVisible(not S.bLogVisible)
-            RefreshBattleLogs()
+        end)
+    end
+
+    local btnLogClose = UI.W(self, "Btn_LogClose")
+    if btnLogClose then
+        btnLogClose.OnClicked:Add(self, function()
+            SetLogPanelVisible(false)
         end)
     end
 end

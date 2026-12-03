@@ -1,4 +1,4 @@
--- common/ui.lua - 枯墨留白.千里江山共享UI工具,色板与场景桥接
+-- common/ui.lua - Hallmark v2.0 宋院宣卷共享UI工具,色板与场景桥接
 local M = {}
 
 local function srgb(c)
@@ -11,21 +11,28 @@ function M.Col(r, g, b, a)
     return UE.FLinearColor(srgb(r), srgb(g), srgb(b), (a or 255) / 255)
 end
 
--- 枯墨留白.千里江山 宋画青绿浅色主题色板
+-- Hallmark v2.0 宋院宣卷 (Atelier / 千里青绿) 亮色色板
 M.Theme = {
-    QingluDeep  = M.Col(0x13, 0x45, 0x48),
-    Qinglu      = M.Col(0x1D, 0x5F, 0x60),
-    QingluFill  = M.Col(0xE3, 0xF2, 0xED),
-    QingluHover = M.Col(0xD5, 0xEC, 0xE5),
-    QingluLine  = M.Col(0x3B, 0x7E, 0x7C),
+    Paper       = M.Col(0xF6, 0xF0, 0xE3),
+    Paper2      = M.Col(0xED, 0xE6, 0xD5),
+    Paper3      = M.Col(0xE2, 0xD9, 0xC5),
+    Sheet       = M.Col(0xFC, 0xF9, 0xF1),
+    Ink         = M.Col(0x11, 0x1B, 0x1C),
+    InkMid      = M.Col(0x2B, 0x3B, 0x3C),
+    InkDim      = M.Col(0x56, 0x67, 0x68),
+    Rule        = M.Col(0xC8, 0xC0, 0xAF),
+    Rule2       = M.Col(0x1D, 0x56, 0x58),
+    QingluDeep  = M.Col(0x0F, 0x38, 0x3A),
+    Qinglu      = M.Col(0x1B, 0x5D, 0x60),
+    QingluFill  = M.Col(0xD3, 0xE9, 0xE5),
+    QingluHover = M.Col(0xC3, 0xE0, 0xDB),
+    QingluLine  = M.Col(0x1D, 0x56, 0x58),
     GoldFill    = M.Col(0xF9, 0xF2, 0xDF),
-    GoldBorder  = M.Col(0xBC, 0x9A, 0x5A),
+    GoldBorder  = M.Col(0xB9, 0x8B, 0x38),
     GoldText    = M.Col(0x8F, 0x60, 0x12),
-    Seal        = M.Col(0xA9, 0x4B, 0x3E),
-    Ink         = M.Col(0x16, 0x1D, 0x1E),
-    InkMid      = M.Col(0x3A, 0x4B, 0x4D),
-    InkDim      = M.Col(0x6F, 0x80, 0x80),
-    SilkBg      = M.Col(0xFC, 0xF9, 0xF2),
+    Seal        = M.Col(0xB3, 0x34, 0x29),
+    SealSoft    = M.Col(0xF6, 0xDF, 0xDB),
+    SilkBg      = M.Col(0xFC, 0xF9, 0xF1),
     White       = UE.FLinearColor(1, 1, 1, 1),
     Clear       = UE.FLinearColor(0, 0, 0, 0),
 }
@@ -132,15 +139,22 @@ function M.EnableWidgetTick(widget)
     end
 end
 
--- 切换浅色按钮激活态(改背景填充色与文字色)
-function M.SetButtonActive(btn, textWidget, bActive)
+-- 切换浅色按钮激活态(底色为纯白Brush时直接染色)
+function M.SetButtonActive(btn, textWidget, bActive, activeBg, activeText, idleBg, idleText)
     if not btn then return end
     if bActive then
-        btn:SetBackgroundColor(M.Theme.QingluFill)
-        M.SetTextColor(textWidget, M.Theme.QingluDeep)
+        btn:SetBackgroundColor(activeBg or M.Theme.Qinglu)
+        M.SetTextColor(textWidget, activeText or M.Theme.Sheet)
     else
-        btn:SetBackgroundColor(M.Theme.White)
-        M.SetTextColor(textWidget, M.Theme.InkMid)
+        btn:SetBackgroundColor(idleBg or M.Theme.Paper)
+        M.SetTextColor(textWidget, idleText or M.Theme.InkMid)
+    end
+end
+
+-- 设置UImage纯色染色
+function M.SetImageColor(imageWidget, color)
+    if imageWidget and color then
+        imageWidget:SetColorAndOpacity(color)
     end
 end
 

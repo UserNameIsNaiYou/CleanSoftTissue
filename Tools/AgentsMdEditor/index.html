@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="CleanSoftTissue AGENTS.md 宋院宣卷块式编辑器与项目文件直连工具.">
+  <title>AGENTS.md 规则仙册</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="paper-texture">
+  <div class="app-shell">
+    <header class="director-bar">
+      <div class="director-brand">
+        <span class="seal-chop" aria-hidden="true">规</span>
+        <div class="brand-copy">
+          <h1 class="brand-title serif-head">AGENTS.md 规则仙册</h1>
+          <div class="brand-subtitle">宋院宣卷 · 项目直连卷宗</div>
+        </div>
+        <span class="connection-badge" id="connection-badge" data-state="offline">本地模式</span>
+      </div>
+
+      <div class="view-tabs" role="tablist" aria-label="卷面视图">
+        <button class="view-tab" id="edit-tab" type="button" role="tab" aria-selected="true" aria-controls="edit-view" data-view="edit">编辑卷</button>
+        <button class="view-tab" id="preview-tab" type="button" role="tab" aria-selected="false" aria-controls="preview-view" tabindex="-1" data-view="preview">预览卷</button>
+        <button class="view-tab" id="source-tab" type="button" role="tab" aria-selected="false" aria-controls="source-view" tabindex="-1" data-view="source">源码卷</button>
+      </div>
+
+      <div class="header-actions">
+        <label class="auto-save-toggle" title="修改停顿后自动写回仓库根 AGENTS.md">
+          <input id="auto-save-toggle" type="checkbox" checked disabled>
+          <span>自动保存</span>
+        </label>
+        <button class="btn btn--primary" id="save-button" type="button">保存到 AGENTS.md</button>
+        <button class="btn" id="reload-button" type="button" disabled>读取项目</button>
+        <button class="btn" id="import-button" type="button">导入</button>
+        <button class="btn" id="copy-markdown-button" type="button">复制源码</button>
+        <button class="btn btn--icon" id="help-button" type="button" aria-expanded="false" aria-controls="help-popover" title="快捷键与操作说明">?</button>
+        <input id="file-input" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+      </div>
+
+      <div class="help-popover" id="help-popover" hidden>
+        <div class="help-popover-head">
+          <span class="serif-head">卷宗凡例</span>
+          <button class="btn btn--small" id="help-close-button" type="button">关闭</button>
+        </div>
+        <ul class="help-list">
+          <li><span>启动 <code>start.bat</code> 后自动直连仓库根 <code>AGENTS.md</code>.</span></li>
+          <li><span>编辑卷展示整篇内容, 鼠标移至块间可点 <code>+</code> 随处插块.</span></li>
+          <li><span>列表项内按 <code>Tab</code> / <code>Shift+Tab</code> 缩进分级, <code>Enter</code> 续行.</span></li>
+          <li><span><code>Ctrl+S</code> 立即保存, <code>Ctrl+Enter</code> 在当前块后插入段落, <code>Alt+↑/↓</code> 移动当前块.</span></li>
+          <li><span>源码卷可直接全文修改并双向同步回编辑卷.</span></li>
+        </ul>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="outline-sidebar" aria-label="文档目录">
+        <div class="sidebar-head">
+          <div class="sidebar-title-row">
+            <span class="seal-chop seal-chop--outline" aria-hidden="true">目</span>
+            <h2 class="sidebar-title serif-head">目录大纲</h2>
+          </div>
+          <span class="outline-count num" id="outline-count">0 章</span>
+        </div>
+        <nav class="outline-list" id="outline-list" aria-label="章节导航"></nav>
+        <div class="empty-state empty-state--small" id="outline-empty" hidden>
+          <div class="empty-state-title">暂无标题章节</div>
+          <div class="empty-state-text">添加标题块后, 目录会按 H1-H3 自动生成.</div>
+        </div>
+      </aside>
+
+      <section class="scroll-viewport" aria-label="宣卷主工作区">
+        <div class="scroll-sheet">
+          <div class="folio-bar">
+            <div class="folio-title-wrap">
+              <span class="folio-title serif-head" id="folio-filename">AGENTS.md</span>
+              <span class="folio-sub" id="folio-subtitle">整卷块流原地编辑</span>
+            </div>
+            <div class="folio-meta">
+              <span class="num" id="folio-stats">0 章 · 0 块 · 0 字</span>
+            </div>
+          </div>
+
+          <div class="sheet-body" id="edit-view" role="tabpanel" aria-labelledby="edit-tab">
+            <div class="block-stream" id="block-stream"></div>
+            <div class="stream-footer-add" id="stream-footer-add">
+              <span class="footer-add-label">文末添卷</span>
+              <div class="insert-palette" id="footer-insert-palette">
+                <button class="btn btn--small" type="button" data-add-type="heading">标题</button>
+                <button class="btn btn--small" type="button" data-add-type="paragraph">段落</button>
+                <button class="btn btn--small" type="button" data-add-type="list">列表</button>
+                <button class="btn btn--small" type="button" data-add-type="quote">引用</button>
+                <button class="btn btn--small" type="button" data-add-type="code">代码块</button>
+                <button class="btn btn--small" type="button" data-add-type="divider">分隔线</button>
+                <button class="btn btn--small" type="button" data-add-type="table">表格</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-body sheet-body--preview" id="preview-view" role="tabpanel" aria-labelledby="preview-tab" hidden>
+            <article class="markdown-preview" id="markdown-preview"></article>
+          </div>
+
+          <div class="sheet-body sheet-body--source" id="source-view" role="tabpanel" aria-labelledby="source-tab" hidden>
+            <div class="source-hint">此处修改 Markdown 源码后会自动同步回编辑卷与预览卷.</div>
+            <textarea class="source-editor" id="markdown-source" spellcheck="false" aria-label="Markdown 源码编辑"></textarea>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="status-bar">
+      <div class="status-left">
+        <div class="save-status" id="save-status" role="status" aria-live="polite">就绪</div>
+        <span class="shortcut-hint">Ctrl+S 保存 · Ctrl+Enter 添段 · Tab/Shift+Tab 列表缩进 · Alt+↑/↓ 移块</span>
+      </div>
+      <div class="document-stats num" id="document-stats"></div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -251,6 +251,12 @@ local function LoadTricks()
         if trickTag == "" then trickTag = rowKey end
         local skillId = tonumber(raw.SkillID) or 0
         local category = raw.Category or "NormalAttack"
+        local multBps = tonumber(raw.DamageMultiplierBps) or 10000
+        local atomicText = raw.AtomicEffects or ""
+        local atomicMult = string.match(atomicText, "MultiplierBps%s*=%s*(%d+)")
+        if atomicMult then
+            multBps = tonumber(atomicMult) or multBps
+        end
 
         local trick = {
             RowName = rowKey,
@@ -262,6 +268,7 @@ local function LoadTricks()
             IconPath = raw.IconPath or "",
             EnergyCost = tonumber(raw.EnergyCost) or 0,
             CooldownRounds = tonumber(raw.CooldownRounds) or 0,
+            DamageMultiplierBps = multBps,
             LuaModulePath = raw.LuaModulePath or "",
         }
         table.insert(M.Tricks, trick)
@@ -404,6 +411,32 @@ function M.GetSelectedOccultismList()
         end
     end
     return list
+end
+
+local TIMING_LABELS = {
+    OnBattleStart = "开战常驻",
+    OnRoundStart = "回合开始",
+    OnBeforeAttack = "出手前",
+    OnHit = "命中时",
+    OnCrit = "暴击时",
+    OnDodge = "闪避时",
+    OnDamaged = "受击后",
+    OnHpBelowThreshold = "半血急救",
+    OnCounter = "反击时",
+}
+
+function M.GetTimingLabel(timing)
+    return TIMING_LABELS[timing or ""] or (timing or "被动")
+end
+
+function M.GetPetTrickDescription(pet)
+    if not pet then return "" end
+    M.EnsureLoaded()
+    local tr = pet.ActiveTrickTag and M.TricksByTag[pet.ActiveTrickTag] or nil
+    if tr and tr.Description and tr.Description ~= "" then
+        return tr.Description
+    end
+    return string.format("每%d回合协同主人出手", pet.ActionIntervalRounds or 1)
 end
 
 function M.GetTrickDisplayName(tagName)

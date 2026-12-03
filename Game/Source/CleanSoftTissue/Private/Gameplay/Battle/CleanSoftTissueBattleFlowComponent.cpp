@@ -8,9 +8,12 @@
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DataTable.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
@@ -18,6 +21,7 @@
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -30,8 +34,9 @@ namespace
 	const TCHAR* StageBackdropTexturePath = TEXT("/Game/Art/ui/ui_bg_qianli.ui_bg_qianli"); //水墨千里江山背景纹理
 	const FName StageBackdropTextureParam(TEXT("QuadTex")); //M_BattleQuad的纹理参数名
 	constexpr float StageBackdropDepthY = -180.0f; //背景板位于角色身后, 避免遮挡Spine2D实体
-	constexpr float StageBackdropHeightScale = 7.5f; //100cm基准平面放大至750cm高, 覆盖16:9正交视口
-	constexpr float StageBackdropWidthScale = 13.5f; //100cm基准平面放大至1350cm宽, 覆盖超宽视口
+	constexpr float StageBackdropDesignAspect = 16.0f / 9.0f; //水墨背景纹理原生宽高比(2560x1440)
+	constexpr float StageBackdropPlaneUnitSize = 100.0f; //Engine/BasicShapes/Plane默认边长(cm)
+	constexpr float StageBackdropCoverBleed = 1.01f; //边缘留1%余量, 避免亚像素黑边
 
 	//判断队列优先级: 剩余时间优先, 同时间立即插队优先于普通到期, 同为立即插队死亡最优先, 其余按入队序号
 	bool IsHigherPriorityEntry(const FBattleActionQueueEntry& Candidate, const FBattleActionQueueEntry& Reference)
@@ -110,11 +115,27 @@ void UCleanSoftTissueBattleFlowComponent::InitializeStage()
 {
 	SpawnStageCamera();
 	SpawnStageBackdrop();
+	UpdateStageBackdropScale();
+	HideDefaultStagePawns();
 	TryBindStageCamera();
+
+	if (!ViewportResizedHandle.IsValid())
+	{
+		ViewportResizedHandle = FViewport::ViewportResizedEvent.AddWeakLambda(this, [this](FViewport*, uint32)
+		{
+			UpdateStageBackdropScale();
+		});
+	}
 }
 
 void UCleanSoftTissueBattleFlowComponent::ShutdownStage()
 {
+	if (ViewportResizedHandle.IsValid())
+	{
+		FViewport::ViewportResizedEvent.Remove(ViewportResizedHandle);
+		ViewportResizedHandle.Reset();
+	}
+
 	if (IsValid(StageBackdropActor))
 	{
 		StageBackdropActor->Destroy();
@@ -161,6 +182,9 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageCamera()
 		CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
 		CameraComponent->SetOrthoWidth(FMath::Max(100.0f, CleanSoftTissueBattleRule::StageCameraOrthoWidth));
 		CameraComponent->bConstrainAspectRatio = false;
+		//锁定MaintainYFOV, 使OrthoWidth固定对应垂直高度900cm(16:9视口水平宽度1600cm)
+		CameraComponent->bOverrideAspectRatioAxisConstraint = true;
+		CameraComponent->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
 	}
 }
 
@@ -187,16 +211,13 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
 		return;
 	}
 
-	//让Plane局部+Z法线朝+Y正对相机, +X(贴图上方)朝+Z, +Y(贴图右方)朝+X
+	//AActor没有默认RootComponent, 先将位置与旋转赋给作为Root的MeshComponent再挂载, 否则平面会留在原点平躺成黑底
+	//Roll=-90使Plane局部+X(U:0->1)朝+X(屏幕左->右), 局部+Y(V:1->0)朝+Z(上)
 	const FVector BackdropLocation(
 		CleanSoftTissueBattleRule::StageCameraLocation.X,
 		StageBackdropDepthY,
 		CleanSoftTissueBattleRule::StageCameraLocation.Z);
-	const FRotator BackdropRotation = FMatrix(
-		FVector(0.0, 0.0, 1.0),
-		FVector(1.0, 0.0, 0.0),
-		FVector(0.0, 1.0, 0.0),
-		FVector::ZeroVector).Rotator();
+	const FRotator BackdropRotation(0.0f, 0.0f, -90.0f);
 
 	FActorSpawnParameters SpawnParameters;
 	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -218,7 +239,8 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
 	MeshComponent->SetStaticMesh(PlaneMesh);
 	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MeshComponent->SetCastShadow(false);
-	MeshComponent->SetRelativeScale3D(FVector(StageBackdropHeightScale, StageBackdropWidthScale, 1.0f));
+	MeshComponent->SetRelativeLocation(BackdropLocation);
+	MeshComponent->SetRelativeRotation(BackdropRotation);
 	BackdropActor->SetRootComponent(MeshComponent);
 	BackdropActor->AddInstanceComponent(MeshComponent);
 	MeshComponent->RegisterComponent();
@@ -226,9 +248,80 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
 	if (UMaterialInstanceDynamic* DynamicMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, MeshComponent))
 	{
 		DynamicMaterial->SetTextureParameterValue(StageBackdropTextureParam, BackdropTexture);
+		DynamicMaterial->SetScalarParameterValue(TEXT("Fade"), 1.0f);
 		MeshComponent->SetMaterial(0, DynamicMaterial);
 	}
 	StageBackdropActor = BackdropActor;
+	UpdateStageBackdropScale();
+}
+
+//按MaintainYFOV正交相机与视口实时比例缩放背景板, 确保四边全屏无黑边且不拉伸纹理
+void UCleanSoftTissueBattleFlowComponent::UpdateStageBackdropScale()
+{
+	if (!IsValid(StageBackdropActor))
+	{
+		return;
+	}
+
+	UStaticMeshComponent* MeshComponent = Cast<UStaticMeshComponent>(StageBackdropActor->GetRootComponent());
+	if (!MeshComponent)
+	{
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	float ViewportAspect = StageBackdropDesignAspect;
+	if (World)
+	{
+		if (UGameViewportClient* GameViewport = World->GetGameViewport())
+		{
+			FVector2D ViewportSize = FVector2D::ZeroVector;
+			GameViewport->GetViewportSize(ViewportSize);
+			if (ViewportSize.X > 1.0 && ViewportSize.Y > 1.0)
+			{
+				ViewportAspect = static_cast<float>(ViewportSize.X / ViewportSize.Y);
+			}
+		}
+		else if (const APlayerController* PlayerController = World->GetFirstPlayerController())
+		{
+			int32 SizeX = 0;
+			int32 SizeY = 0;
+			PlayerController->GetViewportSize(SizeX, SizeY);
+			if (SizeX > 1 && SizeY > 1)
+			{
+				ViewportAspect = static_cast<float>(SizeX) / static_cast<float>(SizeY);
+			}
+		}
+	}
+
+	//MaintainYFOV下StageCameraOrthoWidth实为垂直可见高度(900cm), 水平宽度随视口比例展开
+	const float VisibleHeight = FMath::Max(100.0f, CleanSoftTissueBattleRule::StageCameraOrthoWidth);
+	const float VisibleWidth = VisibleHeight * ViewportAspect;
+	const float TargetWidth = FMath::Max(VisibleWidth, VisibleHeight * StageBackdropDesignAspect) * StageBackdropCoverBleed;
+	const float TargetHeight = TargetWidth / StageBackdropDesignAspect;
+	MeshComponent->SetRelativeScale3D(FVector(
+		TargetWidth / StageBackdropPlaneUnitSize,
+		TargetHeight / StageBackdropPlaneUnitSize,
+		1.0f));
+}
+
+//GameMode默认在(0,0,0)生成带球体网格的DefaultPawn, 无光照场景下会正交投成中央黑圆, 进入舞台时统一隐藏
+void UCleanSoftTissueBattleFlowComponent::HideDefaultStagePawns()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	for (TActorIterator<ADefaultPawn> Iterator(World); Iterator; ++Iterator)
+	{
+		if (ADefaultPawn* DefaultPawn = *Iterator)
+		{
+			DefaultPawn->SetActorHiddenInGame(true);
+			DefaultPawn->SetActorEnableCollision(false);
+		}
+	}
 }
 
 bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
@@ -238,6 +331,8 @@ bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
 	{
 		return false;
 	}
+
+	HideDefaultStagePawns();
 
 	APlayerController* PlayerController = World->GetFirstPlayerController();
 	if (!PlayerController)

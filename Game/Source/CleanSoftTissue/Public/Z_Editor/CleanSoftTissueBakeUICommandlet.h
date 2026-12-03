@@ -4,7 +4,7 @@
 #include "Commandlets/Commandlet.h"
 #include "CleanSoftTissueBakeUICommandlet.generated.h"
 
-//无头烤UI命令: 按2560x1440 Plan D青岚Bento规范重建WBP_BattleHUD与WBP_GM控件树
+//无头烤UI命令: 按2560x1440 Hallmark v2.0宋院宣卷规范重建WBP_MainShell, WBP_BattleHUD与WBP_GM控件树
 UCLASS()
 class CLEANSOFTTISSUE_API UCleanSoftTissueBakeUICommandlet : public UCommandlet
 {

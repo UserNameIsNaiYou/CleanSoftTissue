@@ -8,6 +8,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
 
 namespace
@@ -210,13 +212,22 @@ void ACleanSoftTissueScenarioDefault::SpawnStageCamera()
 	}
 }
 
-//锁定本地玩家视角到舞台相机, 并禁用自动切回Pawn以防Possess覆盖视角
+//锁定本地玩家视角到舞台相机, 隐藏DefaultPawn并禁用自动切回Pawn以防Possess覆盖视角
 bool ACleanSoftTissueScenarioDefault::TryBindStageCamera()
 {
 	UWorld* World = GetWorld();
 	if (!World || !IsValid(StageCamera))
 	{
 		return false;
+	}
+
+	for (TActorIterator<ADefaultPawn> Iterator(World); Iterator; ++Iterator)
+	{
+		if (ADefaultPawn* DefaultPawn = *Iterator)
+		{
+			DefaultPawn->SetActorHiddenInGame(true);
+			DefaultPawn->SetActorEnableCollision(false);
+		}
 	}
 
 	APlayerController* PlayerController = World->GetFirstPlayerController();

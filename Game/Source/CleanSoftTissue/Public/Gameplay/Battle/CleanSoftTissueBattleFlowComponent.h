@@ -85,6 +85,8 @@ private:
 
 	void SpawnStageCamera(); //生成正视XZ平面的2D正交舞台相机
 	void SpawnStageBackdrop(); //生成位于角色身后的2D水墨舞台背景板
+	void UpdateStageBackdropScale(); //按当前视口宽高比等比铺满水墨背景板, 消除四边黑边
+	void HideDefaultStagePawns(); //隐藏GameMode默认生成的DefaultPawn球体, 避免舞台中央出现黑圆
 	bool TryBindStageCamera(); //锁定本地玩家视角到舞台相机
 
 	//运行时状态
@@ -104,4 +106,5 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> StageCamera = nullptr; //当前相机
 	UPROPERTY(Transient) TObjectPtr<AActor> StageBackdropActor = nullptr; //当前舞台水墨背景板
+	FDelegateHandle ViewportResizedHandle; //视口尺寸变更委托句柄
 };

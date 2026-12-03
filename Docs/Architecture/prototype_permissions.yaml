@@ -25,6 +25,12 @@ nodes:
   lua_Lua_gameplay_battle_skills_hero_zhanxian_ult_lua: YES
   # --- Public ---
   cls_CleanSoftTissueModule: YES
+  # --- Tools/AgentsMdEditor ---
+  tool_AgentsMdEditor_index_html: YES
+  tool_AgentsMdEditor_styles_css: YES
+  tool_AgentsMdEditor_app_js: YES
+  tool_AgentsMdEditor_server_py: YES
+  tool_AgentsMdEditor_start_bat: YES
   # --- Public/Base/Core ---
   cls_ACleanSoftTissueGameMode: NO
   cls_ACleanSoftTissuePlayerController: NO
