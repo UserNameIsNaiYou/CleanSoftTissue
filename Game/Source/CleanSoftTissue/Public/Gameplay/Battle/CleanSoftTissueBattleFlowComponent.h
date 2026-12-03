@@ -64,9 +64,10 @@ public:
 	//战斗事件
 
 	//Unit与技能配置
-	UPROPERTY(EditDefaultsOnly, Category = "Battle|Data") TObjectPtr<UDataTable> SkillTable = nullptr; //技能配置表(DT_Skill), 未配时延迟加载默认资产
+	UPROPERTY(EditDefaultsOnly, Category = "Battle|Data") TObjectPtr<UDataTable> TrickTable = nullptr; //招式配置表(DT_Trick), 未配时延迟加载默认资产
+	UPROPERTY(EditDefaultsOnly, Category = "Battle|Data") TObjectPtr<UDataTable> OccultismTable = nullptr; //秘术配置表(DT_Occultism), 未配时延迟加载默认资产
 	UPROPERTY(EditAnywhere, Category = "Battle|Unit", meta = (Categories = "Battle.Unit")) TMap<FGameplayTag, TSubclassOf<ACleanSoftTissueUnit>> BattleUnitClasses; //Gameplay --> class
-	const FSkillConfigRow* FindSkillRowByTag(const FGameplayTag& SkillTag) const; //按SkillTag从DT_Skill以O(1)原生哈希查找技能配置行
+	const FSkillConfigRow* FindSkillRowByTag(const FGameplayTag& SkillTag) const; //按Tag依次以O(1)原生哈希从DT_Trick与DT_Occultism查找技能配置行
 	UFUNCTION(BlueprintPure, Category = "Battle|Unit") TSubclassOf<ACleanSoftTissueUnit> ResolveBattleUnitClass(const FGameplayTag& UnitTag) const; //GameplayTag-->类,未配置时向上回退
 	UFUNCTION(BlueprintPure, Category = "Battle|Unit") ACleanSoftTissueUnit* FindBattleUnit(const FGameplayTag& UnitTag) const; //精确查找unit
 	UFUNCTION(BlueprintPure, Category = "Battle|Unit") void FindBattleUnitsByTag(const FGameplayTag& UnitRootTag, TArray<ACleanSoftTissueUnit*>& OutUnits) const; //找某个GamePlayTag下所有unit

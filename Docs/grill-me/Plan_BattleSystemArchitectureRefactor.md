@@ -4,6 +4,64 @@
 > 规范依据: `AGENTS.md`, `Docs/Architecture/prototype_permissions.yaml`, `Docs/Decisions/ADR_0004_战斗实时演算与原子效果降熵架构.md`, `Docs/GLOSSARY.md`.
 > 外部资产输入: 解包资源包 `xddq_monsters_effects_pack` (执行脚本一律通过 `--pack-dir <path>` 传参, 严禁硬编码盘符路径).
 
+## 0. 2026-12-03 资源核对更新 (XDDQ 重新归档后, 范围以本章为准)
+
+XDDQ 目录已重新整理归档, 本章生成时的数量与路径部分过时. 已逐项核对工程入库资产与 XDDQ 归档, 本章结论覆盖正文与贴文 plan 中冲突的旧数字.
+
+### 0.1 XDDQ 目录新结构 (数据源规范)
+
+- 配置表: `XDDQ/configs/_tables_all/` 共 180 张规范化 JSON (`{table, columns, rowCount, rows}`, 占位行已剥离, rows 直接是数据行). `LanguageWordDB.json` 在同目录, 仍为 `[key, 文本]` 二维数组, 逐码点 XOR `0x1040` 解码. 正文 6.3 第 1 步与贴文 plan 第 4 章的解析逻辑按此更新.
+- 现成索引: `XDDQ/` 根下 8 个 `INDEX_*.csv`, `name` 列已解码, icon/spine 命中已标 `Y/N`, 导表脚本可直接读取, 无需自行解密与命中试错. `INDEX_pet.csv` 与 `INDEX_spirit.csv` 各含 1 行 ID 脏数据, 解析时按 `id` 为纯数字过滤 (有效行分别为 84 与 79).
+- 美术: `XDDQ/art/01_player/` 至 `art/08_item_icon/` 按类别归档, ID 到资源的映射规则与已知缺口见 `XDDQ/README.md`. 分包清单 `XDDQ/manifests/` 共 239 个.
+
+### 0.2 工程入库资产核对结果
+
+| 资产 | 原方案数字 | 实际核对 | 结论 |
+| --- | --- | --- | --- |
+| 灵宠 icon | 58 | 58 (`Game/Content/Art/icons/pets/`) | 一致 |
+| 秘术 icon | 51 | 51 (`Game/Content/Art/icons/occultisms/`) | 一致 |
+| 怪物 Spine | 15 个 | 14 套骨骼 (`Game/Content/Art/spines/monsters/`), 样板 15 行中 `100009 黑翅狂鸟精英` 复用 `1000090` 一套 | 行数 15 仍成立, 表述应为 15 行配 14 套 |
+| 灵宠 Spine | 10 只 | 10 套, 源文件为老包 `remotePetsFight_*.skel`; 新归档 `art/02_pet/spine/` 只有 atlas + png 无骨骼数据 | 一致 |
+| 特效 Spine | 10 | 10 (`Game/Content/Art/spines/effects/`) | 一致 |
+| 主角 Spine | 1 (Friendly) | 1 (`Game/Content/Art/spines/players/`) | 一致 |
+
+### 0.3 范围修订 (用户已拍板)
+
+1. `DT_Pet` 从 58 行收敛为 12 行, 口径为配置项全部齐全 (工程 icon + 可播完整骨骼 + `PetsDB` 名称品质数值): 10 只已入库骨骼的灵宠 (`111001 灵狐`, `111003 山猿`, `112002 封豨`, `112005 蜂翁`, `113001 白泽`, `113006 狌狌`, `114001 应龙`, `114004 九尾狐`, `115001 青龙`, `115003 朱雀`), 加 2 只可从 `XDDQ/art/02_pet/spine_cdn/{appearanceId}/skeleton.skel` 补齐骨骼的灵宠 (`115009 玄青螳`, `115010 苍蝮龙`, 工程 icon 已入库). `DT_Trick` 灵宠招式同步收敛为 12 条, 总招式 3 基础 + 12 主角大招 + 12 宠技 = 27 条. 其余 46 只有 icon 无骨骼的灵宠与 26 只 `115030~115055` 无 icon 的仙品灵宠本轮不配, 待骨骼或 icon 资源补齐后再扩.
+2. `DT_Character` 怪物部分维持工程现成 14 套骨骼, 15 行名单不变 (7.2 章名单有效), 不从 XDDQ 侧扩容 (可扩上限见 0.5: 65 套可播怪物骨骼, 覆盖 58 行, Boss 47).
+3. `DT_Occultism` 维持 51 个: XDDQ `SpiritsDB` 79 有效行, 多出的 28 个 (`125013~126002`) 无 icon 无 Spine, 配了也无法展示.
+4. `DT_BattleEffect` 维持 10 行: XDDQ `BattleEffectDB` 139 行中 80 行可命中 61 个 `battle_fx` 目录, 留待后续扩容.
+5. 品质映射勘误: 宠物 `116001~116004` (谛听/鲲鹏/罗睺/犴祖) 在 `PetsDB` 中品质为 5, 不是原方案假设的 6, 116xxx 段不单独设品质.
+6. 灵宠招式数据来源: 工程 58 只宠物在 `PetsDB` 中全部带 `activeSkill` (原作宠物技 ID), 12 只宠技可按原作 ID 参考配置, 不用纯手编.
+
+### 0.4 修订后的五表规模
+
+| 表 | 行数 | 说明 |
+| --- | --- | --- |
+| `DT_Character` | 16 | 1 主角 + 15 行怪物/Boss (14 套骨骼, `100009` 复用) |
+| `DT_Pet` | 12 | 配置项全部齐全口径, 10 已入库骨骼 + 2 可补骨骼 |
+| `DT_Trick` | 27 | 3 基础 (普攻/反击/死亡) + 12 主角大招 + 12 宠技 |
+| `DT_Occultism` | 51 | 与工程秘术 icon 一一对应 |
+| `DT_BattleEffect` | 10 | 与工程特效 Spine 一一对应 |
+
+### 0.5 Spine 骨骼真源审计与扩容上限 (2026-12-03 二次核对)
+
+配置规模: 宠物 84 有效行, 精怪 79, 怪物 350 (Boss 209), 特效 139 行 (fx 目录命中 80), 神通 `MagicDB` 81, 主角外观 `PlayerCharaDB` 618.
+
+关键事实: XDDQ 普通 spine 目录只含 atlas 与 png, 无骨骼数据, 不可直接导入 (`02_pet/spine` 111, `03_spirit/spine` 50, `05_monster/spine` 124, `01_player/spine_battle` 177, `06_common/battle_fx` 61, 全部无 `.skel`). 可播骨骼 (含 `skeleton.skel` 或 `.skel`) 真源与扩容上限:
+
+| 类别 | 本地可播真源 | 套数 | 扩容口径 |
+| --- | --- | --- | --- |
+| 灵宠 | `XDDQ/art/02_pet/spine_cdn/` (同源原始解包根 `remoteCommonRes/Pets/PetSpine` 94 个 .skel) | 94 | 已用 10 (工程入库) + 2 (115009/115010 待补) = 12, 剩 82 套均无工程 icon |
+| 精怪 | `XDDQ/art/03_spirit/spine_cdn/` (同源 `remoteCommonRes/Spirit/SpiritSpine` 49 个 .skel) | 49 | 秘术为被动技不走骨骼演出, 暂无用途 |
+| 怪物 | `XDDQ/art/05_monster/spine_cdn/` (39) 与 `spine_cdn_cn/` (26) | 65 套覆盖 58 行配置 (Boss 47) | 已用 14 套, 剩 51 套可扩约 44 行 (Boss 40+) |
+| 主角 | 原始解包根 `remoteCommonRes/BattleCharacters/` 110 个 ID 目录均带 skeleton.skel, XDDQ 归档未收录 | 110 | XDDQ `spine_battle` 177 套全无骨骼, 主角换装扩容须从此目录或 CDN 取 |
+| 特效 | 无本地真源 (原始解包根无 `bodyTrial_*`), 仅工程已入库 10 套 | 10 | 扩容只能按 `XDDQ/README.md` 的 CDN 直链下载 |
+
+原始解包根 `H:\xundaodaqian\xundaodaqian\assets` 仍在, 共 772 个 `.skel` (UI 动效居多, 战斗类即上表 PetSpine/SpiritSpine/Monsters/BattleCharacters). 老包 `remotePetsFight` 战斗骨骼在本地快照已不存在, 仅存于工程已入库资产, 已入库的 10 宠 + 14 怪 + 10 特效骨骼不可从现有归档重导, 改动前须先备份.
+
+---
+
 ## 1. 背景, 目标与架构降熵红线
 
 本方案用于将当前仅支持 1v1 极简普攻, 单帧同步算完并由旧 PNG 序列帧回放的战斗原型, 演进为**高度规整, 极易理解, 极易维护, 低认知负担**的单机实时演算战斗系统, 完整支持:

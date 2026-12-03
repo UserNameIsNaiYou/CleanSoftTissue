@@ -70,9 +70,11 @@ nodes:
   cls_UCleanSoftTissueUISubsystem: YES
   # --- Public/Gameplay ---
   cls_FBattleEffectConfigRow: YES
-  cls_FMonsterConfigRow: YES
+  cls_FCharacterConfigRow: YES
+  cls_FOccultismConfigRow: YES
   cls_FPetConfigRow: YES
   cls_FSkillConfigRow: YES
+  cls_FTrickConfigRow: YES
   enum_EBattleEffectAttachType: YES
   # --- Public/Gameplay/Battle ---
   cls_ACleanSoftTissueScenarioBattle: YES

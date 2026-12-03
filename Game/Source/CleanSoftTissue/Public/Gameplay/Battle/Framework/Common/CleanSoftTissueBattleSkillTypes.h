@@ -138,7 +138,7 @@ struct CLEANSOFTTISSUE_API FBattleAtomicEffectSpec
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Condition") FGameplayTag ConditionTag; //条件标签
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Condition") double ConditionThresholdPercent = 0.0; //血量阈值, 取值[0,1]
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Condition") int32 ConditionalBonusBps = 0; //条件满足时追加的倍率
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Extra") FGameplayTag ExtraActionTag; //追加行动技能标签(直接作为队列与DT_Skill键)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Extra") FGameplayTag ExtraActionTag; //追加行动招式标签(直接作为队列与DT_Trick键)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Extra") FName ExtraActionTagName; //兼容旧文本标签名
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect|Extra") int32 ProcChanceBps = 10000; //追加行动触发概率
 };

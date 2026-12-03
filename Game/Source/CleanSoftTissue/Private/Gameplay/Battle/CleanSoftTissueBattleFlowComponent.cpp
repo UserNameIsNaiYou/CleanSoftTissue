@@ -23,7 +23,8 @@ namespace
 {
 	constexpr float BattleTimeEpsilon = 0.0001f; //剩余时间比较时能接受的误差
 	const TCHAR* DefaultSpineRegistryPath = TEXT("/Game/Data/DA_BattleSpineRegistry.DA_BattleSpineRegistry"); //默认骨骼总表路径
-	const TCHAR* DefaultSkillTablePath = TEXT("/Game/Data/DT_Skill.DT_Skill"); //默认技能总表路径
+	const TCHAR* DefaultTrickTablePath = TEXT("/Game/Data/DT_Trick.DT_Trick"); //默认招式配置表路径
+	const TCHAR* DefaultOccultismTablePath = TEXT("/Game/Data/DT_Occultism.DT_Occultism"); //默认秘术配置表路径
 	const TCHAR* StageBackdropMeshPath = TEXT("/Engine/BasicShapes/Plane.Plane"); //舞台背景面片网格
 	const TCHAR* StageBackdropMaterialPath = TEXT("/Game/Maps/Test/Shared/Scene/M_BattleQuad.M_BattleQuad"); //舞台背景Unlit材质
 	const TCHAR* StageBackdropTexturePath = TEXT("/Game/Art/ui/ui_bg_qianli.ui_bg_qianli"); //水墨千里江山背景纹理
@@ -250,7 +251,7 @@ bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
 }
 //摄像机逻辑
 
-//按SkillTag以原生O(1)哈希从DT_Skill查找技能配置行, 未配置表指针时延迟加载默认技能表
+//按SkillTag以原生O(1)哈希先查DT_Trick再查DT_Occultism, 未配置表指针时延迟加载默认资产
 const FSkillConfigRow* UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag(const FGameplayTag& SkillTag) const
 {
 	if (!SkillTag.IsValid())
@@ -258,34 +259,63 @@ const FSkillConfigRow* UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag(co
 		return nullptr;
 	}
 
-	const UDataTable* ResolvedTable = SkillTable.Get();
-	if (!ResolvedTable)
+	auto LookupInTable = [&SkillTag](TObjectPtr<UDataTable>& TableSlot, const TCHAR* DefaultAssetPath) -> const FSkillConfigRow*
 	{
-		UDataTable* LoadedTable = LoadObject<UDataTable>(nullptr, DefaultSkillTablePath);
-		const_cast<UCleanSoftTissueBattleFlowComponent*>(this)->SkillTable = LoadedTable;
-		ResolvedTable = LoadedTable;
-	}
-	if (!ResolvedTable)
-	{
-		return nullptr;
-	}
-
-	if (const FSkillConfigRow* FoundByRowName = ResolvedTable->FindRow<FSkillConfigRow>(
-		SkillTag.GetTagName(), TEXT("UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag"), false))
-	{
-		return FoundByRowName;
-	}
-
-	//兜底: 兼容RowName与SkillTag字段不一致的历史表行
-	for (const TPair<FName, uint8*>& RowEntry : ResolvedTable->GetRowMap())
-	{
-		const FSkillConfigRow* CandidateRow = reinterpret_cast<const FSkillConfigRow*>(RowEntry.Value);
-		if (CandidateRow && CandidateRow->SkillTag == SkillTag)
+		const UDataTable* ResolvedTable = TableSlot.Get();
+		if (!ResolvedTable)
 		{
-			return CandidateRow;
+			UDataTable* LoadedTable = LoadObject<UDataTable>(nullptr, DefaultAssetPath);
+			TableSlot = LoadedTable;
+			ResolvedTable = LoadedTable;
 		}
+		if (!ResolvedTable || !ResolvedTable->RowStruct)
+		{
+			return nullptr;
+		}
+
+		const FName RowKey = SkillTag.GetTagName();
+		if (ResolvedTable->RowStruct->IsChildOf(FTrickConfigRow::StaticStruct()))
+		{
+			if (const FTrickConfigRow* FoundRow = ResolvedTable->FindRow<FTrickConfigRow>(
+				RowKey, TEXT("UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag"), false))
+			{
+				return FoundRow;
+			}
+		}
+		else if (ResolvedTable->RowStruct->IsChildOf(FOccultismConfigRow::StaticStruct()))
+		{
+			if (const FOccultismConfigRow* FoundRow = ResolvedTable->FindRow<FOccultismConfigRow>(
+				RowKey, TEXT("UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag"), false))
+			{
+				return FoundRow;
+			}
+		}
+		else if (ResolvedTable->RowStruct->IsChildOf(FSkillConfigRow::StaticStruct()))
+		{
+			if (const FSkillConfigRow* FoundRow = ResolvedTable->FindRow<FSkillConfigRow>(
+				RowKey, TEXT("UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag"), false))
+			{
+				return FoundRow;
+			}
+		}
+
+		for (const TPair<FName, uint8*>& RowEntry : ResolvedTable->GetRowMap())
+		{
+			const FSkillConfigRow* CandidateRow = reinterpret_cast<const FSkillConfigRow*>(RowEntry.Value);
+			if (CandidateRow && CandidateRow->SkillTag == SkillTag)
+			{
+				return CandidateRow;
+			}
+		}
+		return nullptr;
+	};
+
+	UCleanSoftTissueBattleFlowComponent* MutableSelf = const_cast<UCleanSoftTissueBattleFlowComponent*>(this);
+	if (const FSkillConfigRow* TrickRow = LookupInTable(MutableSelf->TrickTable, DefaultTrickTablePath))
+	{
+		return TrickRow;
 	}
-	return nullptr;
+	return LookupInTable(MutableSelf->OccultismTable, DefaultOccultismTablePath);
 }
 
 //GameplayTag-->类,未配置时先沿父级回退再按单位角色兜底默认C++类

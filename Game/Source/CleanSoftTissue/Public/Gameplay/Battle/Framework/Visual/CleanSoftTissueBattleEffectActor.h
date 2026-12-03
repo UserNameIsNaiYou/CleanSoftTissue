@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualTypes.h"
 #include "CleanSoftTissueBattleEffectActor.generated.h"
 
@@ -18,6 +19,11 @@ class CLEANSOFTTISSUE_API ACleanSoftTissueBattleEffectActor : public AActor
 public:
 
 	ACleanSoftTissueBattleEffectActor();
+
+	//按特效Tag按需读取DT_BattleEffect与DA_BattleSpineRegistry并生成舞台特效Actor
+	static ACleanSoftTissueBattleEffectActor* SpawnBattleEffectByTag(UObject* WorldContextObject,
+		const FGameplayTag& EffectTag, ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
+		UCleanSoftTissueBattleFlowComponent* FlowComponent = nullptr);
 
 	//按特效ID按需读取DT_BattleEffect与DA_BattleSpineRegistry并生成舞台特效Actor
 	static ACleanSoftTissueBattleEffectActor* SpawnBattleEffectById(UObject* WorldContextObject, int32 EffectId,

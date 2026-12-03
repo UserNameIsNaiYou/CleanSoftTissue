@@ -23,10 +23,27 @@
 
 namespace
 {
-	constexpr int32 StunBuffId = 8101; //眩晕Buff固定主键(与DT_Skill灵宠延长眩晕共用同一主键)
+	constexpr int32 StunBuffId = 8101; //眩晕Buff固定主键(与DT_Trick灵宠延长眩晕共用同一主键)
 	constexpr int32 StunBuffDuration = 1; //眩晕持续一次出手
 	constexpr double MinimumMultiplier = 0.1; //乘区下限, 防止负向叠乘出现负值
-	const TCHAR* FallbackSkillTablePath = TEXT("/Game/Data/DT_Skill.DT_Skill"); //无Flow时的兜底技能表路径
+	const TCHAR* FallbackTrickTablePath = TEXT("/Game/Data/DT_Trick.DT_Trick"); //无Flow时的兜底招式表路径
+	const TCHAR* FallbackOccultismTablePath = TEXT("/Game/Data/DT_Occultism.DT_Occultism"); //无Flow时的兜底秘术表路径
+
+	//按特效Tag或兼容ID生成战斗特效
+	void SpawnSkillEffect(ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
+		UCleanSoftTissueBattleFlowComponent* FlowComponent, const FGameplayTag& EffectTag, int32 LegacyEffectId)
+	{
+		if (EffectTag.IsValid())
+		{
+			ACleanSoftTissueBattleEffectActor::SpawnBattleEffectByTag(CasterUnit, EffectTag,
+				CasterUnit, TargetUnit, FlowComponent);
+		}
+		else if (LegacyEffectId > 0)
+		{
+			ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById(CasterUnit, LegacyEffectId,
+				CasterUnit, TargetUnit, FlowComponent);
+		}
+	}
 
 	//把万分比结果钳制在合法区间
 	double ClampBasisPoints(double Value)
@@ -516,7 +533,7 @@ namespace
 
 namespace CleanSoftTissueBattleHelper
 {
-	//按SkillTag查找技能配置行(优先通过Flow持有的DT_Skill查找, 兜底默认路径)
+	//按SkillTag查找配置行(优先通过Flow持有的DT_Trick/DT_Occultism查找, 兜底默认路径)
 	const FSkillConfigRow* FindSkillRowByTag(const UCleanSoftTissueBattleFlowComponent* FlowComponent,
 		const FGameplayTag& SkillTag)
 	{
@@ -528,25 +545,55 @@ namespace CleanSoftTissueBattleHelper
 		{
 			return FlowComponent->FindSkillRowByTag(SkillTag);
 		}
-		const UDataTable* FallbackTable = LoadObject<UDataTable>(nullptr, FallbackSkillTablePath);
-		if (!FallbackTable)
+
+		auto LookupFallbackTable = [&SkillTag](const TCHAR* TablePath) -> const FSkillConfigRow*
 		{
-			return nullptr;
-		}
-		if (const FSkillConfigRow* FoundByName = FallbackTable->FindRow<FSkillConfigRow>(
-			SkillTag.GetTagName(), TEXT("CleanSoftTissueBattleHelper::FindSkillRowByTag"), false))
-		{
-			return FoundByName;
-		}
-		for (const TPair<FName, uint8*>& RowEntry : FallbackTable->GetRowMap())
-		{
-			const FSkillConfigRow* CandidateRow = reinterpret_cast<const FSkillConfigRow*>(RowEntry.Value);
-			if (CandidateRow && CandidateRow->SkillTag == SkillTag)
+			const UDataTable* FallbackTable = LoadObject<UDataTable>(nullptr, TablePath);
+			if (!FallbackTable || !FallbackTable->RowStruct)
 			{
-				return CandidateRow;
+				return nullptr;
 			}
+			const FName RowKey = SkillTag.GetTagName();
+			if (FallbackTable->RowStruct->IsChildOf(FTrickConfigRow::StaticStruct()))
+			{
+				if (const FTrickConfigRow* FoundRow = FallbackTable->FindRow<FTrickConfigRow>(
+					RowKey, TEXT("CleanSoftTissueBattleHelper::FindSkillRowByTag"), false))
+				{
+					return FoundRow;
+				}
+			}
+			else if (FallbackTable->RowStruct->IsChildOf(FOccultismConfigRow::StaticStruct()))
+			{
+				if (const FOccultismConfigRow* FoundRow = FallbackTable->FindRow<FOccultismConfigRow>(
+					RowKey, TEXT("CleanSoftTissueBattleHelper::FindSkillRowByTag"), false))
+				{
+					return FoundRow;
+				}
+			}
+			else if (FallbackTable->RowStruct->IsChildOf(FSkillConfigRow::StaticStruct()))
+			{
+				if (const FSkillConfigRow* FoundRow = FallbackTable->FindRow<FSkillConfigRow>(
+					RowKey, TEXT("CleanSoftTissueBattleHelper::FindSkillRowByTag"), false))
+				{
+					return FoundRow;
+				}
+			}
+			for (const TPair<FName, uint8*>& RowEntry : FallbackTable->GetRowMap())
+			{
+				const FSkillConfigRow* CandidateRow = reinterpret_cast<const FSkillConfigRow*>(RowEntry.Value);
+				if (CandidateRow && CandidateRow->SkillTag == SkillTag)
+				{
+					return CandidateRow;
+				}
+			}
+			return nullptr;
+		};
+
+		if (const FSkillConfigRow* TrickRow = LookupFallbackTable(FallbackTrickTablePath))
+		{
+			return TrickRow;
 		}
-		return nullptr;
+		return LookupFallbackTable(FallbackOccultismTablePath);
 	}
 
 	//按技能表或默认GA继承树解析SkillTag对应的GA子类
@@ -709,10 +756,9 @@ namespace CleanSoftTissueBattleHelper
 		}
 
 		const FSkillConfigRow* SkillRow = SkillTag.IsValid() ? FindSkillRowByTag(FlowComponent, SkillTag) : nullptr;
-		if (SkillRow && SkillRow->ProjectileEffectID > 0)
+		if (SkillRow)
 		{
-			ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById(AttackerUnit, SkillRow->ProjectileEffectID,
-				AttackerUnit, TargetUnit, FlowComponent);
+			SpawnSkillEffect(AttackerUnit, TargetUnit, FlowComponent, SkillRow->ProjectileEffectTag, SkillRow->ProjectileEffectID);
 		}
 
 		TSubclassOf<UGameplayEffect> ResolvedDamageGEClass = DamageEffectClass;
@@ -766,10 +812,9 @@ namespace CleanSoftTissueBattleHelper
 
 		if (Resolution.bHit)
 		{
-			if (SkillRow && SkillRow->HitEffectID > 0)
+			if (SkillRow)
 			{
-				ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById(AttackerUnit, SkillRow->HitEffectID,
-					AttackerUnit, TargetUnit, FlowComponent);
+				SpawnSkillEffect(AttackerUnit, TargetUnit, FlowComponent, SkillRow->HitEffectTag, SkillRow->HitEffectID);
 			}
 			PlayHitReaction(TargetUnit);
 		}
@@ -850,10 +895,9 @@ namespace CleanSoftTissueBattleHelper
 			return;
 		}
 
-		if (SkillRow->CastEffectID > 0)
+		if (SkillRow->CastEffectTag.IsValid() || SkillRow->CastEffectID > 0)
 		{
-			ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById(CasterUnit, SkillRow->CastEffectID,
-				CasterUnit, PrimaryTargetUnit, FlowComponent);
+			SpawnSkillEffect(CasterUnit, PrimaryTargetUnit, FlowComponent, SkillRow->CastEffectTag, SkillRow->CastEffectID);
 		}
 
 		if (SkillRow->AtomicEffects.Num() == 0)

@@ -107,9 +107,17 @@
     "constraints": "必须自带 ValidateRaw 校验与范围/枚举约束, 防止非法 GM 输入直接穿透到业务层.",
     "note": "GM 命令单个参数的元数据, 默认值, 区间限制与输入校验方法."
   },
-  "cls_FMonsterConfigRow": {
-    "constraints": "只描述怪物本体属性, SpineTag 与技能列表; 伴生灵宠必须独立配置到 DT_Pet, 禁止把序列帧字段或宠物配置混回怪物表.",
-    "note": "DT_Monster 数据表行结构体, 驱动怪物属性, 外观骨骼与参战技能池."
+  "cls_FCharacterConfigRow": {
+    "constraints": "存放主角与怪物/Boss本体属性, SpineTag与招式/秘术标签列表; 伴生灵宠独立配置到DT_Pet, 禁止把序列帧字段或宠物配置混回角色表.",
+    "note": "DT_Character数据表行结构体, 驱动我方主角(Unit.Character.Hero.Default)与敌方怪物/Boss属性, 外观骨骼及招式秘术池."
+  },
+  "cls_FOccultismConfigRow": {
+    "constraints": "继承FSkillConfigRow共享原子效果底座, 存放全部被动触发秘术(RowName为Battle.Occultism.*), 触发时机限定9类标准枚举.",
+    "note": "DT_Occultism秘术配置行结构体, 对应全量51个精怪/秘术被动能力."
+  },
+  "cls_FTrickConfigRow": {
+    "constraints": "继承FSkillConfigRow共享原子效果底座, 存放全部主动招式(RowName为Battle.Trick.*), 特效索引优先走EffectTag查DT_BattleEffect.",
+    "note": "DT_Trick招式配置行结构体, 涵盖基础普攻/反击/死亡, 主角可选主动大招与灵宠主动技."
   },
   "cls_FPetConfigRow": {
     "constraints": "独立于 DT_Monster, 灵宠作为不可选中伴生单位, 只描述自身 SpineTag, 技能与主人属性继承/加成.",
@@ -236,8 +244,8 @@
     "note": "ACleanSoftTissueUnit 默认挂载的通用属性集, 供非战斗养成(洞府/装备)与战斗计算共同读取."
   },
   "cls_UCleanSoftTissueUnitVisualComponent": {
-    "constraints": "工程内唯一允许直接与 SpinePlugin 交互的组件边界. 对外只暴露语义槽位, 朝向与纯 FName 事件; 禁止向外透出 Spine 引擎类型. Spine 实现必须收敛在 Private cpp 内的 FCleanSoftTissueSpineVisualDriver (纯 C++ PIMPL 驱动器, 非 UCLASS), Public 头文件零 Spine 类型. 缺失动画或事件时必须有保底完成回调以防上层流程卡死.",
-    "note": "2D 单位 Spine 视觉组件, 门面层只管骨骼查表, 语义槽位映射, 缩放朝向倍速暂停与保底通知; 私有驱动器懒创建插件组件, 按单条 TrackEntry 精确监听并直调 spine-cpp 播放."
+    "constraints": "工程内唯一允许直接与 SpinePlugin 交互的组件边界. 对外只暴露语义槽位, 朝向与纯 FName 事件; Public 头文件只用 UActorComponent/USceneComponent 不透明持有插件组件, 严禁向外透出 Spine 引擎类型. 缺失动画或事件时必须有保底完成回调以防上层流程卡死.",
+    "note": "2D 单位 Spine 视觉组件, 负责骨骼查表, 懒创建插件组件, 语义槽位映射, 缩放朝向倍速暂停与保底通知; 动画播放与精确单轨事件直接调用 SpinePlugin 原生 PlayNativeAnimation 及纯 C++ 委托."
   },
   "enum_EBattleAtomicEffectType": {
     "constraints": "全游戏技能只允许通过这 8 类原子原语组合, 禁止为一两个技能随意扩张枚举或硬编码 opcode.",

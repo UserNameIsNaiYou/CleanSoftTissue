@@ -136,7 +136,7 @@ struct FBattleUnitData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Visual", meta = (Categories = "Unit.Spine")) FGameplayTag SpineTag; //骨骼标签
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Visual") float VisualScale = 1.0f; //舞台体型缩放
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle") FBattleAttributeValues Attributes; //单位属性
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle", meta = (Categories = "Battle.Skill,Battle.Action"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle", meta = (Categories = "Battle.Trick,Battle.Occultism"))
 	TArray<FGameplayTag> BattleSkillTags; //本局该单位授予的全部战斗GA标签
 };
 

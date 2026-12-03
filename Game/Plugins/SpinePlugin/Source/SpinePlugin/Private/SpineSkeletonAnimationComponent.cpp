@@ -42,6 +42,10 @@ void UTrackEntry::SetTrackEntry(TrackEntry *trackEntry) {
 
 void callback(AnimationState *state, spine::EventType type, TrackEntry *entry, Event *event, void *userData) {
 	USpineSkeletonAnimationComponent *component = (USpineSkeletonAnimationComponent *) state->getRendererObject();
+	if (!component || !entry) {
+		return;
+	}
+	component->HandleNativeTrackCallback(type, entry, event);
 
 	if (entry->getRendererObject()) {
 		UTrackEntry *uEntry = (UTrackEntry *) entry->getRendererObject();
@@ -81,6 +85,9 @@ USpineSkeletonAnimationComponent::USpineSkeletonAnimationComponent() {
 
 void USpineSkeletonAnimationComponent::BeginPlay() {
 	Super::BeginPlay();
+	if (state && state->getTrack(0)) {
+		return;
+	}
 	for (UTrackEntry *entry : trackEntries) {
 		if (entry && entry->GetTrackEntry()) {
 			entry->GetTrackEntry()->setRendererObject(nullptr);
@@ -168,6 +175,14 @@ void USpineSkeletonAnimationComponent::CheckState() {
 }
 
 void USpineSkeletonAnimationComponent::DisposeState() {
+	NativeActiveTrackEntry = nullptr;
+	NativeActiveAnimationName = NAME_None;
+	bNativeActiveLoop = false;
+	for (UTrackEntry *entry : trackEntries) {
+		if (entry) entry->SetTrackEntry(nullptr);
+	}
+	trackEntries.Empty();
+
 	if (state) {
 		delete state;
 		state = nullptr;
@@ -177,8 +192,6 @@ void USpineSkeletonAnimationComponent::DisposeState() {
 		delete skeleton;
 		skeleton = nullptr;
 	}
-
-	trackEntries.Empty();
 }
 
 void USpineSkeletonAnimationComponent::FinishDestroy() {
@@ -227,9 +240,7 @@ float USpineSkeletonAnimationComponent::GetTimeScale() {
 UTrackEntry *USpineSkeletonAnimationComponent::SetAnimation(int trackIndex, FString animationName, bool loop) {
 	CheckState();
 	if (state && skeleton->getData().findAnimation(TCHAR_TO_UTF8(*animationName))) {
-		state->disableQueue();
 		TrackEntry &entry = state->setAnimation(trackIndex, TCHAR_TO_UTF8(*animationName), loop);
-		state->enableQueue();
 		UTrackEntry *uEntry = NewObject<UTrackEntry>();
 		uEntry->SetTrackEntry(&entry);
 		trackEntries.Add(uEntry);
@@ -241,9 +252,7 @@ UTrackEntry *USpineSkeletonAnimationComponent::SetAnimation(int trackIndex, FStr
 UTrackEntry *USpineSkeletonAnimationComponent::AddAnimation(int trackIndex, FString animationName, bool loop, float delay) {
 	CheckState();
 	if (state && skeleton->getData().findAnimation(TCHAR_TO_UTF8(*animationName))) {
-		state->disableQueue();
 		TrackEntry &entry = state->addAnimation(trackIndex, TCHAR_TO_UTF8(*animationName), loop, delay);
-		state->enableQueue();
 		UTrackEntry *uEntry = NewObject<UTrackEntry>();
 		uEntry->SetTrackEntry(&entry);
 		trackEntries.Add(uEntry);
@@ -303,6 +312,80 @@ void USpineSkeletonAnimationComponent::ClearTrack(int trackIndex) {
 	CheckState();
 	if (state) {
 		state->clearTrack(trackIndex);
+	}
+}
+
+bool USpineSkeletonAnimationComponent::HasLoadedAnimation(FName AnimationName) {
+	if (AnimationName.IsNone()) {
+		return false;
+	}
+	CheckState();
+	return state && skeleton && skeleton->getData().findAnimation(TCHAR_TO_UTF8(*AnimationName.ToString())) != nullptr;
+}
+
+bool USpineSkeletonAnimationComponent::PlayNativeAnimation(int32 TrackIndex, FName AnimationName, bool bLoop) {
+	if (AnimationName.IsNone()) {
+		return false;
+	}
+	CheckState();
+	if (!state || !skeleton) {
+		return false;
+	}
+
+	const FString AnimStr = AnimationName.ToString();
+	spine::Animation *TargetAnim = skeleton->getData().findAnimation(TCHAR_TO_UTF8(*AnimStr));
+	if (!TargetAnim) {
+		return false;
+	}
+
+	const FName InterruptedName = (!bNativeActiveLoop && NativeActiveTrackEntry && !NativeActiveAnimationName.IsNone())
+		? NativeActiveAnimationName
+		: NAME_None;
+
+	NativeActiveTrackEntry = nullptr;
+	NativeActiveAnimationName = NAME_None;
+	bNativeActiveLoop = false;
+
+	TrackEntry &NewEntry = state->setAnimation(TrackIndex, *TargetAnim, bLoop);
+	NativeActiveTrackEntry = &NewEntry;
+	NativeActiveAnimationName = AnimationName;
+	bNativeActiveLoop = bLoop;
+
+	if (!InterruptedName.IsNone()) {
+		OnNativeAnimationFinished.Broadcast(InterruptedName, true);
+	}
+	return true;
+}
+
+void USpineSkeletonAnimationComponent::HandleNativeTrackCallback(spine::EventType Type, spine::TrackEntry *Entry, spine::Event *Event) {
+	if (!Entry || Entry != NativeActiveTrackEntry) {
+		return;
+	}
+	if (Type == EventType_Event) {
+		if (Event && Event->getData().getName().buffer()) {
+			OnNativeAnimationEvent.Broadcast(FName(UTF8_TO_TCHAR(Event->getData().getName().buffer())));
+		}
+	} else if (Type == EventType_Complete) {
+		if (bNativeActiveLoop) {
+			return;
+		}
+		const FName FinishedName = NativeActiveAnimationName;
+		NativeActiveTrackEntry = nullptr;
+		NativeActiveAnimationName = NAME_None;
+		bNativeActiveLoop = false;
+		OnNativeAnimationFinished.Broadcast(FinishedName, false);
+	} else if (Type == EventType_Interrupt) {
+		const FName InterruptedName = (!bNativeActiveLoop && !NativeActiveAnimationName.IsNone()) ? NativeActiveAnimationName : NAME_None;
+		NativeActiveTrackEntry = nullptr;
+		NativeActiveAnimationName = NAME_None;
+		bNativeActiveLoop = false;
+		if (!InterruptedName.IsNone()) {
+			OnNativeAnimationFinished.Broadcast(InterruptedName, true);
+		}
+	} else if (Type == EventType_End || Type == EventType_Dispose) {
+		NativeActiveTrackEntry = nullptr;
+		NativeActiveAnimationName = NAME_None;
+		bNativeActiveLoop = false;
 	}
 }
 

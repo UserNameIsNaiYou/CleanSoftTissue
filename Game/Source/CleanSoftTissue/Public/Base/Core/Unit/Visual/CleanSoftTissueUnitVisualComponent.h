@@ -3,12 +3,11 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "GameplayTagContainer.h"
-#include "Templates/PimplPtr.h"
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualTypes.h"
 #include "CleanSoftTissueUnitVisualComponent.generated.h"
 
+class UActorComponent;
 class UCleanSoftTissueSpineRegistryAsset;
-class FCleanSoftTissueSpineVisualDriver;
 
 //2D单位视觉朝向
 UENUM(BlueprintType)
@@ -37,16 +36,19 @@ public:
 
 	//骨骼加载
 	UFUNCTION(BlueprintCallable, Category = "Unit|Visual") bool FindOneSpineByTag(const FGameplayTag& InSpineTag); //按GameplayTag从DA找到一条骨骼并应用
+	bool ApplySpineAsset(const FUnitSpineAssetEntry& SpineEntry); //应用一条Spine骨骼
 	//骨骼加载
 
 	//朝向
 	void SetFacing(ECleanSoftTissueUnitFacing InFacing); //设置2D朝向
+	void SetDefaultFacing(ECleanSoftTissueUnitFacing InDefaultFacing); //设置默认2D朝向并立即同步当前朝向
 	ECleanSoftTissueUnitFacing GetDefaultFacing() const; //查询默认2D朝向
 	ECleanSoftTissueUnitFacing GetCurrentFacing() const; //查询当前2D朝向
 	//朝向
 
 	//动画播放
 	bool PlaySemanticAnimation(ECleanSoftTissueUnitAnimSlot Slot, bool bLoop); //播放语义动画
+	bool PlayAnimationByName(FName AnimationName, bool bLoop); //按统一约定的动画名播放
 	//动画播放
 
 	//播放速率与暂停
@@ -70,19 +72,19 @@ public:
 
 private:
 
-	bool ApplySpineAsset(const FUnitSpineAssetEntry& SpineEntry); //应用一条Spine骨骼
-	bool PlayAnimationByName(FName AnimationName, bool bLoop); //按统一约定的动画名播放
-	void SyncDriverTimeScale(); //将播放速度同步到底层驱动器
+	bool EnsureSpineComponentsReady(); //懒创建并注册Spine动画与渲染组件
+	void SyncSpineTimeScale(); //将播放速度同步到Spine动画组件
 	void PlayIdleAnimationLoop(); //骨骼含idle时切回待机循环
+	void HandleNativeTrackFinished(FName AnimationName, bool bInterrupted); //接收插件原生完成回调
+	void HandleNativeTrackEvent(FName EventName); //接收插件原生关键帧事件
 
-	FCleanSoftTissueSpineVisualDriver& GetOrCreateSpineDriver(); //确保私有Spine驱动器已创建并绑定回调
-	void HandleDriverTrackFinished(FName AnimationName, bool bInterrupted, bool bHoldEndFrame); //接收驱动器派发的单次非循环轨道结束通知
-	void HandleDriverTrackEvent(FName EventName); //接收驱动器派发的Spine内嵌关键帧事件
-
+	UPROPERTY(Transient) TObjectPtr<UActorComponent> SpineAnimationComponent = nullptr; //不透明持有USpineSkeletonAnimationComponent
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> SpineRendererComponent = nullptr; //不透明持有USpineSkeletonRendererComponent
+	bool bHasLoadedSpine = false; //是否已成功应用骨骼与图集
+	bool bHoldActiveAnimationEndFrame = false; //当前动作播完后是否定格末帧(death)
 	float PlaybackRate = 1.0f; //当前播放速率
 	bool bAnimationPaused = false; //是否处于暂停冻结状态
 	UPROPERTY(EditDefaultsOnly) ECleanSoftTissueUnitFacing DefaultFacing = ECleanSoftTissueUnitFacing::Right; //默认2D朝向
 	ECleanSoftTissueUnitFacing CurrentFacing = ECleanSoftTissueUnitFacing::Right; //当前2D朝向
-	TPimplPtr<FCleanSoftTissueSpineVisualDriver> SpineDriver; //Spine驱动器
 
 };

@@ -641,7 +641,7 @@ namespace
 		return true;
 	}
 
-	//战斗资源包批导主流程: 导入骨骼 -> 写Spine总表 -> 重建四表
+	//战斗资源包批导主流程: 增量导入新增骨骼 -> 确保既有Spine总表映射与Unit.Spine.Pet回退 -> 重建五表
 	int32 RunImportBattlePack()
 	{
 		int32 FailCount = 0;
@@ -669,10 +669,14 @@ namespace
 			{ TEXT("effects"), TEXT("/Game/Art/spines/effects"), TEXT("Unit.Spine.Effect."), true },
 		};
 
-		USpineSkeletonDataAsset* PlayerSkeleton = nullptr;
-		USpineAtlasAsset* PlayerAtlas = nullptr;
-		USpineSkeletonDataAsset* PetFlySkeleton = nullptr;
-		USpineAtlasAsset* PetFlyAtlas = nullptr;
+		USpineSkeletonDataAsset* PlayerSkeleton = LoadObject<USpineSkeletonDataAsset>(nullptr,
+			TEXT("/Game/Art/spines/players/Friendly-data.Friendly-data"));
+		USpineAtlasAsset* PlayerAtlas = LoadObject<USpineAtlasAsset>(nullptr,
+			TEXT("/Game/Art/spines/players/Friendly-atlas.Friendly-atlas"));
+		USpineSkeletonDataAsset* PetDefaultSkeleton = LoadObject<USpineSkeletonDataAsset>(nullptr,
+			TEXT("/Game/Art/spines/pets/P1110010-data.P1110010-data"));
+		USpineAtlasAsset* PetDefaultAtlas = LoadObject<USpineAtlasAsset>(nullptr,
+			TEXT("/Game/Art/spines/pets/P1110010-atlas.P1110010-atlas"));
 
 		for (const FSpineCategory& Category : Categories)
 		{
@@ -700,29 +704,30 @@ namespace
 					PlayerSkeleton = SkeletonAsset;
 					PlayerAtlas = AtlasAsset;
 				}
-				//灵宠未配置时的Fly回退标签指向一号灵宠, 旧pet_111001骨骼仍是未洗名的攻击/立绘动画
 				if (AssetName == TEXT("P1110010"))
 				{
-					PetFlySkeleton = SkeletonAsset;
-					PetFlyAtlas = AtlasAsset;
+					PetDefaultSkeleton = SkeletonAsset;
+					PetDefaultAtlas = AtlasAsset;
 				}
 			}
 		}
 
-		//敌方默认外观与友方共用同一套主角骨骼, 避免两套资源重复导入
+		//敌方默认外观与友方共用同一套主角骨骼, 灵宠父级Unit.Spine.Pet作为通用回退骨骼
 		if (PlayerSkeleton && PlayerAtlas)
 		{
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Friendly"), PlayerSkeleton, PlayerAtlas, 1.0f);
 			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Enemy"), PlayerSkeleton, PlayerAtlas, 1.0f);
 		}
-		if (PetFlySkeleton && PetFlyAtlas)
+		if (PetDefaultSkeleton && PetDefaultAtlas)
 		{
-			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Pet.Fly"), PetFlySkeleton, PetFlyAtlas, 1.0f);
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Pet"), PetDefaultSkeleton, PetDefaultAtlas, 1.0f);
+			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Pet.Fly"), PetDefaultSkeleton, PetDefaultAtlas, 1.0f);
 		}
 		RegistryAsset->PostEditChange();
 		AssetsToSave.AddUnique(RegistryAsset);
 
-		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Skill_Import.csv"), BattlePackCsvRoot),
-			TEXT("/Game/Data/DT_Skill.DT_Skill"), FSkillConfigRow::StaticStruct(), AssetsToSave))
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Character_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Character.DT_Character"), FCharacterConfigRow::StaticStruct(), AssetsToSave))
 		{
 			++FailCount;
 		}
@@ -731,13 +736,18 @@ namespace
 		{
 			++FailCount;
 		}
-		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_BattleEffect_Import.csv"), BattlePackCsvRoot),
-			TEXT("/Game/Data/DT_BattleEffect.DT_BattleEffect"), FBattleEffectConfigRow::StaticStruct(), AssetsToSave))
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Trick_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Trick.DT_Trick"), FTrickConfigRow::StaticStruct(), AssetsToSave))
 		{
 			++FailCount;
 		}
-		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Monster_Import.csv"), BattlePackCsvRoot),
-			TEXT("/Game/Data/DT_Monster.DT_Monster"), FMonsterConfigRow::StaticStruct(), AssetsToSave))
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Occultism_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Occultism.DT_Occultism"), FOccultismConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_BattleEffect_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_BattleEffect.DT_BattleEffect"), FBattleEffectConfigRow::StaticStruct(), AssetsToSave))
 		{
 			++FailCount;
 		}

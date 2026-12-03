@@ -9,16 +9,16 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyCharacter, "Battle.Unit.Enemy.Character");
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyPet, "Battle.Unit.Enemy.Pet");
 
-	UE_DEFINE_GAMEPLAY_TAG(BattleSkillNormalRoot, "Battle.Skill.Normal");
-	UE_DEFINE_GAMEPLAY_TAG(BattleSkillActiveRoot, "Battle.Skill.Active");
-	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPassiveRoot, "Battle.Skill.Passive");
-	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPetRoot, "Battle.Skill.Pet");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillNormalRoot, "Battle.Trick.Normal");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillActiveRoot, "Battle.Trick.Active");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPassiveRoot, "Battle.Occultism");
+	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPetRoot, "Battle.Trick.Pet");
 
-	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseNormal, "Battle.Skill.Normal.Default");
-	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseSkill, "Battle.Skill.Active.Default");
-	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseCounter, "Battle.Action.Counter");
-	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseDead, "Battle.Action.Death");
-	UE_DEFINE_GAMEPLAY_TAG(PetBaseActive, "Battle.Skill.Pet.Default");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseNormal, "Battle.Trick.Normal.Default");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseSkill, "Battle.Trick.Active.Default");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseCounter, "Battle.Trick.Counter.Default");
+	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseDead, "Battle.Trick.Death.Default");
+	UE_DEFINE_GAMEPLAY_TAG(PetBaseActive, "Battle.Trick.Pet.Default");
 
 	UE_DEFINE_GAMEPLAY_TAG(EventBeforeAttack, "Battle.Event.BeforeAttack");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnHit, "Battle.Event.OnHit");

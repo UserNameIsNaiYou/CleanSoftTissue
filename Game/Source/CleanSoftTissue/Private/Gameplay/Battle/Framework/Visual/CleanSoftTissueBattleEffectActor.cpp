@@ -16,6 +16,70 @@ namespace
 	const FName EffectAnimationName(TEXT("idle")); //特效骨骼默认播放的动画名
 	const TCHAR* BattleEffectTableAssetPath = TEXT("/Game/Data/DT_BattleEffect.DT_BattleEffect"); //战斗特效数据表路径
 	const TCHAR* BattleSpineRegistryAssetPath = TEXT("/Game/Data/DA_BattleSpineRegistry.DA_BattleSpineRegistry"); //骨骼总表路径
+
+	//按解析出的特效配置行在舞台生成特效Actor
+	ACleanSoftTissueBattleEffectActor* SpawnBattleEffectFromRow(UWorld* World, const FBattleEffectConfigRow* EffectRow,
+		ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
+		UCleanSoftTissueBattleFlowComponent* FlowComponent)
+	{
+		if (!World || !EffectRow || !EffectRow->SpineTag.IsValid())
+		{
+			return nullptr;
+		}
+
+		UCleanSoftTissueSpineRegistryAsset* SpineRegistryAsset = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr,
+			BattleSpineRegistryAssetPath);
+		if (!SpineRegistryAsset)
+		{
+			print_dev(Battle, Display, TEXT("ACleanSoftTissueBattleEffectActor::SpawnBattleEffectFromRow spine registry not configured"));
+			return nullptr;
+		}
+
+		FUnitSpineAssetEntry ResolvedEntry;
+		FGameplayTag MatchedTag;
+		if (!SpineRegistryAsset->ResolveSpineAssetByTag(EffectRow->SpineTag, ResolvedEntry, MatchedTag))
+		{
+			print(Battle, Warning, TEXT("ACleanSoftTissueBattleEffectActor::SpawnBattleEffectFromRow no spine asset matched tag=%s"),
+				*EffectRow->SpineTag.ToString());
+			return nullptr;
+		}
+
+		//挂接位置: 受击与状态类挂目标, 施法与弹道起手挂施法者, 全屏固定在舞台中央
+		FVector AnchorLocation = FVector(0.0, 50.0, 130.0);
+		if (EffectRow->AttachType != EBattleEffectAttachType::FullScreen)
+		{
+			ACleanSoftTissueUnit* AnchorUnit = EffectRow->AttachType == EBattleEffectAttachType::Caster
+				|| EffectRow->AttachType == EBattleEffectAttachType::Projectile ? CasterUnit : TargetUnit;
+			AnchorLocation = AnchorUnit ? AnchorUnit->GetActorLocation() : FVector::ZeroVector;
+		}
+		const FVector SpawnLocation = AnchorLocation + FVector(EffectRow->Offset.X, 0.0, EffectRow->Offset.Y);
+
+		FActorSpawnParameters SpawnParameters;
+		SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACleanSoftTissueBattleEffectActor* EffectActor = World->SpawnActor<ACleanSoftTissueBattleEffectActor>(
+			ACleanSoftTissueBattleEffectActor::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParameters);
+		if (!EffectActor)
+		{
+			return nullptr;
+		}
+
+		EffectActor->BindBattleLifecycle(FlowComponent);
+		const bool bLoopEffect = EffectRow->AttachType == EBattleEffectAttachType::BuffLoop;
+
+		if (EffectRow->AttachType == EBattleEffectAttachType::Projectile && TargetUnit)
+		{
+			const FVector TargetLocation = TargetUnit->GetActorLocation()
+				+ FVector(EffectRow->Offset.X, 0.0, EffectRow->Offset.Y);
+			EffectActor->InitializeProjectile(ResolvedEntry, SpawnLocation, TargetLocation, EffectRow->MoveSpeed,
+				EffectRow->Scale, EffectRow->AnimationName);
+		}
+		else
+		{
+			EffectActor->InitializeEffect(ResolvedEntry, EffectRow->Scale, bLoopEffect, EffectRow->DurationSeconds,
+				EffectRow->AnimationName);
+		}
+		return EffectActor;
+	}
 }
 
 //构造特效Actor并挂载视觉组件, Tick默认关闭, 只有弹道才开启
@@ -34,6 +98,40 @@ ACleanSoftTissueBattleEffectActor::ACleanSoftTissueBattleEffectActor()
 	}
 }
 
+//按特效Tag按需查找数据表并生成特效Actor
+ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattleEffectByTag(
+	UObject* WorldContextObject, const FGameplayTag& EffectTag, ACleanSoftTissueUnit* CasterUnit,
+	ACleanSoftTissueUnit* TargetUnit, UCleanSoftTissueBattleFlowComponent* FlowComponent)
+{
+	if (!EffectTag.IsValid() || !WorldContextObject)
+	{
+		return nullptr;
+	}
+
+	UWorld* World = WorldContextObject->GetWorld();
+	UDataTable* EffectTable = World ? LoadObject<UDataTable>(nullptr, BattleEffectTableAssetPath) : nullptr;
+	if (!EffectTable)
+	{
+		return nullptr;
+	}
+
+	const FBattleEffectConfigRow* EffectRow = EffectTable->FindRow<FBattleEffectConfigRow>(
+		EffectTag.GetTagName(), TEXT("ACleanSoftTissueBattleEffectActor::SpawnBattleEffectByTag"), false);
+	if (!EffectRow)
+	{
+		for (const TPair<FName, uint8*>& RowEntry : EffectTable->GetRowMap())
+		{
+			const FBattleEffectConfigRow* CandidateRow = reinterpret_cast<const FBattleEffectConfigRow*>(RowEntry.Value);
+			if (CandidateRow && CandidateRow->EffectTag == EffectTag)
+			{
+				EffectRow = CandidateRow;
+				break;
+			}
+		}
+	}
+	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, FlowComponent);
+}
+
 //按特效ID按需查找数据表并生成特效Actor
 ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById(
 	UObject* WorldContextObject, int32 EffectId, ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
@@ -45,12 +143,7 @@ ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattl
 	}
 
 	UWorld* World = WorldContextObject->GetWorld();
-	if (!World)
-	{
-		return nullptr;
-	}
-
-	UDataTable* EffectTable = LoadObject<UDataTable>(nullptr, BattleEffectTableAssetPath);
+	UDataTable* EffectTable = World ? LoadObject<UDataTable>(nullptr, BattleEffectTableAssetPath) : nullptr;
 	if (!EffectTable)
 	{
 		return nullptr;
@@ -71,64 +164,7 @@ ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattl
 			}
 		}
 	}
-	if (!EffectRow || !EffectRow->SpineTag.IsValid())
-	{
-		print_dev(Battle, Display, TEXT("ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById missing row or spine tag id=%d"), EffectId);
-		return nullptr;
-	}
-
-	UCleanSoftTissueSpineRegistryAsset* SpineRegistryAsset = LoadObject<UCleanSoftTissueSpineRegistryAsset>(nullptr,
-		BattleSpineRegistryAssetPath);
-	if (!SpineRegistryAsset)
-	{
-		print_dev(Battle, Display, TEXT("ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById spine registry not configured"));
-		return nullptr;
-	}
-
-	FUnitSpineAssetEntry ResolvedEntry;
-	FGameplayTag MatchedTag;
-	if (!SpineRegistryAsset->ResolveSpineAssetByTag(EffectRow->SpineTag, ResolvedEntry, MatchedTag))
-	{
-		print(Battle, Warning, TEXT("ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById no spine asset matched tag=%s"),
-			*EffectRow->SpineTag.ToString());
-		return nullptr;
-	}
-
-	//挂接位置: 受击与状态类挂目标, 施法与弹道起手挂施法者, 全屏固定在舞台中央
-	FVector AnchorLocation = FVector(0.0, 50.0, 130.0);
-	if (EffectRow->AttachType != EBattleEffectAttachType::FullScreen)
-	{
-		ACleanSoftTissueUnit* AnchorUnit = EffectRow->AttachType == EBattleEffectAttachType::Caster
-			|| EffectRow->AttachType == EBattleEffectAttachType::Projectile ? CasterUnit : TargetUnit;
-		AnchorLocation = AnchorUnit ? AnchorUnit->GetActorLocation() : FVector::ZeroVector;
-	}
-	const FVector SpawnLocation = AnchorLocation + FVector(EffectRow->Offset.X, 0.0, EffectRow->Offset.Y);
-
-	FActorSpawnParameters SpawnParameters;
-	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ACleanSoftTissueBattleEffectActor* EffectActor = World->SpawnActor<ACleanSoftTissueBattleEffectActor>(
-		ACleanSoftTissueBattleEffectActor::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParameters);
-	if (!EffectActor)
-	{
-		return nullptr;
-	}
-
-	EffectActor->BindBattleLifecycle(FlowComponent);
-	const bool bLoopEffect = EffectRow->AttachType == EBattleEffectAttachType::BuffLoop;
-
-	if (EffectRow->AttachType == EBattleEffectAttachType::Projectile && TargetUnit)
-	{
-		const FVector TargetLocation = TargetUnit->GetActorLocation()
-			+ FVector(EffectRow->Offset.X, 0.0, EffectRow->Offset.Y);
-		EffectActor->InitializeProjectile(ResolvedEntry, SpawnLocation, TargetLocation, EffectRow->MoveSpeed,
-			EffectRow->Scale, EffectRow->AnimationName);
-	}
-	else
-	{
-		EffectActor->InitializeEffect(ResolvedEntry, EffectRow->Scale, bLoopEffect, EffectRow->DurationSeconds,
-			EffectRow->AnimationName);
-	}
-	return EffectActor;
+	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, FlowComponent);
 }
 
 //绑定战斗流程以响应重开清理

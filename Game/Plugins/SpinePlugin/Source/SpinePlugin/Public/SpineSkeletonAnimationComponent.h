@@ -77,6 +77,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSpineAnimationCompleteDelegate, UTr
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSpineAnimationEndDelegate, UTrackEntry *, entry);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSpineAnimationDisposeDelegate, UTrackEntry *, entry);
 
+//纯C++轻量动画完成通知(参数1: 动画名, 参数2: 是否被新动作打断)
+DECLARE_MULTICAST_DELEGATE_TwoParams(FSpineNativeAnimationFinishedDelegate, FName, bool);
+//纯C++轻量内嵌事件通知(参数: 事件名, 如show)
+DECLARE_MULTICAST_DELEGATE_OneParam(FSpineNativeAnimationEventDelegate, FName);
+
 UENUM(BlueprintType)
 enum class ESpineMixInterpolation : uint8 {
 	Linear UMETA(DisplayName = "Linear"),
@@ -399,6 +404,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Components|Spine|Animation")
 	void ClearTrack(int trackIndex);
 
+	//C++原生单轨播放: 零UTrackEntry分配, 自动解绑旧轨道并结算被顶替的非循环动作打断通知
+	bool PlayNativeAnimation(int32 TrackIndex, FName AnimationName, bool bLoop);
+
+	//判断骨骼是否已就绪且包含指定动画(FName重载)
+	bool HasLoadedAnimation(FName AnimationName);
+
+	//C++原生动画完成与关键帧事件委托(无需UFUNCTION与UTrackEntry)
+	FSpineNativeAnimationFinishedDelegate OnNativeAnimationFinished;
+	FSpineNativeAnimationEventDelegate OnNativeAnimationEvent;
+
+	//供内部callback转发原生轨道事件
+	void HandleNativeTrackCallback(spine::EventType Type, spine::TrackEntry *Entry, spine::Event *Event);
+
 	UPROPERTY(BlueprintAssignable, Category = "Components|Spine|Animation")
 	FSpineAnimationStartDelegate AnimationStart;
 
@@ -456,4 +474,8 @@ private:
 
 	FString lastPreviewAnimation;
 	FString lastPreviewSkin;
+
+	spine::TrackEntry *NativeActiveTrackEntry = nullptr;
+	FName NativeActiveAnimationName = NAME_None;
+	bool bNativeActiveLoop = false;
 };
