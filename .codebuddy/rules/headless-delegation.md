@@ -5,7 +5,7 @@
 ## 开工
 
 1. 读仓库根 `AGENTS.md`: 硬规则, 书写规范与权限门全部适用.
-2. 读 `Docs/Architecture/prototype_permissions.yaml`: 待改文件权限为 `NO` 的一律只读, `ASK` 未批的停下并把原因写进结果, 不绕过, 不改 yaml 掩盖.
+2. 读`Docs/Architecture/prototype_permissions.yaml`：待改文件权限为`NO`的一律只读，遇阻塞立即停下并把原因写进结果，不绕过，不改`prototype_permissions.yaml`掩盖。
 3. 读任务说明: 短任务来自 stdin, 长任务读 `.agents/handoff/<task-id>/task.md`.
 
 ## 执行边界

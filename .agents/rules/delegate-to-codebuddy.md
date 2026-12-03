@@ -16,7 +16,7 @@
 
 ## 派单前检查
 
-1. 列出待改文件与 `Docs/Architecture/prototype_permissions.yaml` 权限, 含 `NO` 或未批 `ASK` 停止派单, 先走权限申请.
+1. 列出待改文件与`Docs/Architecture/prototype_permissions.yaml`权限，含`NO`立即停止派单，只给方案等用户修改`prototype_permissions.yaml`解锁。
 2. 脚本自动跑 `codebuddy ps` 确认无活跃写入会话, 同一时间全仓库只允许一个写入方.
 3. 任务说明必须写清目标, 改动范围, 涉及文件, 权限门清单与验收标准.
 

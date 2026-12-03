@@ -6,7 +6,7 @@
     1. 自动扫描 Source/CleanSoftTissue 目录结构与类/结构体/枚举/Lua 节点 (不解析变量与函数).
     2. 画布卡片只承载你对类的「架构备注」与「设计约束」.
     3. 画布连线完全由用户主动创建与编辑 (支持拖拽连线端口与连线模式), 零自动连线噪声.
-    4. 权限唯一真源为 Docs/Architecture/prototype_permissions.yaml (单节点 NO/ASK/YES).
+    4. 权限唯一真源为 Docs/Architecture/prototype_permissions.yaml (单节点 NO/YES, 默认 YES).
     5. 多端同步友好: 全部状态以无本机路径的 UTF-8 LF 文件保存在 Docs/Architecture/,
        双击 OpenArchitectureBoard.bat 启动本地服务后, Ctrl+S 一次落盘全部配置并同步刷新 HTML.
 
@@ -398,9 +398,10 @@ def read_proto_permissions() -> dict[str, str]:
         return {}
     result = {}
     for line in read_text(PROTO_PERM_PATH).split("\n"):
-        match = re.match(r"^\s*([A-Za-z0-9_.\-]+)\s*:\s*(NO|ASK|YES)\s*$", line)
+        match = re.match(r"^\s*([A-Za-z0-9_.\-]+)\s*:\s*(NO|YES|ASK)\s*$", line)
         if match:
-            result[match.group(1)] = match.group(2)
+            perm = match.group(2)
+            result[match.group(1)] = "NO" if perm == "ASK" else perm
     return result
 
 
@@ -413,7 +414,7 @@ def write_proto_permissions(perms: dict[str, str]) -> None:
     ]
     for node_id in sorted(perms.keys()):
         perm = perms[node_id]
-        if perm in ("NO", "ASK", "YES"):
+        if perm in ("NO", "YES"):
             lines.append("  %s: %s" % (node_id, perm))
     write_utf8(PROTO_PERM_PATH, "\n".join(lines) + "\n")
 
@@ -430,7 +431,7 @@ def write_proto_permissions_yaml(yaml_text: str) -> bool:
         if stripped == "nodes:":
             has_nodes_header = True
             continue
-        if re.match(r"^[A-Za-z0-9_.\-]+\s*:\s*(NO|ASK|YES)$", stripped):
+        if re.match(r"^[A-Za-z0-9_.\-]+\s*:\s*(NO|YES)$", stripped):
             valid_entries += 1
             continue
         return False
@@ -645,7 +646,7 @@ def build_graph_data() -> dict:
                     entry["nodeIds"].append(nid)
 
     def resolve_perm(node_id: str) -> str:
-        return proto_perms.get(node_id, "NO")
+        return proto_perms.get(node_id, "YES")
 
     def resolve_note_entry(node_id: str) -> tuple[str, str, bool]:
         entry = proto_notes.get(node_id)
@@ -856,9 +857,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --no-bg: #f6e7ea;
     --no-border: #c53030;
     --no-text: #8b1e24;
-    --ask-bg: #f6efe0;
-    --ask-border: #c47d0e;
-    --ask-text: #805008;
     --yes-bg: #e5f2ea;
     --yes-border: #1e874b;
     --yes-text: #145c33;
@@ -899,9 +897,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --no-bg: rgba(224, 90, 90, 0.16);
     --no-border: #e05a5a;
     --no-text: #fca5a5;
-    --ask-bg: rgba(217, 155, 38, 0.16);
-    --ask-border: #d99b26;
-    --ask-text: #fcd34d;
     --yes-bg: rgba(56, 183, 108, 0.16);
     --yes-border: #38b76c;
     --yes-text: #86efac;
@@ -980,7 +975,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     border: 1px solid transparent;
   }
   .stat-pill.no { background: var(--no-bg); color: var(--no-text); border-color: var(--no-border); }
-  .stat-pill.ask { background: var(--ask-bg); color: var(--ask-text); border-color: var(--ask-border); }
   .stat-pill.yes { background: var(--yes-bg); color: var(--yes-text); border-color: var(--yes-border); }
   .stat-pill.dim { opacity: 0.38; }
 
@@ -1049,7 +1043,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .cat-item-kind.k-lua { border-color: var(--edge-owns); color: var(--edge-owns); }
   .cat-perm-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .cat-perm-dot.p-NO { background: var(--no-border); }
-  .cat-perm-dot.p-ASK { background: var(--ask-border); }
   .cat-perm-dot.p-YES { background: var(--yes-border); }
 
   /* 画布主区 */
@@ -1107,7 +1100,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .node-card.is-dragging { cursor: grabbing !important; }
   .node-card.multi-sel { box-shadow: 0 0 0 2.5px #d99b26, var(--shadow-lg); z-index: 26; }
   .node-card.perm-NO { border-left-color: var(--no-border); }
-  .node-card.perm-ASK { border-left-color: var(--ask-border); }
   .node-card.perm-YES { border-left-color: var(--yes-border); }
   .node-card.kind-struct, .node-card.kind-enum { border-top-style: dashed; border-right-style: dashed; border-bottom-style: dashed; }
   .node-card.is-pending-delete {
@@ -1166,7 +1158,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .perm-badge:hover { transform: scale(1.06); }
   .perm-NO .perm-badge { background: var(--no-bg); color: var(--no-text); border-color: var(--no-border); }
-  .perm-ASK .perm-badge { background: var(--ask-bg); color: var(--ask-text); border-color: var(--ask-border); }
   .perm-YES .perm-badge { background: var(--yes-bg); color: var(--yes-text); border-color: var(--yes-border); }
   .card-del-btn, .card-remove-btn {
     width: 20px; height: 20px; padding: 0; border-radius: 5px; border: 1px solid transparent;
@@ -1270,7 +1261,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background: var(--panel); color: var(--text-muted); font-size: 11.5px; font-weight: 700; cursor: pointer;
   }
   .perm-opt.active-NO { background: var(--no-bg); border-color: var(--no-border); color: var(--no-text); }
-  .perm-opt.active-ASK { background: var(--ask-bg); border-color: var(--ask-border); color: var(--ask-text); }
   .perm-opt.active-YES { background: var(--yes-bg); border-color: var(--yes-border); color: var(--yes-text); }
 
   .drawer-body { flex: 1; overflow-y: auto; padding: 14px 16px 24px 16px; display: flex; flex-direction: column; gap: 15px; }
@@ -1347,7 +1337,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   <div class="tool-group" id="permFilters" title="当前画布卡片权限计数 (点击按权限高亮)">
     <span class="stat-pill no" data-perm="NO">NO <b id="cntNO">0</b></span>
-    <span class="stat-pill ask" data-perm="ASK">ASK <b id="cntASK">0</b></span>
     <span class="stat-pill yes" data-perm="YES">YES <b id="cntYES">0</b></span>
   </div>
 
@@ -2024,7 +2013,6 @@ function visibleManualEdges() {
 function updateCounters() {
   const shown = visibleNodes();
   document.getElementById("cntNO").textContent = shown.filter(n => n.permission === "NO").length;
-  document.getElementById("cntASK").textContent = shown.filter(n => n.permission === "ASK").length;
   document.getElementById("cntYES").textContent = shown.filter(n => n.permission === "YES").length;
   els.catalogCount.textContent = `${shown.length}/${state.graph.nodes.length}`;
 }
@@ -2458,7 +2446,7 @@ function renderNodes() {
     const parts = fullPath.split("/");
     const shortPath = parts.length > 2 ? parts.slice(-2).join("/") : fullPath;
     const permText = n.permission;
-    const permTip = "点击切换权限 (NO → ASK → YES)";
+    const permTip = "点击切换权限 (NO ⇄ YES)";
 
     card.innerHTML = `
       <div class="conn-port n" data-port="n" title="按住拖到另一张卡片建立连线"></div>
@@ -2520,11 +2508,11 @@ function measureCardDims() {
 
 function setNodePermission(nodeId, perm) {
   const n = state.nodeMap.get(nodeId);
-  if (!n) return;
+  if (!n || (perm !== "NO" && perm !== "YES")) return;
   n.permission = perm;
   const card = state.cardEls.get(nodeId);
   if (card) {
-    card.classList.remove("perm-NO", "perm-ASK", "perm-YES");
+    card.classList.remove("perm-NO", "perm-YES");
     card.classList.add("perm-" + perm);
     const badge = card.querySelector(".perm-badge");
     if (badge) badge.textContent = perm;
@@ -2739,8 +2727,7 @@ function attachCardEvents(card, node) {
   if (permBadge) {
     permBadge.addEventListener("click", e => {
       e.stopPropagation();
-      const order = ["NO", "ASK", "YES"];
-      const next = order[(order.indexOf(node.permission) + 1) % order.length];
+      const next = node.permission === "NO" ? "YES" : "NO";
       setNodePermission(node.id, next);
     });
   }
@@ -3090,10 +3077,10 @@ function renderNodeDrawer(nodeId, focusNoteInput = false) {
   });
 
   els.dPermWrap.innerHTML = "";
-  ["NO", "ASK", "YES"].forEach(mode => {
+  ["NO", "YES"].forEach(mode => {
     const btn = document.createElement("button");
     btn.className = "perm-opt" + (n.permission === mode ? ` active-${mode}` : "");
-    btn.textContent = { NO: "NO 只读", ASK: "ASK 先问", YES: "YES 可改" }[mode];
+    btn.textContent = { NO: "NO 只读", YES: "YES 可改" }[mode];
     btn.addEventListener("click", () => setNodePermission(n.id, mode));
     els.dPermWrap.appendChild(btn);
   });
@@ -3593,13 +3580,13 @@ function bindEvents() {
 
   document.getElementById("btnPermCheck").addEventListener("click", () => {
     const orphans = state.graph.orphanPerms || [];
-    const counts = { NO: 0, ASK: 0, YES: 0 };
+    const counts = { NO: 0, YES: 0 };
     state.graph.nodes.forEach(n => { if (counts[n.permission] !== undefined) counts[n.permission]++; });
     let html = `<div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">`;
     html += `<div style="color:var(--text-muted);line-height:1.5;">检查规则: 核对 <code>Docs/Architecture/prototype_permissions.yaml</code> 中记录的节点与当前源码是否一致. 源码改名或删除后残留的旧 key 会在此列出.</div>`;
-    html += `<div><b>当前权限分布</b>: NO (只读) <b>${counts.NO}</b> · ASK (先问) <b>${counts.ASK}</b> · YES (可改) <b>${counts.YES}</b></div>`;
+    html += `<div><b>当前权限分布</b>: NO (只读) <b>${counts.NO}</b> · YES (可改) <b>${counts.YES}</b></div>`;
     html += `<div><b>YAML 失效旧条目</b>: ${
-      orphans.length ? `<span style="color:var(--ask-border)">发现 ${orphans.length} 条 (按 Ctrl+S 保存时会自动清理)</span>` : `<span style="color:var(--yes-border)">0 条失效, 清单与源码完全一致</span>`
+      orphans.length ? `<span style="color:var(--constraint-border)">发现 ${orphans.length} 条 (按 Ctrl+S 保存时会自动清理)</span>` : `<span style="color:var(--yes-border)">0 条失效, 清单与源码完全一致</span>`
     }</div>`;
     if (orphans.length) {
       html += `<pre class="code-pre">${escapeHtml(orphans.join("\n"))}</pre>`;
@@ -3832,7 +3819,7 @@ class BoardHandler(BaseHTTPRequestHandler):
                 return
             node_id = str(data.get("id", ""))
             perm = str(data.get("permission", ""))
-            if node_id and perm in ("NO", "ASK", "YES"):
+            if node_id and perm in ("NO", "YES"):
                 perms = read_proto_permissions()
                 perms[node_id] = perm
                 write_proto_permissions(perms)
