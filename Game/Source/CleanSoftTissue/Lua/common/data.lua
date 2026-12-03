@@ -1,17 +1,18 @@
--- common/data.lua - 运行期读取正交三表(DT_Monster/DT_Pet/DT_Skill)并维护真实布阵传参态
+-- common/data.lua - 运行期读取五表(DT_Character/DT_Pet/DT_Trick/DT_Occultism)并全GameplayTag化组装战斗数据
 local M = {}
 
-local DT_MONSTER_PATH = "/Game/Data/DT_Monster.DT_Monster"
+local DT_CHARACTER_PATH = "/Game/Data/DT_Character.DT_Character"
 local DT_PET_PATH = "/Game/Data/DT_Pet.DT_Pet"
-local DT_SKILL_PATH = "/Game/Data/DT_Skill.DT_Skill"
+local DT_TRICK_PATH = "/Game/Data/DT_Trick.DT_Trick"
+local DT_OCCULTISM_PATH = "/Game/Data/DT_Occultism.DT_Occultism"
 
 local bLoaded = false
 
--- 游戏实际已有主角基础战斗属性(对齐ScenarioBattle默认口径)
 M.Hero = {
-    MonsterID = 140501,
+    TagName = "Unit.Character.Hero.Default",
+    CharacterID = 140501,
     Name = "无名剑修",
-    CharacterTag = "Unit.Spine.Character.Friendly",
+    SpineTag = "Unit.Spine.Character.Friendly",
     ArtDir = "Art/frames/players/140501",
     IdleAnim = "idle",
     IdleFrames = 20,
@@ -29,22 +30,29 @@ M.Hero = {
     Stun = 600,
     LifeSteal = 800,
     CritDamageBonus = 2000,
-    ActiveSkillTag = "Battle.Skill.Active.ZhanXian",
+    NormalAttackTrickTag = "Battle.Trick.Normal.Default",
+    ActiveTrickTag = "Battle.Trick.Active.ZhanXian",
 }
 
-M.Monsters = {}
+M.Enemies = {}
 M.Pets = {}
+M.Tricks = {}
+M.ActiveTricks = {}
 M.Occultisms = {}
-M.Skills = {}
-M.MonstersByID = {}
-M.PetsByID = {}
-M.SkillsByID = {}
 
--- 玩家当前选定出战配置
+M.CharactersByTag = {}
+M.EnemiesByTag = {}
+M.PetsByTag = {}
+M.TricksByTag = {}
+M.OccultismsByTag = {}
+
+-- 玩家当前选定出战配置(全GameplayTag主键)
 M.State = {
-    SelectedPetID = 111001,
-    SelectedEnemyID = 100001,
-    SelectedEnemyPetID = 0,
+    SelectedPetTag = "Unit.Pet.111001",
+    SelectedTrickTag = "Battle.Trick.Active.ZhanXian",
+    SelectedOccultismTags = {},
+    SelectedEnemyTag = "Unit.Character.Monster.100001",
+    SelectedEnemyPetTag = "",
     RoundCap = 30,
 }
 
@@ -74,19 +82,7 @@ local function ParseStructFields(text)
     return fields
 end
 
--- 解析ExtraAnims里的额外待机动作帧数(如"idle=20,idle1=30"), 旧表迁移期兼容
-local function ParseExtraAnimCount(extraStr, targetAnim)
-    if not extraStr or extraStr == "" then return 0 end
-    for pair in string.gmatch(extraStr, "([^,]+)") do
-        local k, v = string.match(pair, "^%s*([^=]+)%s*=%s*(%d+)%s*$")
-        if k == targetAnim then
-            return tonumber(v) or 0
-        end
-    end
-    return 0
-end
-
--- 解析DataTable导出的FGameplayTag文本(如"(TagName=\"Battle.Skill.Normal.Default\")")
+-- 解析DataTable导出的FGameplayTag文本(如"(TagName=\"Battle.Trick.Normal.Default\")")
 local function ExtractTagName(text)
     if not text or text == "" then return "" end
     local tag = string.match(text, 'TagName%s*=%s*"([^"]+)"')
@@ -94,120 +90,60 @@ local function ExtractTagName(text)
     return string.match(text, "^%s*([%w_%.]+)%s*$") or ""
 end
 
--- 解析DataTable导出的TArray<FGameplayTag>文本为逗号分隔列表
-local function ExtractTagListText(text)
-    if not text or text == "" then return "" end
+-- 解析DataTable导出的TArray<FGameplayTag>文本为Tag字符串数组
+local function ExtractTagArray(text)
     local tags = {}
+    if not text or text == "" then return tags end
     for tag in string.gmatch(text, 'TagName%s*=%s*"([^"]+)"') do
-        table.insert(tags, tag)
+        tags[#tags + 1] = tag
     end
-    return table.concat(tags, ",")
+    return tags
 end
 
--- 兼容旧spirits目录命名并映射到Content/Art实际occultisms目录
-local function NormalizeArtPath(p)
-    if not p or p == "" then return "" end
-    p = string.gsub(p, "^Art/icons/spirits/", "Art/icons/occultisms/")
-    p = string.gsub(p, "^Art/frames/spirits/", "Art/frames/occultisms/")
-    return p
-end
-
--- 统一生成用于UI展示的条目字段, 保证各页面无需关心数据来源是哪张表
-local function MakeDisplayEntry(fields)
-    local portrait = NormalizeArtPath(fields.PortraitPath or "")
-    if portrait == "" and (fields.ID or 0) > 0 then
-        portrait = string.format(fields.IconTemplate, fields.ID)
-    end
-    return {
-        RowName = fields.RowName,
-        MonsterID = fields.ID,
-        DisplayName = fields.DisplayName,
-        Category = fields.Category,
-        SpineTag = fields.SpineTag or "",
-        PortraitPath = portrait,
-        ArtDir = NormalizeArtPath(fields.ArtDir or ""),
-        AnimSubdir = fields.AnimSubdir or "stand",
-        FrameCount = fields.FrameCount or 0,
-        AttackFrames = 0,
-        PreviewImage = (fields.PreviewFrame or "") ~= "" and fields.PreviewFrame or portrait,
-        IconImage = portrait,
-        Attack = fields.Attack or 0,
-        Defense = fields.Defense or 0,
-        MaxHp = fields.MaxHp or 0,
-        Speed = fields.Speed or 0,
-        FinalBonus = fields.FinalBonus or 0,
-        FinalReduction = fields.FinalReduction or 0,
-        NormalAttackSkillID = fields.NormalAttackSkillID or 0,
-        ActiveSkillID = fields.ActiveSkillID or 0,
-        PassiveSkillIDs = fields.PassiveSkillIDs or "",
-        NormalAttackSkillTag = fields.NormalAttackSkillTag or "",
-        ActiveSkillTag = fields.ActiveSkillTag or "",
-        PassiveSkillTags = fields.PassiveSkillTags or "",
-        Crit = fields.Crit or 0,
-        Combo = fields.Combo or 0,
-        Dodge = fields.Dodge or 0,
-        Counter = fields.Counter or 0,
-        Stun = fields.Stun or 0,
-        LifeSteal = fields.LifeSteal or 0,
-        AntiCrit = fields.AntiCrit or 0,
-        AntiCombo = fields.AntiCombo or 0,
-        AntiDodge = fields.AntiDodge or 0,
-        AntiCounter = fields.AntiCounter or 0,
-        AntiStun = fields.AntiStun or 0,
-        AntiLifeSteal = fields.AntiLifeSteal or 0,
-        DefaultPetID = fields.DefaultPetID or 0,
-        PetActiveSkillID = fields.PetActiveSkillID or 0,
-        PetActionIntervalRounds = fields.PetActionIntervalRounds or 0,
-        BonusAttack = fields.BonusAttack or 0,
-        BonusDefense = fields.BonusDefense or 0,
-        BonusMaxHP = fields.BonusMaxHP or 0,
-        HasArt = portrait ~= "",
-    }
-end
-
-local function SortPreferArt(a, b)
-    if a.HasArt ~= b.HasArt then
-        return a.HasArt
-    end
-    return a.MonsterID < b.MonsterID
-end
-
---演示期只保留内存临时布阵态, 不读盘也不落盘持久化存档
-local function LoadPersistedSelection()
-end
-
-function M.SaveSelection()
-end
-
--- 读取DT_Monster: 只产出怪物与Boss
-local function LoadMonsters()
-    local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_MONSTER_PATH)
+-- 读取DT_Character: 拆分我方主角与敌方怪物/Boss
+local function LoadCharacters()
+    local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_CHARACTER_PATH)
     if not rowNames then return end
     local total = rowNames:Length()
     for i = 1, total do
-        local rowName = rowNames:Get(i)
-        local raw = ReadTableRowMap(DT_MONSTER_PATH, rowName)
-        local id = tonumber(raw.MonsterID) or 0
+        local rowNameObj = rowNames:Get(i)
+        local rowKey = tostring(rowNameObj)
+        local raw = ReadTableRowMap(DT_CHARACTER_PATH, rowNameObj)
         local attrs = ParseStructFields(raw.Attributes or "")
-        local entry = MakeDisplayEntry({
-            RowName = tostring(rowName),
-            ID = id,
-            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or ("#" .. tostring(id)),
-            Category = (raw.bIsBoss == "True" or raw.bIsBoss == "true") and "boss" or "monsters",
+        local bIsHero = (raw.bIsHero == "True" or raw.bIsHero == "true")
+        local bIsBoss = (raw.bIsBoss == "True" or raw.bIsBoss == "true")
+        local charTag = ExtractTagName(raw.CharacterTag or "")
+        if charTag == "" then charTag = rowKey end
+        local id = tonumber(raw.CharacterID) or 0
+        local portrait = raw.PortraitPath or ""
+        if portrait == "" and id > 0 and not bIsHero then
+            portrait = string.format("Art/icons/monsters/%d.png", id)
+        end
+
+        local entry = {
+            RowName = rowKey,
+            TagName = charTag,
+            CharacterID = id,
+            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or charTag,
+            bIsHero = bIsHero,
+            bIsBoss = bIsBoss,
+            Quality = tonumber(raw.Quality) or 1,
             SpineTag = ExtractTagName(raw.SpineTag or ""),
-            PortraitPath = raw.PortraitPath or "",
-            IconTemplate = "Art/icons/monsters/%d.png",
-            Attack = attrs.Attack or tonumber(raw.Attack) or 600,
-            Defense = attrs.Defense or tonumber(raw.Defense) or 300,
-            MaxHp = attrs.MaxHp or tonumber(raw.MaxHP) or 20000,
-            Speed = attrs.Speed or tonumber(raw.Speed) or 100,
+            PortraitPath = portrait,
+            IconImage = portrait,
+            PreviewImage = portrait,
+            VisualScale = tonumber(raw.VisualScale) or 1.0,
+            Attack = attrs.Attack or 600,
+            Defense = attrs.Defense or 300,
+            MaxHp = attrs.MaxHp or 10000,
+            Speed = attrs.Speed or 100,
             FinalBonus = attrs.FinalBonus or 0,
             FinalReduction = attrs.FinalReduction or 0,
-            Crit = attrs.Crit or tonumber(raw.Crit) or 0,
-            Combo = attrs.Combo or tonumber(raw.Combo) or 0,
-            Dodge = attrs.Dodge or tonumber(raw.Dodge) or 0,
-            Counter = attrs.Counter or tonumber(raw.Counter) or 0,
-            Stun = attrs.Stun or tonumber(raw.Stun) or 0,
+            Crit = attrs.Crit or 0,
+            Combo = attrs.Combo or 0,
+            Dodge = attrs.Dodge or 0,
+            Counter = attrs.Counter or 0,
+            Stun = attrs.Stun or 0,
             LifeSteal = attrs.LifeSteal or 0,
             AntiCrit = attrs.AntiCrit or 0,
             AntiCombo = attrs.AntiCombo or 0,
@@ -215,151 +151,279 @@ local function LoadMonsters()
             AntiCounter = attrs.AntiCounter or 0,
             AntiStun = attrs.AntiStun or 0,
             AntiLifeSteal = attrs.AntiLifeSteal or 0,
-            NormalAttackSkillID = tonumber(raw.NormalAttackSkillID) or 0,
-            ActiveSkillID = tonumber(raw.ActiveSkillID) or 0,
-            PassiveSkillIDs = raw.PassiveSkillIDs or "",
-            NormalAttackSkillTag = ExtractTagName(raw.NormalAttackSkillTag or ""),
-            ActiveSkillTag = ExtractTagName(raw.ActiveSkillTag or ""),
-            PassiveSkillTags = ExtractTagListText(raw.PassiveSkillTags or ""),
-            DefaultPetID = tonumber(raw.DefaultPetID) or 0,
-        })
-        table.insert(M.Monsters, entry)
-        table.insert(M.Occultisms, entry)
-        M.MonstersByID[entry.MonsterID] = entry
+            CritDamageBonus = attrs.CritDamageBonus or 0,
+            NormalAttackTrickTag = ExtractTagName(raw.NormalAttackTrickTag or ""),
+            ActiveTrickTag = ExtractTagName(raw.ActiveTrickTag or ""),
+            OccultismTags = ExtractTagArray(raw.OccultismTags or ""),
+            DefaultPetTag = ExtractTagName(raw.DefaultPetTag or ""),
+            HasArt = portrait ~= "",
+        }
+        M.CharactersByTag[charTag] = entry
+
+        if bIsHero then
+            M.Hero.TagName = charTag
+            M.Hero.CharacterID = id > 0 and id or M.Hero.CharacterID
+            M.Hero.Name = entry.DisplayName
+            M.Hero.SpineTag = entry.SpineTag ~= "" and entry.SpineTag or M.Hero.SpineTag
+            M.Hero.Portrait = portrait ~= "" and portrait or M.Hero.Portrait
+            M.Hero.Attack = entry.Attack
+            M.Hero.Defense = entry.Defense
+            M.Hero.MaxHp = entry.MaxHp
+            M.Hero.Speed = entry.Speed
+            M.Hero.FinalBonus = entry.FinalBonus
+            M.Hero.FinalReduction = entry.FinalReduction
+            M.Hero.Crit = entry.Crit
+            M.Hero.Combo = entry.Combo
+            M.Hero.Dodge = entry.Dodge
+            M.Hero.Counter = entry.Counter
+            M.Hero.Stun = entry.Stun
+            M.Hero.LifeSteal = entry.LifeSteal
+            M.Hero.CritDamageBonus = entry.CritDamageBonus
+            if entry.NormalAttackTrickTag ~= "" then
+                M.Hero.NormalAttackTrickTag = entry.NormalAttackTrickTag
+            end
+            if entry.ActiveTrickTag ~= "" then
+                M.Hero.ActiveTrickTag = entry.ActiveTrickTag
+            end
+        else
+            table.insert(M.Enemies, entry)
+            M.EnemiesByTag[charTag] = entry
+        end
     end
-    table.sort(M.Monsters, SortPreferArt)
-    table.sort(M.Occultisms, SortPreferArt)
+    table.sort(M.Enemies, function(a, b)
+        if a.bIsBoss ~= b.bIsBoss then return not a.bIsBoss end
+        return a.CharacterID < b.CharacterID
+    end)
 end
 
--- 读取DT_Pet: 灵宠独立成表
+-- 读取DT_Pet: 灵宠独立成表(全Tag主键)
 local function LoadPets()
     local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_PET_PATH)
     if not rowNames then return end
     local total = rowNames:Length()
     for i = 1, total do
-        local rowName = rowNames:Get(i)
-        local raw = ReadTableRowMap(DT_PET_PATH, rowName)
+        local rowNameObj = rowNames:Get(i)
+        local rowKey = tostring(rowNameObj)
+        local raw = ReadTableRowMap(DT_PET_PATH, rowNameObj)
+        local petTag = ExtractTagName(raw.PetTag or "")
+        if petTag == "" then petTag = rowKey end
         local id = tonumber(raw.PetID) or 0
-        local entry = MakeDisplayEntry({
-            RowName = tostring(rowName),
-            ID = id,
-            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or ("#" .. tostring(id)),
-            Category = "pets",
+        local portrait = raw.PortraitPath or ""
+        if portrait == "" and id > 0 then
+            portrait = string.format("Art/icons/pets/%d.png", id)
+        end
+
+        local entry = {
+            RowName = rowKey,
+            TagName = petTag,
+            PetID = id,
+            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or petTag,
+            Quality = tonumber(raw.Quality) or 1,
             SpineTag = ExtractTagName(raw.SpineTag or ""),
-            PortraitPath = raw.PortraitPath or "",
-            IconTemplate = "Art/icons/pets/%d.png",
-            Attack = tonumber(raw.BonusAttack) or 0,
-            Defense = tonumber(raw.BonusDefense) or 0,
-            MaxHp = tonumber(raw.BonusMaxHP) or 0,
-            Speed = 0,
-            PetActiveSkillID = tonumber(raw.ActiveSkillID) or 0,
-            PetActiveSkillTag = ExtractTagName(raw.ActiveSkillTag or ""),
-            PetActionIntervalRounds = tonumber(raw.ActionIntervalRounds) or 0,
+            PortraitPath = portrait,
+            IconImage = portrait,
+            PreviewImage = portrait,
+            VisualScale = tonumber(raw.VisualScale) or 1.0,
             BonusAttack = tonumber(raw.BonusAttack) or 0,
             BonusDefense = tonumber(raw.BonusDefense) or 0,
             BonusMaxHP = tonumber(raw.BonusMaxHP) or 0,
-        })
+            ActiveTrickTag = ExtractTagName(raw.ActiveTrickTag or ""),
+            ActionIntervalRounds = tonumber(raw.ActionIntervalRounds) or 1,
+            OccultismTags = ExtractTagArray(raw.OccultismTags or ""),
+            HasArt = portrait ~= "",
+        }
         table.insert(M.Pets, entry)
-        M.PetsByID[entry.MonsterID] = entry
+        M.PetsByTag[petTag] = entry
     end
-    table.sort(M.Pets, SortPreferArt)
+    table.sort(M.Pets, function(a, b) return a.PetID < b.PetID end)
 end
 
--- 读取DT_Skill: 主角/灵宠/怪物共用
-local function LoadSkills()
-    local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_SKILL_PATH)
+-- 读取DT_Trick: 全部主动招式(拆分ActiveUlt供挑战页挑选)
+local function LoadTricks()
+    local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_TRICK_PATH)
     if not rowNames then return end
     local total = rowNames:Length()
     for i = 1, total do
-        local rowName = rowNames:Get(i)
-        local raw = ReadTableRowMap(DT_SKILL_PATH, rowName)
+        local rowNameObj = rowNames:Get(i)
+        local rowKey = tostring(rowNameObj)
+        local raw = ReadTableRowMap(DT_TRICK_PATH, rowNameObj)
+        local trickTag = ExtractTagName(raw.TrickTag or "")
+        if trickTag == "" then trickTag = rowKey end
         local skillId = tonumber(raw.SkillID) or 0
-        local skill = {
-            RowName = tostring(rowName),
+        local category = raw.Category or "NormalAttack"
+
+        local trick = {
+            RowName = rowKey,
+            TagName = trickTag,
             SkillID = skillId,
-            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or tostring(rowName),
-            Category = raw.Category or "NormalAttack",
-            TriggerTiming = raw.TriggerTiming or "ActiveCast",
+            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or rowKey,
+            Description = raw.Description or "",
+            Category = category,
             IconPath = raw.IconPath or "",
             EnergyCost = tonumber(raw.EnergyCost) or 0,
             CooldownRounds = tonumber(raw.CooldownRounds) or 0,
+            LuaModulePath = raw.LuaModulePath or "",
         }
-        table.insert(M.Skills, skill)
-        M.SkillsByID[skillId] = skill
+        table.insert(M.Tricks, trick)
+        M.TricksByTag[trickTag] = trick
+        if category == "ActiveUlt" then
+            table.insert(M.ActiveTricks, trick)
+        end
     end
-    table.sort(M.Skills, function(a, b) return a.SkillID < b.SkillID end)
+    table.sort(M.Tricks, function(a, b) return a.SkillID < b.SkillID end)
+    table.sort(M.ActiveTricks, function(a, b) return a.SkillID < b.SkillID end)
 end
 
--- 初始化读取真实DataTable配置
+-- 读取DT_Occultism: 全部51个被动秘术
+local function LoadOccultisms()
+    local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_OCCULTISM_PATH)
+    if not rowNames then return end
+    local total = rowNames:Length()
+    for i = 1, total do
+        local rowNameObj = rowNames:Get(i)
+        local rowKey = tostring(rowNameObj)
+        local raw = ReadTableRowMap(DT_OCCULTISM_PATH, rowNameObj)
+        local occTag = ExtractTagName(raw.OccultismTag or "")
+        if occTag == "" then occTag = rowKey end
+        local skillId = tonumber(raw.SkillID) or 0
+        local icon = raw.IconPath or ""
+        if icon == "" and skillId > 0 then
+            icon = string.format("Art/icons/occultisms/%d.png", skillId)
+        end
+
+        local occ = {
+            RowName = rowKey,
+            TagName = occTag,
+            SkillID = skillId,
+            Quality = tonumber(raw.Quality) or 1,
+            DisplayName = (raw.DisplayName and raw.DisplayName ~= "") and raw.DisplayName or rowKey,
+            Description = raw.Description or "",
+            TriggerTiming = raw.TriggerTiming or "OnBattleStart",
+            IconPath = icon,
+            MaxTriggerCount = tonumber(raw.MaxTriggerCount) or 0,
+        }
+        table.insert(M.Occultisms, occ)
+        M.OccultismsByTag[occTag] = occ
+    end
+    table.sort(M.Occultisms, function(a, b) return a.SkillID < b.SkillID end)
+end
+
+-- 初始化读取真实五表DataTable配置
 function M.EnsureLoaded()
     if bLoaded then return end
     bLoaded = true
 
-    M.Monsters = {}
+    M.Enemies = {}
     M.Pets = {}
+    M.Tricks = {}
+    M.ActiveTricks = {}
     M.Occultisms = {}
-    M.Skills = {}
-    M.MonstersByID = {}
-    M.PetsByID = {}
-    M.SkillsByID = {}
 
-    LoadMonsters()
+    M.CharactersByTag = {}
+    M.EnemiesByTag = {}
+    M.PetsByTag = {}
+    M.TricksByTag = {}
+    M.OccultismsByTag = {}
+
+    LoadCharacters()
     LoadPets()
-    LoadSkills()
-    LoadPersistedSelection()
+    LoadTricks()
+    LoadOccultisms()
 
-    if not M.PetsByID[M.State.SelectedPetID] and #M.Pets > 0 then
-        M.State.SelectedPetID = M.Pets[1].MonsterID
+    if not M.PetsByTag[M.State.SelectedPetTag] and #M.Pets > 0 then
+        M.State.SelectedPetTag = M.Pets[1].TagName
     end
-    if not M.MonstersByID[M.State.SelectedEnemyID] then
-        if #M.Monsters > 0 then
-            M.State.SelectedEnemyID = M.Monsters[1].MonsterID
-        elseif #M.Pets > 0 then
-            M.State.SelectedEnemyID = M.Pets[1].MonsterID
+    if not M.TricksByTag[M.State.SelectedTrickTag] then
+        if M.TricksByTag[M.Hero.ActiveTrickTag] then
+            M.State.SelectedTrickTag = M.Hero.ActiveTrickTag
+        elseif #M.ActiveTricks > 0 then
+            M.State.SelectedTrickTag = M.ActiveTricks[1].TagName
         end
+    end
+    if not M.EnemiesByTag[M.State.SelectedEnemyTag] and #M.Enemies > 0 then
+        M.State.SelectedEnemyTag = M.Enemies[1].TagName
     end
 end
 
--- 强制重新读取数据表(导入新资源后调用)
 function M.Reload()
     bLoaded = false
     M.EnsureLoaded()
 end
 
+function M.SaveSelection()
+end
+
 function M.GetSelectedPet()
     M.EnsureLoaded()
-    return M.PetsByID[M.State.SelectedPetID] or M.Pets[1]
+    return M.PetsByTag[M.State.SelectedPetTag] or M.Pets[1]
+end
+
+function M.GetSelectedTrick()
+    M.EnsureLoaded()
+    return M.TricksByTag[M.State.SelectedTrickTag] or M.ActiveTricks[1]
 end
 
 function M.GetSelectedEnemy()
     M.EnsureLoaded()
-    return M.MonstersByID[M.State.SelectedEnemyID] or M.Occultisms[1]
+    return M.EnemiesByTag[M.State.SelectedEnemyTag] or M.Enemies[1]
 end
 
--- 敌方伴生灵宠: 显式选择优先, 否则读取怪物默认伴生宠(普通怪为0即2v1, Boss多为2v2)
 function M.GetSelectedEnemyPet()
     M.EnsureLoaded()
-    local enemyPetId = M.State.SelectedEnemyPetID or 0
-    if enemyPetId <= 0 then
+    local enemyPetTag = M.State.SelectedEnemyPetTag or ""
+    if enemyPetTag == "" then
         local enemy = M.GetSelectedEnemy()
-        enemyPetId = enemy and enemy.DefaultPetID or 0
+        enemyPetTag = enemy and enemy.DefaultPetTag or ""
     end
-    if enemyPetId <= 0 then
+    if enemyPetTag == "" then
         return nil
     end
-    return M.PetsByID[enemyPetId]
+    return M.PetsByTag[enemyPetTag]
 end
 
--- 生成用于展示的图片帧路径(支持loop动画切换, 新表无序列帧时回退头像)
-function M.GetAnimatedFramePath(entry, frameIndex)
-    if not entry or not entry.ArtDir or entry.ArtDir == "" or (entry.FrameCount or 0) <= 0 then
-        return entry and (entry.IconImage or entry.PortraitPath) or ""
+function M.IsOccultismSelected(occTag)
+    return (occTag and M.State.SelectedOccultismTags[occTag]) == true
+end
+
+function M.ToggleOccultism(occTag)
+    if not occTag or occTag == "" then return false end
+    if M.State.SelectedOccultismTags[occTag] then
+        M.State.SelectedOccultismTags[occTag] = nil
+        return false
     end
-    local idx = math.floor(frameIndex) % entry.FrameCount
-    return string.format("%s/%s/%04d.png", entry.ArtDir, entry.AnimSubdir or "stand", idx)
+    M.State.SelectedOccultismTags[occTag] = true
+    return true
 end
 
--- 计算综合展示战力(由真实属性估算, 仅作直观对比)
+function M.GetSelectedOccultismList()
+    M.EnsureLoaded()
+    local list = {}
+    for _, occ in ipairs(M.Occultisms) do
+        if M.State.SelectedOccultismTags[occ.TagName] then
+            table.insert(list, occ)
+        end
+    end
+    return list
+end
+
+function M.GetTrickDisplayName(tagName)
+    M.EnsureLoaded()
+    local tr = M.TricksByTag[tagName]
+    if tr then return tr.DisplayName end
+    local occ = M.OccultismsByTag[tagName]
+    if occ then return occ.DisplayName end
+    return nil
+end
+
+function M.GetAnimatedFramePath(entry, frameIndex)
+    if not entry then return "" end
+    if entry.ArtDir and entry.ArtDir ~= "" and (entry.FrameCount or 0) > 0 then
+        local idx = math.floor(frameIndex) % entry.FrameCount
+        return string.format("%s/%s/%04d.png", entry.ArtDir, entry.AnimSubdir or "stand", idx)
+    end
+    return entry.IconImage or entry.PortraitPath or ""
+end
+
 function M.ComputePower(attrs)
     if not attrs then return 0 end
     local atk = attrs.Attack or 0
@@ -369,12 +433,21 @@ function M.ComputePower(attrs)
     return math.floor(atk * 2.5 + def * 1.5 + hp * 0.4 + spd * 6.0 + 0.5)
 end
 
--- 返回当前可传入ScenarioBattle的完整真实对阵输入
+-- 返回当前可传入ScenarioBattle的完整真实对阵输入(全Tag化)
 function M.BuildBattleSetup()
     M.EnsureLoaded()
     local pet = M.GetSelectedPet()
+    local trick = M.GetSelectedTrick()
     local enemy = M.GetSelectedEnemy()
     local enemyPet = M.GetSelectedEnemyPet()
+    local selectedOccs = M.GetSelectedOccultismList()
+
+    local occTags = {}
+    local occNames = {}
+    for _, occ in ipairs(selectedOccs) do
+        table.insert(occTags, occ.TagName)
+        table.insert(occNames, occ.DisplayName)
+    end
 
     local enemyAtk = enemy and enemy.Attack or 1980
     local enemyDef = enemy and enemy.Defense or 1120
@@ -383,18 +456,23 @@ function M.BuildBattleSetup()
 
     return {
         myselfName = M.Hero.Name,
-        myselfCharTag = M.Hero.CharacterTag,
-        myselfPetTag = pet and pet.SpineTag or "Unit.Spine.Pet.Fly",
-        myselfPetId = pet and pet.MonsterID or 111001,
+        myselfCharSpineTag = M.Hero.SpineTag,
+        myselfNormalTrickTag = M.Hero.NormalAttackTrickTag or "Battle.Trick.Normal.Default",
+        myselfActiveTrickTag = trick and trick.TagName or M.Hero.ActiveTrickTag,
+        myselfActiveTrickName = trick and trick.DisplayName or "斩仙剑诀",
+        myselfOccultismTags = occTags,
+        myselfOccultismNames = occNames,
+
+        myselfPetTag = pet and pet.TagName or "",
+        myselfPetSpineTag = pet and pet.SpineTag or "Unit.Spine.Pet",
         myselfPetName = pet and pet.DisplayName or "灵狐",
         myselfPetIcon = pet and pet.IconImage or "",
-        myselfPetPreview = pet and pet.PreviewImage or "",
-        myselfPetActiveSkillId = pet and pet.PetActiveSkillID or 0,
-        myselfPetActiveSkillTag = pet and pet.PetActiveSkillTag or "",
-        myselfPetInterval = pet and pet.PetActionIntervalRounds or 0,
+        myselfPetActiveTrickTag = pet and pet.ActiveTrickTag or "Battle.Trick.Pet.Default",
+        myselfPetInterval = pet and pet.ActionIntervalRounds or 0,
         myselfPetBonusAttack = pet and pet.BonusAttack or 0,
         myselfPetBonusDefense = pet and pet.BonusDefense or 0,
         myselfPetBonusMaxHp = pet and pet.BonusMaxHP or 0,
+
         myselfAttack = M.Hero.Attack,
         myselfDefense = M.Hero.Defense,
         myselfMaxHp = M.Hero.MaxHp,
@@ -408,13 +486,11 @@ function M.BuildBattleSetup()
         myselfStun = M.Hero.Stun or 0,
         myselfLifeSteal = M.Hero.LifeSteal or 0,
         myselfCritDamageBonus = M.Hero.CritDamageBonus or 0,
-        myselfActiveSkillTag = M.Hero.ActiveSkillTag or "Battle.Skill.Active.ZhanXian",
 
-        enemyName = enemy and enemy.DisplayName or "大孔雀明王",
-        enemyCharTag = enemy and enemy.SpineTag or "Unit.Spine.Character.Enemy",
-        enemyMonsterId = enemy and enemy.MonsterID or 100001,
+        enemyName = enemy and enemy.DisplayName or "黑翅狂鸟",
+        enemyCharacterTag = enemy and enemy.TagName or "Unit.Character.Monster.100001",
+        enemyCharSpineTag = enemy and enemy.SpineTag or "Unit.Spine.Character.Enemy",
         enemyIcon = enemy and enemy.IconImage or "",
-        enemyPreview = enemy and enemy.PreviewImage or "",
         enemyEntry = enemy,
         enemyAttack = enemyAtk,
         enemyDefense = enemyDef,
@@ -434,26 +510,21 @@ function M.BuildBattleSetup()
         enemyAntiCounter = enemy and enemy.AntiCounter or 0,
         enemyAntiStun = enemy and enemy.AntiStun or 0,
         enemyAntiLifeSteal = enemy and enemy.AntiLifeSteal or 0,
-        enemyNormalAttackSkillId = enemy and enemy.NormalAttackSkillID or 0,
-        enemyActiveSkillId = enemy and enemy.ActiveSkillID or 0,
-        enemyPassiveSkillIds = enemy and enemy.PassiveSkillIDs or "",
-        enemyNormalAttackSkillTag = enemy and enemy.NormalAttackSkillTag or "",
-        enemyActiveSkillTag = enemy and enemy.ActiveSkillTag or "",
-        enemyPassiveSkillTags = enemy and enemy.PassiveSkillTags or "",
+        enemyNormalTrickTag = enemy and enemy.NormalAttackTrickTag or "Battle.Trick.Normal.Default",
+        enemyActiveTrickTag = enemy and enemy.ActiveTrickTag or "",
+        enemyOccultismTags = enemy and enemy.OccultismTags or {},
 
-        enemyPetId = enemyPet and enemyPet.MonsterID or 0,
-        enemyPetTag = enemyPet and enemyPet.SpineTag or "",
+        enemyPetTag = enemyPet and enemyPet.TagName or "",
+        enemyPetSpineTag = enemyPet and enemyPet.SpineTag or "",
         enemyPetName = enemyPet and enemyPet.DisplayName or "",
         enemyPetIcon = enemyPet and enemyPet.IconImage or "",
-        enemyPetActiveSkillId = enemyPet and enemyPet.PetActiveSkillID or 0,
-        enemyPetActiveSkillTag = enemyPet and enemyPet.PetActiveSkillTag or "",
-        enemyPetInterval = enemyPet and enemyPet.PetActionIntervalRounds or 0,
+        enemyPetActiveTrickTag = enemyPet and enemyPet.ActiveTrickTag or "",
+        enemyPetInterval = enemyPet and enemyPet.ActionIntervalRounds or 0,
 
         roundCap = M.State.RoundCap or 30,
     }
 end
 
---把标签名转成GameplayTag, 空名返回无效tag
 local function MakeGameplayTag(name)
     local tag = UE.FGameplayTag()
     if name and name ~= "" then
@@ -462,32 +533,14 @@ local function MakeGameplayTag(name)
     return tag
 end
 
---把"(10003,10004)"或"10003;10004"形式的文本拆成字符串列表
-local function ParseTextList(text)
-    local list = {}
-    if not text or text == "" then
-        return list
-    end
-    local normalized = string.gsub(text, "[%(%);]", ",")
-    for token in string.gmatch(normalized, "[^,]+") do
-        local trimmed = string.match(token, "^%s*(.-)%s*$")
-        if trimmed and trimmed ~= "" then
-            list[#list + 1] = trimmed
-        end
-    end
-    return list
-end
-
---向技能标签数组安全追加有效标签(C++侧SetPendingBattleUnit负责规范化与去重)
 local function AddUniqueSkillTag(skillTags, tagName)
     if not skillTags or not tagName or tagName == "" then
         return
     end
-    local tag = MakeGameplayTag(tagName)
-    skillTags:Add(tag)
+    skillTags:Add(MakeGameplayTag(tagName))
 end
 
---直接经C++接口写入ScenarioBattle的待开战输入(规避Lua动态创建TMap<FGameplayTag,...>触发反射哈希断言)
+-- 直接经C++接口写入ScenarioBattle的待开战输入(全Tag驱动)
 function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     if not (battleScenario and battleScenario.ClearPendingStartBattleData and battleScenario.SetPendingBattleUnit) then
         return false
@@ -495,15 +548,15 @@ function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     local battleSetup = setup or M.BuildBattleSetup()
     battleScenario:ClearPendingStartBattleData(battleSetup.roundCap or 30)
 
-    --1) 我方主角(含伴生灵宠基础三维加成)
-    local myselfPetId = battleSetup.myselfPetId or 0
+    -- 1) 我方主角(含伴生灵宠基础三维加成 + 选定招式 + 任意数量选定秘术)
+    local hasMyselfPet = (battleSetup.myselfPetTag and battleSetup.myselfPetTag ~= "")
     local myselfChar = UE.FBattleUnitData()
     myselfChar.UnitName = battleSetup.myselfName or ""
-    myselfChar.SpineTag = MakeGameplayTag(battleSetup.myselfCharTag or "Unit.Spine.Character.Friendly")
+    myselfChar.SpineTag = MakeGameplayTag(battleSetup.myselfCharSpineTag or "Unit.Spine.Character.Friendly")
     myselfChar.VisualScale = 1.0
-    myselfChar.Attributes.Attack = (battleSetup.myselfAttack or 0) + (myselfPetId > 0 and (battleSetup.myselfPetBonusAttack or 0) or 0)
-    myselfChar.Attributes.Defense = (battleSetup.myselfDefense or 0) + (myselfPetId > 0 and (battleSetup.myselfPetBonusDefense or 0) or 0)
-    myselfChar.Attributes.MaxHp = (battleSetup.myselfMaxHp or 0) + (myselfPetId > 0 and (battleSetup.myselfPetBonusMaxHp or 0) or 0)
+    myselfChar.Attributes.Attack = (battleSetup.myselfAttack or 0) + (hasMyselfPet and (battleSetup.myselfPetBonusAttack or 0) or 0)
+    myselfChar.Attributes.Defense = (battleSetup.myselfDefense or 0) + (hasMyselfPet and (battleSetup.myselfPetBonusDefense or 0) or 0)
+    myselfChar.Attributes.MaxHp = (battleSetup.myselfMaxHp or 0) + (hasMyselfPet and (battleSetup.myselfPetBonusMaxHp or 0) or 0)
     myselfChar.Attributes.Speed = battleSetup.myselfSpeed or 0
     myselfChar.Attributes.FinalBonus = battleSetup.myselfFinalBonus or 0
     myselfChar.Attributes.FinalReduction = battleSetup.myselfFinalReduction or 0
@@ -514,33 +567,37 @@ function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     myselfChar.Attributes.Stun = battleSetup.myselfStun or 0
     myselfChar.Attributes.LifeSteal = battleSetup.myselfLifeSteal or 0
     myselfChar.Attributes.CritDamageBonus = battleSetup.myselfCritDamageBonus or 0
-    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Skill.Normal.Default")
-    AddUniqueSkillTag(myselfChar.BattleSkillTags, battleSetup.myselfActiveSkillTag or "Battle.Skill.Active.ZhanXian")
-    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Action.Counter")
-    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Action.Death")
+
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, battleSetup.myselfNormalTrickTag or "Battle.Trick.Normal.Default")
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, battleSetup.myselfActiveTrickTag or "Battle.Trick.Active.ZhanXian")
+    for _, occTag in ipairs(battleSetup.myselfOccultismTags or {}) do
+        AddUniqueSkillTag(myselfChar.BattleSkillTags, occTag)
+    end
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Trick.Counter.Default")
+    AddUniqueSkillTag(myselfChar.BattleSkillTags, "Battle.Trick.Death.Default")
     battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Myself, "Battle.Unit.Myself.Character", myselfChar)
 
-    if myselfPetId > 0 then
+    if hasMyselfPet then
         local myselfPet = UE.FBattleUnitData()
         myselfPet.UnitName = battleSetup.myselfPetName or "灵宠"
-        myselfPet.SpineTag = MakeGameplayTag(battleSetup.myselfPetTag or "Unit.Spine.Pet.Fly")
+        myselfPet.SpineTag = MakeGameplayTag(battleSetup.myselfPetSpineTag or "Unit.Spine.Pet")
         myselfPet.VisualScale = 1.0
         myselfPet.Attributes.Attack = 0.0
         myselfPet.Attributes.Defense = 0.0
         myselfPet.Attributes.MaxHp = 1.0
         myselfPet.Attributes.Speed = 0.0
-        local petSkillTag = battleSetup.myselfPetActiveSkillTag
-        if not petSkillTag or petSkillTag == "" then
-            petSkillTag = "Battle.Skill.Pet.Default"
+        local petTrickTag = battleSetup.myselfPetActiveTrickTag
+        if not petTrickTag or petTrickTag == "" then
+            petTrickTag = "Battle.Trick.Pet.Default"
         end
-        AddUniqueSkillTag(myselfPet.BattleSkillTags, petSkillTag)
+        AddUniqueSkillTag(myselfPet.BattleSkillTags, petTrickTag)
         battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Myself, "Battle.Unit.Myself.Pet", myselfPet)
     end
 
-    --2) 敌方主角与可选伴生灵宠
+    -- 2) 敌方主角与可选伴生灵宠
     local enemyChar = UE.FBattleUnitData()
     enemyChar.UnitName = battleSetup.enemyName or ""
-    enemyChar.SpineTag = MakeGameplayTag(battleSetup.enemyCharTag or "Unit.Spine.Character.Enemy")
+    enemyChar.SpineTag = MakeGameplayTag(battleSetup.enemyCharSpineTag or "Unit.Spine.Character.Enemy")
     enemyChar.VisualScale = (battleSetup.enemyEntry and battleSetup.enemyEntry.VisualScale) or 1.0
     enemyChar.Attributes.Attack = battleSetup.enemyAttack or 0
     enemyChar.Attributes.Defense = battleSetup.enemyDefense or 0
@@ -561,34 +618,33 @@ function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     enemyChar.Attributes.AntiStun = battleSetup.enemyAntiStun or 0
     enemyChar.Attributes.AntiLifeSteal = battleSetup.enemyAntiLifeSteal or 0
 
-    local enemyNormalTag = battleSetup.enemyNormalAttackSkillTag
+    local enemyNormalTag = battleSetup.enemyNormalTrickTag
     if not enemyNormalTag or enemyNormalTag == "" then
-        enemyNormalTag = "Battle.Skill.Normal.Default"
+        enemyNormalTag = "Battle.Trick.Normal.Default"
     end
     AddUniqueSkillTag(enemyChar.BattleSkillTags, enemyNormalTag)
-    AddUniqueSkillTag(enemyChar.BattleSkillTags, battleSetup.enemyActiveSkillTag)
-    for _, tagName in ipairs(ParseTextList(battleSetup.enemyPassiveSkillTags)) do
-        AddUniqueSkillTag(enemyChar.BattleSkillTags, tagName)
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, battleSetup.enemyActiveTrickTag)
+    for _, occTag in ipairs(battleSetup.enemyOccultismTags or {}) do
+        AddUniqueSkillTag(enemyChar.BattleSkillTags, occTag)
     end
-    AddUniqueSkillTag(enemyChar.BattleSkillTags, "Battle.Action.Counter")
-    AddUniqueSkillTag(enemyChar.BattleSkillTags, "Battle.Action.Death")
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, "Battle.Trick.Counter.Default")
+    AddUniqueSkillTag(enemyChar.BattleSkillTags, "Battle.Trick.Death.Default")
     battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Character", enemyChar)
 
-    local enemyPetId = battleSetup.enemyPetId or 0
-    if enemyPetId > 0 then
+    if battleSetup.enemyPetTag and battleSetup.enemyPetTag ~= "" then
         local enemyPet = UE.FBattleUnitData()
         enemyPet.UnitName = battleSetup.enemyPetName or "敌方灵宠"
-        enemyPet.SpineTag = MakeGameplayTag(battleSetup.enemyPetTag or "Unit.Spine.Pet.Fly")
+        enemyPet.SpineTag = MakeGameplayTag(battleSetup.enemyPetSpineTag or "Unit.Spine.Pet")
         enemyPet.VisualScale = 1.0
         enemyPet.Attributes.Attack = 0.0
         enemyPet.Attributes.Defense = 0.0
         enemyPet.Attributes.MaxHp = 1.0
         enemyPet.Attributes.Speed = 0.0
-        local enemyPetSkillTag = battleSetup.enemyPetActiveSkillTag
-        if not enemyPetSkillTag or enemyPetSkillTag == "" then
-            enemyPetSkillTag = "Battle.Skill.Pet.Default"
+        local enemyPetTrickTag = battleSetup.enemyPetActiveTrickTag
+        if not enemyPetTrickTag or enemyPetTrickTag == "" then
+            enemyPetTrickTag = "Battle.Trick.Pet.Default"
         end
-        AddUniqueSkillTag(enemyPet.BattleSkillTags, enemyPetSkillTag)
+        AddUniqueSkillTag(enemyPet.BattleSkillTags, enemyPetTrickTag)
         battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Pet", enemyPet)
     end
     return true

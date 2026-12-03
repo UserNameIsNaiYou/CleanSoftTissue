@@ -193,15 +193,17 @@ local function ShowPopupOnSide(sideKey, text)
 end
 
 local function FormatActionLabel(actionTagStr)
-    if string.find(actionTagStr, "ZhanXian", 1, true) then
-        return "斩仙剑诀"
-    elseif string.find(actionTagStr, "Battle.Skill.Active", 1, true) then
+    local displayName = Data.GetTrickDisplayName(actionTagStr)
+    if displayName and displayName ~= "" then
+        return displayName
+    end
+    if string.find(actionTagStr, "Battle.Trick.Active", 1, true) then
         return "绝技"
-    elseif string.find(actionTagStr, "Battle.Action.Counter", 1, true) then
+    elseif string.find(actionTagStr, "Battle.Trick.Counter", 1, true) then
         return "反击"
-    elseif string.find(actionTagStr, "Battle.Skill.Pet", 1, true) then
+    elseif string.find(actionTagStr, "Battle.Trick.Pet", 1, true) then
         return "灵宠协战"
-    elseif string.find(actionTagStr, "Battle.Action.Death", 1, true) then
+    elseif string.find(actionTagStr, "Battle.Trick.Death", 1, true) then
         return "身陨"
     end
     return "普攻"

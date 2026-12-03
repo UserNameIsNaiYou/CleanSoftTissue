@@ -863,13 +863,11 @@ namespace
 
 		MakeButton(Tree, PrepRight, TEXT("Btn_PrepTab_pets"), TEXT("选灵宠"), Vec2(40.0f, 36.0f), Vec2(180.0f, 56.0f), 3, SkinGhostLight, 18);
 		MakeButton(Tree, PrepRight, TEXT("Btn_PrepTab_enemies"), TEXT("择强敌"), Vec2(236.0f, 36.0f), Vec2(180.0f, 56.0f), 3, SkinGhostLight, 18);
-		UButton* HiddenTechTab = MakeButton(Tree, PrepRight, TEXT("Btn_PrepTab_techniques"), TEXT("选功法"), Vec2(432.0f, 36.0f), Vec2(180.0f, 56.0f), 3, SkinGhostLight, 18);
-		HiddenTechTab->SetVisibility(ESlateVisibility::Collapsed);
-		UButton* HiddenOccTab = MakeButton(Tree, PrepRight, TEXT("Btn_PrepTab_occultisms"), TEXT("选精怪"), Vec2(628.0f, 36.0f), Vec2(180.0f, 56.0f), 3, SkinGhostLight, 18);
-		HiddenOccTab->SetVisibility(ESlateVisibility::Collapsed);
+		MakeButton(Tree, PrepRight, TEXT("Btn_PrepTab_techniques"), TEXT("选招式"), Vec2(432.0f, 36.0f), Vec2(180.0f, 56.0f), 3, SkinGhostLight, 18);
+		MakeButton(Tree, PrepRight, TEXT("Btn_PrepTab_occultisms"), TEXT("选秘术"), Vec2(628.0f, 36.0f), Vec2(180.0f, 56.0f), 3, SkinGhostLight, 18);
 
-		MakeText(Tree, PrepRight, TEXT("Txt_PrepPoolHint"), TEXT("点击卡片实时更新左侧阵容与进战参数"), 14, ColorQinglu,
-			Vec2(540.0f, 48.0f), Vec2(620.0f, 36.0f), 2, ETextJustify::Right);
+		MakeText(Tree, PrepRight, TEXT("Txt_PrepPoolHint"), TEXT("点选装配(秘术可多选)"), 14, ColorQinglu,
+			Vec2(820.0f, 48.0f), Vec2(340.0f, 36.0f), 2, ETextJustify::Right);
 
 		UScrollBox* PrepScroll = CreateTreeWidget<UScrollBox>(Tree, TEXT("Scroll_PrepPool"));
 		AddToCanvas(PrepRight, PrepScroll, Vec2(40.0f, 126.0f), Vec2(1128.0f, 1064.0f), 3);
