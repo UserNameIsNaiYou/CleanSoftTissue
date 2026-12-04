@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灵宠论剑界面候选稿对比台</title>
+<meta name="description" content="CleanSoftTissue 灵宠论剑界面四版候选稿对比台：宋院宣卷青绿、敦煌岩彩泥金、圆相禅意留白、青岚 Bento 圆角。">
+<style>
+:root {
+  --bg: #F4F2EC;
+  --card: #FFFFFF;
+  --line: #E6E4DC;
+  --ink: #1B2420;
+  --ink-2: #5C6762;
+  --ink-3: #8B9791;
+  --green: #2C6B57;
+  --green-light: #E7F1EC;
+  --vermilion: #C4543E;
+  --font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-num: "DIN Alternate", "Bahnschrift", "PingFang SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  min-height: 100%;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 2px; }
+
+.wrap { max-width: 1680px; margin: 0 auto; padding: 40px 40px 72px; }
+
+header { padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 34px; line-height: 1.2; font-weight: 700; }
+.lede { margin-top: 10px; font-size: 16px; line-height: 1.6; color: var(--ink-2); max-width: 62em; }
+
+.rules { margin-top: 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.rule { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+.rule h2 { font-size: 14px; font-weight: 700; color: var(--green); }
+.rule p { margin-top: 6px; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+
+.picker { margin-top: 36px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.picker-label { font-size: 13px; color: var(--ink-3); margin-right: 6px; }
+.pick {
+  padding: 9px 20px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.pick:hover { border-color: var(--green); color: var(--green); }
+.pick.is-on { background: var(--green); border-color: var(--green); color: #FFFFFF; }
+
+.stage { margin-top: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+.stage-bar { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.stage-bar a { font-size: 13px; color: var(--green); text-decoration: none; }
+.stage-bar a:hover { text-decoration: underline; }
+.stage-bar span { font-size: 13px; color: var(--ink-3); margin-left: auto; }
+.frame-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--bg); }
+.frame-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+.cards { margin-top: 40px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.cand { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+.cand-key { font-family: var(--font-num); font-size: 13px; color: var(--ink-3); }
+.cand h3 { font-size: 22px; font-weight: 700; }
+.cand p { font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.cand dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; }
+.cand dt { color: var(--ink-3); }
+.cand dd { color: var(--ink); }
+.cand a { margin-top: auto; align-self: flex-start; font-size: 13px; color: var(--green); text-decoration: none; }
+.cand a:hover { text-decoration: underline; }
+
+.notes { margin-top: 40px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px 30px; }
+.notes h2 { font-size: 18px; font-weight: 700; }
+.notes ul { margin-top: 12px; padding-left: 20px; }
+.notes li { font-size: 14px; line-height: 1.75; color: var(--ink-2); }
+
+@media (max-width: 1200px) {
+  .rules, .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 24px 18px 48px; }
+  .rules, .cards { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 26px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>灵宠论剑界面候选稿对比台</h1>
+  <p class="lede">四版候选稿共用同一套真实数据与交互，差别在视觉材质与版式骨架。请挑一版作为定稿方向，或指定「A 的材质 + C 的留白」这类组合。</p>
+
+  <div class="rules">
+    <div class="rule">
+      <h2>队伍形态</h2>
+      <p>1 主角 + 1 灵宠 + 1 招式 + 多门秘术，1v1 对战。</p>
+    </div>
+    <div class="rule">
+      <h2>商店</h2>
+      <p>5 货位完全随机（灵宠／招式／秘术／丹药），每回合 10 金不累计，刷新 1 金且首刷免费，可冻结。</p>
+    </div>
+    <div class="rule">
+      <h2>三个模式</h2>
+      <p>单机 10 胜通关、随机匹配（服务端按胜场匹配并结算，客户端完整重放）、双人 1v1 房间码。</p>
+    </div>
+    <div class="rule">
+      <h2>测试玩法</h2>
+      <p>现有配装台与战斗 HUD 保留为「演武测试」入口，不进正式对局流程。</p>
+    </div>
+  </div>
+</header>
+
+<div class="picker">
+  <span class="picker-label">预览候选稿</span>
+  <button type="button" class="pick is-on" data-src="v3-a-songscroll.html" data-name="A 宋院宣卷青绿">A 宋院宣卷青绿</button>
+  <button type="button" class="pick" data-src="v3-b-dunhuang.html" data-name="B 敦煌岩彩泥金">B 敦煌岩彩泥金</button>
+  <button type="button" class="pick" data-src="v3-c-enso.html" data-name="C 圆相禅意留白">C 圆相禅意留白</button>
+  <button type="button" class="pick" data-src="v3-d-bento.html" data-name="D 青岚 Bento 圆角">D 青岚 Bento 圆角</button>
+</div>
+
+<div class="stage">
+  <div class="stage-bar">
+    <a id="openLink" href="v3-a-songscroll.html" target="_blank" rel="noopener">在新窗口打开</a>
+    <span id="stageName">A 宋院宣卷青绿</span>
+  </div>
+  <div class="frame-box">
+    <iframe id="frame" src="v3-a-songscroll.html" title="候选稿预览"></iframe>
+  </div>
+</div>
+
+<div class="cards">
+  <div class="cand">
+    <span class="cand-key">候选稿 A</span>
+    <h3>宋院宣卷青绿</h3>
+    <p>直接复用现有 28 张 UI 贴图：直角纸卡、卷轴面板、朱砂印章、八角月洞窗。</p>
+    <dl>
+      <dt>骨架</dt><dd>顶部资源条 + 左侧演武窗 + 右侧装备栏 + 底部通栏商店</dd>
+      <dt>落地成本</dt><dd>最低，贴图与烤制 UI 风格现成</dd>
+      <dt>气质</dt><dd>宋画卷轴，克制</dd>
+    </dl>
+    <a href="v3-a-songscroll.html" target="_blank" rel="noopener">打开 A</a>
+  </div>
+  <div class="cand">
+    <span class="cand-key">候选稿 B</span>
+    <h3>敦煌岩彩泥金</h3>
+    <p>矿物重彩块面 + 泥金双线描边，品质分级用金线与色带表达。</p>
+    <dl>
+      <dt>骨架</dt><dd>左侧牌坊导航 + 中轴藻井圆轮舞台 + 底部通栏商店</dd>
+      <dt>落地成本</dt><dd>中，需补牌坊与藻井贴图</dd>
+      <dt>气质</dt><dd>壁画重彩，浓烈</dd>
+    </dl>
+    <a href="v3-b-dunhuang.html" target="_blank" rel="noopener">打开 B</a>
+  </div>
+  <div class="cand">
+    <span class="cand-key">候选稿 C</span>
+    <h3>圆相禅意留白</h3>
+    <p>面板几乎消失，靠留白与极细线分组；圆相是唯一的大体量。</p>
+    <dl>
+      <dt>骨架</dt><dd>左侧文字导航 + 右侧圆相舞台 + 商店退成一行无框长卷</dd>
+      <dt>落地成本</dt><dd>中低，现有 enso 贴图可用</dd>
+      <dt>气质</dt><dd>禅意留白，安静</dd>
+    </dl>
+    <a href="v3-c-enso.html" target="_blank" rel="noopener">打开 C</a>
+  </div>
+  <div class="cand">
+    <span class="cand-key">候选稿 D</span>
+    <h3>青岚 Bento 圆角</h3>
+    <p>圆角白卡分格承载全部信息，朱砂只给结束回合与胜场。</p>
+    <dl>
+      <dt>骨架</dt><dd>顶部胶囊资源条 + 左中装备卡 + 右侧 3 列商店卡</dd>
+      <dt>落地成本</dt><dd>高，需重做大部分 UI 贴图为圆角</dd>
+      <dt>气质</dt><dd>现代清爽，信息密度最高</dd>
+    </dl>
+    <a href="v3-d-bento.html" target="_blank" rel="noopener">打开 D</a>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>四版共同遵守的约定</h2>
+  <ul>
+    <li>画布 1920×1080 等比缩放，对应项目 2560×1440 基准（倍率 4/3）。</li>
+    <li>灵宠、招式、秘术名称与数值全部取自 <code>Game/Config/Csv/DT_Pet_Import.csv</code>、<code>DT_Trick_Import.csv</code>、<code>DT_Occultism_Import.csv</code>，未编造数值。</li>
+    <li>丹药为设计占位：项目当前没有对应配置表，数值随阶数放大。</li>
+    <li>战斗演示为固定脚本，只用于校验版面与信息层级，不接真实结算。</li>
+    <li>敌方形象复用主角帧并水平翻转：<code>Art/icons/monsters/</code> 目录当前不存在，<code>idle1</code> 首帧为空白帧。</li>
+    <li>全部为浅色调，无暗色方案。</li>
+  </ul>
+</div>
+
+</div>
+
+<script>
+(function () {
+	'use strict';
+	var frame = document.getElementById('frame');
+	var link = document.getElementById('openLink');
+	var name = document.getElementById('stageName');
+	var picks = document.querySelectorAll('.pick');
+	for (var i = 0; i < picks.length; i++) {
+		picks[i].addEventListener('click', function () {
+			var src = this.getAttribute('data-src');
+			frame.src = src;
+			link.href = src;
+			name.textContent = this.getAttribute('data-name');
+			for (var j = 0; j < picks.length; j++) { picks[j].classList.toggle('is-on', picks[j] === this); }
+		});
+	}
+}());
+</script>
+</body>
+</html>

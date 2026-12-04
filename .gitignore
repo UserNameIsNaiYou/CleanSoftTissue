@@ -44,6 +44,14 @@ Game/pipeline/out/
 # ---- XDDQ 参考资料数据（2.9GB，仅本地查阅，不入库） ----
 XDDQ/
 
+# ---- Super Auto Pets 逆向资料库（769MB，仅本地查阅，不入库） ----
+# 入库部分：SuperPetsAuto/README.md 与 SuperPetsAuto/Reversing/reports/ 下的分析报告
+# 排除部分：商业游戏本体副本与全量反编译产物（第三方版权内容，不做公开再分发）
+SuperPetsAuto/Game/
+SuperPetsAuto/Reversing/dump/
+# 排除部分：Il2CppDumper 第三方二进制与源码副本，以及硬编码本机盘符路径的一次性脚本
+SuperPetsAuto/Reversing/tools/
+
 # ---- WorkBuddy 调试日志与临时文件（含 734MB 的 run_verify 系列） ----
 .workbuddy/build-logs/
 .workbuddy/tmp*
