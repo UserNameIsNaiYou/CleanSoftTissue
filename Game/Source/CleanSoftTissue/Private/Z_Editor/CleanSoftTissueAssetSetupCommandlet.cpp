@@ -26,7 +26,6 @@
 #include "GameFramework/WorldSettings.h"
 #include "Factories/BlueprintFactory.h"
 #include "Factories/DataAssetFactory.h"
-#include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
 #include "Gameplay/Battle/CleanSoftTissueScenarioBattle.h"
 #include "Gameplay/Default/CleanSoftTissueScenarioDefault.h"
 #include "GameplayTagContainer.h"

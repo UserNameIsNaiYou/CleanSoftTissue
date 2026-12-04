@@ -72,6 +72,55 @@ void UCleanSoftTissueUISubsystem::ShowUI(FName KeyName)
 	}
 }
 
+//按原生UUserWidget类创建并显示UI
+UUserWidget* UCleanSoftTissueUISubsystem::ShowNativeUI(FName KeyName, TSubclassOf<UUserWidget> WidgetClass, int32 ZOrder)
+{
+	if (KeyName.IsNone() || !WidgetClass)
+	{
+		print(UI, Warning, TEXT("UCleanSoftTissueUISubsystem::ShowNativeUI invalid key or class"));
+		return nullptr;
+	}
+
+	UUserWidget* Inst = GetWidget(KeyName);
+	const bool bCreated = (Inst == nullptr);
+	if (!Inst)
+	{
+		UWorld* World = GetWorld();
+		if (!World)
+		{
+			print(UI, Warning, TEXT("UCleanSoftTissueUISubsystem::ShowNativeUI no world key=%s"), *KeyName.ToString());
+			return nullptr;
+		}
+		Inst = CreateWidget<UUserWidget>(World, WidgetClass);
+		if (!Inst)
+		{
+			print(UI, Error, TEXT("UCleanSoftTissueUISubsystem::ShowNativeUI create failed key=%s"), *KeyName.ToString());
+			return nullptr;
+		}
+	}
+
+	FCurrentEnabledUI& View = CurrentEnabledUI.FindOrAdd(KeyName);
+	View.Widget = Inst;
+	View.ZOrder = ZOrder;
+
+	if (!Inst->IsInViewport())
+	{
+		Inst->AddToViewport(ZOrder);
+	}
+	else
+	{
+		Inst->RemoveFromParent();
+		Inst->AddToViewport(ZOrder);
+	}
+
+	if (bCreated)
+	{
+		print(UI, Display, TEXT("UCleanSoftTissueUISubsystem::ShowNativeUI created key=%s zorder=%d class=%s"),
+			*KeyName.ToString(), ZOrder, *Inst->GetClass()->GetName());
+	}
+	return Inst;
+}
+
 void UCleanSoftTissueUISubsystem::HideUI(FName KeyName)
 {
 	UUserWidget* W = GetWidget(KeyName);

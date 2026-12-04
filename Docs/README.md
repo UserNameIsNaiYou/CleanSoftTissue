@@ -9,10 +9,7 @@
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
 | `AGENTS.md` | AI | 生效 | 全库共享底层 AI 规则: 技术栈, 硬规则, 权限门, 书写规范, 多机同步 |
-| `.agents/rules/delegate-to-codebuddy.md` | Antigravity | 生效 | Antigravity 侧单向派单给 CodeBuddy 的轻量规则 |
 | `.agents/skills/grill-with-docs/SKILL.md` | Antigravity | 生效 | 定制版拷问与文档沉淀技能 |
-| `.codebuddy/rules/headless-delegation.md` | CodeBuddy | 生效 | CodeBuddy 无头执行与收工回报约定 |
-| `Tools/Invoke-CodeBuddy.ps1` | 人 + AI | 生效 | 反重力到 CodeBuddy 的轻量 CLI 派单器 (短任务 stdin, 长任务后台) |
 | `Docs/README.md` | 人 + AI | 生效 | 本索引 |
 | `Docs/GLOSSARY.md` | 人 + AI | 生效 | 全局领域术语表: 玩法与架构单一词汇真源, 不写实现 |
 | `Docs/Repo/RepoGovernance.md` | 人 + AI | 生效 | 文件治理总纲: 四分类, 白名单规则, 跨机规则, 执行顺序, 验收标准 |
@@ -40,10 +37,11 @@
 | `Docs/Decisions/ADR_0001_单层Game包裹UE工程.md` | 人 + AI | 已定 | 消除重复子层, 仓库根放 `Docs/` 与 `Tools/`, UE 工程本体统一收拢到单层 `Game/` |
 | `Docs/Decisions/ADR_0002_引擎固定别名.md` | 人 + AI | 已定 | `EngineAssociation` 固定为别名 `CSTEngine58`, 每机注册 |
 | `Docs/Decisions/ADR_0003_AI过程产物不入库.md` | 人 + AI | 已定 | 过程产物移出版本控制, 仅白名单放行三处声明式配置与 `Docs/` 定稿文档 |
-| `Docs/Decisions/ADR_0004_战斗实时演算与原子效果降熵架构.md` | 人 + AI | 已定 | 单路径实时步进演算, 保留速度路程队列, 不可选中伴生灵宠, 原子效果原语+3通用GE回合制Buff/DoT, 四表正交归一 |
-| `Docs/Decisions/ADR_0005_战斗组件瘦身与全GA数据Lua混合架构.md` | 人 + AI | 已定 | 双属性集分层, BattleComponent 极简 4 成员, 全局单份 SkillSubsystem + 独立 BuffComponent, 全能力统一入池与 GA 自入队 (满能大招立即插队), 单表 DT_Skill + BattleGA 基类 UnLua 轻桥 |
-| `Docs/Decisions/ADR_0006_战斗UI三轨GAS解耦与表现回传.md` | 人 + AI | 已定 (2026-12-01 修订) | 放弃单一 Feedback 聚合结构体: 属性变更经通用 ASC 转发, 状态 Tag 由 HUD 直读计数, 瞬态表现改由 BattleComponent 的 OnBattleFeedback 广播 |
-| `Docs/Decisions/ADR_0007_ASC内聚回合制GE并退役Buff组件.md` | 人 + AI | 已定 | 不改引擎源码, 不新建 GE 组件, 直接在通用 ASC 内聚回合制 GE (FGameplayTag 时机驱动) 并退役删除 405 行 BattleBuffComponent |
+| `Docs/Decisions/ADR_0004_战斗实时演算与原子效果降熵架构.md` | 人 + AI | 已演进（`ADR_0008`） | 保留速度队列、伴生灵宠、原子原语与平滑防御公式；单机实时演算已被`ADR_0008`服务端战报演出管线取代 |
+| `Docs/Decisions/ADR_0005_战斗组件瘦身与全GA数据Lua混合架构.md` | 人 + AI | 已演进（`ADR_0008`） | 双属性集分层概念留作参考；客户端战斗GA与UnLua技能钩子将在`ADR_0008` M1收口退役 |
+| `Docs/Decisions/ADR_0006_战斗UI三轨GAS解耦与表现回传.md` | 人 + AI | 已演进（`ADR_0008`） | 战斗HUD由直绑GAS演进为订阅战报播放器状态与反馈事件 |
+| `Docs/Decisions/ADR_0007_ASC内聚回合制GE并退役Buff组件.md` | 人 + AI | 已演进（`ADR_0008`） | 回合制Buff/DoT离散时机语义迁移至Go服务端战斗核，客户端不再承载战斗GE |
+| `Docs/Decisions/ADR_0008_轻联网三玩法与服务端战报演出架构.md` | 人 + AI | 已定 | 同仓库`Server/`（Go + SQLite）轻服务端、全程轻联网三玩法（单机AI/异步真人幽灵随机匹配/房间码双人1v1）+演武测试、唯一战报演出管线并退役客户端实时GAS、统一`ShopTier`商店与预留Steam登录 |
 
 ## 5. 架构看板与规则工作台
 
@@ -64,12 +62,14 @@
 
 ## 6. 方案与拷问定稿 (`Docs/grill-me/`)
 
-> 存放 `grill-with-docs` 产出的定稿设计方案 (只放定稿结论, 不放聊天过程). 其中协同机制方案是 `.agents/rules/`, `.codebuddy/rules/` 与 `Tools/Invoke-CodeBuddy.ps1` 的落位依据.
+> 存放 `grill-with-docs` 产出的定稿设计方案（只放定稿结论，不放聊天过程）。
 
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
-| `Docs/grill-me/Plan_AntigravityToCodeBuddyDelegation.md` | 人 + AI | 生效 | Antigravity 单向派单 CodeBuddy 与 `grill-with-docs` 协同定稿方案 |
-| `Docs/grill-me/Plan_BattleFinalArchitecture.md` | 人 + AI | 生效 | 战斗最终定稿架构: 无多余中间组件, 全 GA 自主入队, ASC 内聚回合制 GE + GAS 三轨 UI 直绑, 详细到每个 C++ 类与 Lua 脚本 |
+| `Docs/grill-me/Plan_AntigravityToCodeBuddyDelegation.md` | 人 + AI | 已废弃 | 早期 Antigravity 单向派单 CodeBuddy 协同方案（已取消派单机制，规则与脚本已移除） |
+| `Docs/grill-me/Plan_OnlineSAPArchitecture.md` | 人 + AI | 生效 | 轻联网三玩法与服务端战报演出架构总蓝图：Go + SQLite服务端、HTTP/WS协议、战报剧本结构、统一`ShopTier`商店、客户端减法清单与M0~M5分期施工路线 |
+| `Docs/grill-me/Plan_M0M1_ServerAndReplayExecution.md` | 人 + AI | 已完成 | M0 + M1 直接执行施工清单：共享CSV配置源、Go权威战斗服务端、UE纯战报演出管线、演武测试切换与客户端旧GAS退役 |
+| `Docs/grill-me/Plan_BattleFinalArchitecture.md` | 人 + AI | 历史方案 | 早期单机实时GAS战斗定稿架构（已由`Plan_OnlineSAPArchitecture.md`与`ADR_0008`取代） |
 | `Docs/grill-me/Plan_M1M2_BattlePlayableClosure.md` | 人 + AI | 历史方案 | M1~M2 早期闭环方案 (已并入并由 `Plan_BattleFinalArchitecture.md` 取代) |
 | `Docs/grill-me/Plan_BattleComponentAndGASRefactor.md` | 人 + AI | 生效 | BattleComponent 瘦身, 双属性集分层, 全 GA 自主入队与单表 DT_Skill + UnLua 轻桥混合重构方案 |
 | `Docs/grill-me/Plan_BattleSystemArchitectureRefactor.md` | 人 + AI | 进行中 | 战斗系统架构降熵, 单机实时演算, 2v1/2v2 伴生灵宠, 四表归一与分期实施蓝图 |

@@ -1,5 +1,5 @@
 --WBP_BattleHUD.lua - Hallmark v2.0宋院宣卷 + 顶栏三联流觞卷实战演武HUD
---职责：订阅BattleFlowComponent事件，ASC属性变更委托与战斗组件表现反馈驱动HUD与战报
+--职责：订阅BattlePlaybackComponent战报演出委托，驱动血条、状态、飘字、战报与暂停倍速跳过
 local M = UnLua.Class()
 local UI = require "common.ui"
 local Data = require "common.data"
@@ -18,8 +18,6 @@ local function MakeDefaultSide(name, atk, def, maxHp, spd)
         TargetPct = 1.0,
         TrailPct = 1.0,
         States = {},
-        Asc = nil,
-        BattleComp = nil,
     }
 end
 
@@ -27,11 +25,13 @@ local S = {
     bBound = false,
     bLogVisible = false,
     bPlaying = false,
+    bPaused = false,
 
     CurrentRound = 1,
     MaxRound = 30,
     TrailDelayTimer = 0,
     DmgTimer = 0,
+    PlaybackSpeed = 1,
 
     QAllyTargetProg = 0.88,
     QAllyVisProg = 0.88,
@@ -52,25 +52,63 @@ local function Clamp01(v)
     return v
 end
 
-local function MakeGameplayTag(name)
-    local tag = UE.FGameplayTag()
-    if name and name ~= "" then
-        tag.TagName = name
-    end
-    return tag
-end
-
 local function SafeRemoveDelegate(delegate, obj, fn)
     if delegate and obj and fn then
         pcall(function() delegate:Remove(obj, fn) end)
     end
 end
 
---HUD状态行关心的GAS状态Tag，仅在布尔翻转时刷新文本
-local StateTags = {
-    Stunned = MakeGameplayTag("Battle.State.Stunned"),
-    Burn = MakeGameplayTag("Battle.State.Burn"),
-}
+--按单位身份标签解析所属界面侧，灵宠快照不参与主角面板
+local function ResolveSideKey(unitTagStr)
+    if not unitTagStr or unitTagStr == "" then
+        return nil
+    end
+    if string.find(unitTagStr, ".Pet", 1, true) then
+        return nil
+    end
+    if string.find(unitTagStr, "Battle.Unit.Myself", 1, true) then
+        return "ally"
+    end
+    if string.find(unitTagStr, "Battle.Unit.Enemy", 1, true) then
+        return "foe"
+    end
+    return nil
+end
+
+--枚举比较兼容数值与枚举对象两种形态
+local function IsSameEnum(left, right)
+    if left == right then
+        return true
+    end
+    local leftNumber = tonumber(left)
+    local rightNumber = tonumber(right)
+    return leftNumber ~= nil and rightNumber ~= nil and leftNumber == rightNumber
+end
+
+local function IsMyselfTeam(team)
+    return IsSameEnum(team, UE.EBattleTeam.Myself)
+end
+
+local function CollectNameArray(nameArray)
+    local result = {}
+    if not nameArray then
+        return result
+    end
+    local total = nameArray:Length()
+    for i = 1, total do
+        result[#result + 1] = tostring(nameArray:Get(i))
+    end
+    return result
+end
+
+local function HasFlag(flags, flagName)
+    for _, flag in ipairs(flags) do
+        if flag == flagName then
+            return true
+        end
+    end
+    return false
+end
 
 local function RefreshBattleLogs()
     local notices = UI.GetRecentNotices(8)
@@ -172,32 +210,15 @@ local function RefreshSideTagLine(sideKey)
         local bIsBoss = S.Setup and S.Setup.enemyEntry and S.Setup.enemyEntry.bIsBoss
         badges[#badges + 1] = bIsBoss and "[五品妖王]" or "[山海妖兽]"
     end
-    if side.States.Burn then
+    if HasFlag(side.States or {}, "Battle.State.Burn") then
         badges[#badges + 1] = "[灼烧]"
     end
-    if side.States.Stunned then
+    if HasFlag(side.States or {}, "Battle.State.Stunned") then
         badges[#badges + 1] = "[眩晕]"
     end
 
     local stateWidget = (sideKey == "ally") and Refs.HeroStateBadges or Refs.FoeStateBadges
     UI.SetText(stateWidget, table.concat(badges, " "))
-end
-
---按名直读ASC的Tag计数，仅在眩晕/灼烧状态翻转时刷新状态行
-local function SyncSideStateTags(sideKey)
-    local side = S.Sides[sideKey]
-    local asc = side and side.Asc or nil
-    if not asc then return end
-
-    local stunned = asc:GetGameplayTagCount(StateTags.Stunned) > 0
-    local burn = asc:GetGameplayTagCount(StateTags.Burn) > 0
-    if side.States.Stunned == stunned and side.States.Burn == burn then
-        return
-    end
-
-    side.States.Stunned = stunned
-    side.States.Burn = burn
-    RefreshSideTagLine(sideKey)
 end
 
 local function ShowPopupOnSide(sideKey, text)
@@ -239,12 +260,33 @@ local function ResolveActionSeal(bMyselfAct, actionTagStr)
     return bMyselfAct and "剑击" or "敌击"
 end
 
+local function GetBattleScenario(self)
+    return UI.ActiveScenario(self)
+end
+
+local function IsMatchScenario(self)
+    local battleScenario = GetBattleScenario(self)
+    return (battleScenario and battleScenario.IsMatchScenario and battleScenario:IsMatchScenario()) == true
+end
+
+local function GetMatchSubsystem(self)
+    return UE.UCleanSoftTissueMatchSubsystem.Get(self)
+end
+
+local function GetPlayback(self)
+    local battleScenario = GetBattleScenario(self)
+    if not (battleScenario and battleScenario.GetBattlePlaybackComponent) then
+        return nil
+    end
+    return battleScenario:GetBattlePlaybackComponent()
+end
+
 local function ApplyBattleSetupToScenario(self)
     Data.EnsureLoaded()
     local setup = UI.PendingBattleSetup or S.Setup or Data.BuildBattleSetup()
     S.Setup = setup
 
-    local battleScenario = UI.ActiveScenario(self)
+    local battleScenario = GetBattleScenario(self)
     if not battleScenario then
         return
     end
@@ -262,33 +304,51 @@ local function FindPendingUnitData(battleScenario, teamEnum, unitTagName)
     return nil
 end
 
+--按演出状态刷新底部控制栏，暂停/继续、倍速与跳过结算并排展示
+local function RefreshControlButtons()
+    local playing = S.bPlaying and true or false
+    UI.Show(Refs.BtnPause, playing)
+    UI.Show(Refs.BtnSp2, playing)
+    UI.Show(Refs.BtnEnd, playing)
+    UI.Show(Refs.BtnBackToPrep, not playing)
+    UI.SetText(Refs.TxtPauseBtn, S.bPaused and "继续" or "暂停")
+    UI.SetText(Refs.TxtEndBtn, "跳过结算")
+    UI.SetText(Refs.TxtSp2Btn, string.format("倍速 x%d", math.floor((S.PlaybackSpeed or 1) + 0.5)))
+end
+
 local function RefreshInitialHeader(self)
-    local battleScenario = UI.ActiveScenario(self)
-    local startData = battleScenario and battleScenario.GetStartBattleData and battleScenario:GetStartBattleData() or nil
+    local battleScenario = GetBattleScenario(self)
+    local bIsMatch = IsMatchScenario(self)
+    local matchSub = bIsMatch and GetMatchSubsystem(self) or nil
+    local matchModel = matchSub and matchSub:GetCurrentMatch() or nil
+    local buildModel = matchSub and matchSub:GetCurrentBuild() or nil
+
+    local startData = (not bIsMatch) and battleScenario and battleScenario.GetStartBattleData and battleScenario:GetStartBattleData() or nil
     local maxRound = (startData and startData.RoundCap and startData.RoundCap > 0) and startData.RoundCap or (S.Setup and S.Setup.roundCap or 30)
 
     S.CurrentRound = 1
     S.MaxRound = maxRound
     UI.SetText(Refs.RoundText, "01")
     UI.SetText(Refs.RoundCapText, string.format("/ %d", maxRound))
-    UI.SetText(Refs.StatusText, "蓄势待发")
+    UI.SetText(Refs.StatusText, bIsMatch and string.format("第%d关开战", matchModel and matchModel.CurrentTurn or 1) or "蓄势待发")
     UI.SetText(Refs.BannerSeal, "待战")
 
-    local allyName = (S.Setup and S.Setup.myselfName) or "无名剑修"
-    local foeName = (S.Setup and S.Setup.enemyName) or "敌方"
+    local allyName = (bIsMatch and buildModel and buildModel.HeroName ~= "" and buildModel.HeroName) or (S.Setup and S.Setup.myselfName) or "无名剑修"
+    local foeName = (bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid and buildModel.NextOpponent.DisplayName ~= "" and buildModel.NextOpponent.DisplayName)
+        or (S.Setup and S.Setup.enemyName) or "敌方"
     UI.SetText(Refs.SkillBannerText, string.format("%s / 蓄势待发", allyName))
 
-    local aAtk = S.Setup and S.Setup.myselfAttack or 2400
-    local aDef = S.Setup and S.Setup.myselfDefense or 860
-    local aHp = S.Setup and S.Setup.myselfMaxHp or 12000
-    local aSpd = S.Setup and S.Setup.myselfSpeed or 320
-    local fAtk = S.Setup and S.Setup.enemyAttack or 1750
-    local fDef = S.Setup and S.Setup.enemyDefense or 680
-    local fHp = S.Setup and S.Setup.enemyMaxHp or 10500
-    local fSpd = S.Setup and S.Setup.enemySpeed or 260
+    local aAtk = (bIsMatch and buildModel) and buildModel.HeroAttack or (S.Setup and S.Setup.myselfAttack or 2400)
+    local aDef = (bIsMatch and buildModel) and buildModel.HeroDefense or (S.Setup and S.Setup.myselfDefense or 860)
+    local aHp = (bIsMatch and buildModel) and buildModel.HeroMaxHP or (S.Setup and S.Setup.myselfMaxHp or 12000)
+    local aSpd = (bIsMatch and buildModel) and buildModel.HeroSpeed or (S.Setup and S.Setup.myselfSpeed or 320)
+    local fAtk = (bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid) and buildModel.NextOpponent.Attack or (S.Setup and S.Setup.enemyAttack or 1750)
+    local fDef = (bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid) and buildModel.NextOpponent.Defense or (S.Setup and S.Setup.enemyDefense or 680)
+    local fHp = (bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid) and buildModel.NextOpponent.MaxHP or (S.Setup and S.Setup.enemyMaxHp or 10500)
+    local fSpd = (bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid) and buildModel.NextOpponent.Speed or (S.Setup and S.Setup.enemySpeed or 260)
 
-    local aData = FindPendingUnitData(battleScenario, UE.EBattleTeam.Myself, "Battle.Unit.Myself.Character")
-    local eData = FindPendingUnitData(battleScenario, UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Character")
+    local aData = (not bIsMatch) and FindPendingUnitData(battleScenario, UE.EBattleTeam.Myself, "Battle.Unit.Myself.Character") or nil
+    local eData = (not bIsMatch) and FindPendingUnitData(battleScenario, UE.EBattleTeam.Enemy, "Battle.Unit.Enemy.Character") or nil
     if aData then
         local nm = tostring(aData.UnitName or "")
         if nm ~= "" then allyName = nm end
@@ -326,26 +386,44 @@ local function RefreshInitialHeader(self)
     UI.SetAvatarPNG(Refs.HeroAvatar, Data.Hero.Portrait, "ui_ico_home")
     UI.SetAvatarPNG(Refs.QAllyAvatar, Data.Hero.Portrait, "ui_ico_home")
 
-    local enemyIcon = S.Setup and S.Setup.enemyIcon or ""
+    local enemyIcon = (bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid and buildModel.NextOpponent.IconPath)
+        or (S.Setup and S.Setup.enemyIcon or "")
     UI.SetAvatarPNG(Refs.FoeAvatar, enemyIcon, "ui_ico_battle")
     UI.SetAvatarPNG(Refs.QFoeAvatar, enemyIcon, "ui_ico_battle")
 
-    local hasAllyPet = (S.Setup and S.Setup.myselfPetIcon and S.Setup.myselfPetIcon ~= "")
+    local allyPetName = ""
+    local allyPetIcon = ""
+    if bIsMatch and buildModel and buildModel.bHasPet then
+        allyPetName = tostring(buildModel.Pet.DisplayName or "灵宠")
+        allyPetIcon = tostring(buildModel.Pet.IconPath or "")
+    elseif (not bIsMatch) and S.Setup and S.Setup.myselfPetIcon and S.Setup.myselfPetIcon ~= "" then
+        allyPetName = S.Setup.myselfPetName or "灵宠"
+        allyPetIcon = S.Setup.myselfPetIcon
+    end
+    local hasAllyPet = (allyPetName ~= "")
     UI.Show(Refs.AllyPetBadge, hasAllyPet)
     if hasAllyPet then
-        UI.SetAvatarPNG(Refs.HeroPetAvatar, S.Setup.myselfPetIcon, "ui_ico_home")
-        UI.SetText(Refs.HeroPetName, S.Setup.myselfPetName or "灵宠")
-        UI.SetText(Refs.HeroPetTag, "伴: " .. (S.Setup.myselfPetName or "灵宠"))
+        UI.SetAvatarPNG(Refs.HeroPetAvatar, allyPetIcon, "ui_ico_home")
+        UI.SetText(Refs.HeroPetName, allyPetName)
+        UI.SetText(Refs.HeroPetTag, "伴: " .. allyPetName)
     else
         UI.SetText(Refs.HeroPetTag, "独行")
     end
 
-    local hasFoePet = (S.Setup and S.Setup.enemyPetIcon and S.Setup.enemyPetIcon ~= "")
+    local foePetName = ""
+    local foePetIcon = ""
+    if bIsMatch and buildModel and buildModel.NextOpponent and buildModel.NextOpponent.bValid and tostring(buildModel.NextOpponent.PetName or "") ~= "" then
+        foePetName = tostring(buildModel.NextOpponent.PetName)
+    elseif (not bIsMatch) and S.Setup and S.Setup.enemyPetIcon and S.Setup.enemyPetIcon ~= "" then
+        foePetName = S.Setup.enemyPetName or "敌宠"
+        foePetIcon = S.Setup.enemyPetIcon
+    end
+    local hasFoePet = (foePetName ~= "")
     UI.Show(Refs.FoePetBadge, hasFoePet)
     if hasFoePet then
-        UI.SetAvatarPNG(Refs.FoePetAvatar, S.Setup.enemyPetIcon, "ui_ico_battle")
-        UI.SetText(Refs.FoePetName, S.Setup.enemyPetName or "敌宠")
-        UI.SetText(Refs.FoePetTag, "伴: " .. (S.Setup.enemyPetName or "敌宠"))
+        UI.SetAvatarPNG(Refs.FoePetAvatar, foePetIcon, "ui_ico_battle")
+        UI.SetText(Refs.FoePetName, foePetName)
+        UI.SetText(Refs.FoePetTag, "伴: " .. foePetName)
     else
         UI.SetText(Refs.FoePetTag, "独行")
     end
@@ -361,198 +439,144 @@ local function RefreshInitialHeader(self)
     HideLegacyStageWidgets()
 end
 
-local function ShowBattleResultModal(reasonEnum, winnerEnum, endRound, maxRound)
+local function ShowBattleResultModal(self, reasonEnum, winnerEnum, endRound, maxRound)
     local badge = "完"
     local title = "演武结束"
-    if reasonEnum == UE.EBattleEndReason.Success then
+    if IsSameEnum(reasonEnum, UE.EBattleEndReason.Success) then
         badge = "大捷"
         title = "斩妖除魔 / 大获全胜"
-    elseif reasonEnum == UE.EBattleEndReason.Fail then
+    elseif IsSameEnum(reasonEnum, UE.EBattleEndReason.Fail) then
         badge = "惜败"
         title = "气海受创 / 败阵而归"
-    elseif reasonEnum == UE.EBattleEndReason.Timeout then
+    elseif IsSameEnum(reasonEnum, UE.EBattleEndReason.Timeout) then
         badge = "超时"
         title = "缠斗未决 / 回合耗尽"
-    elseif reasonEnum == UE.EBattleEndReason.Aborted then
+    elseif IsSameEnum(reasonEnum, UE.EBattleEndReason.Aborted) then
         badge = "中止"
         title = "已中止本场战斗"
-    elseif reasonEnum == UE.EBattleEndReason.Error then
+    elseif IsSameEnum(reasonEnum, UE.EBattleEndReason.Error) then
         badge = "异常"
         title = "战斗异常中断"
     end
 
+    local detailText = string.format("第 %02d / %d 回合结算", endRound or 1, maxRound or 30)
+    if IsMatchScenario(self) then
+        local matchSub = GetMatchSubsystem(self)
+        local m = matchSub and matchSub:GetCurrentMatch() or nil
+        if m then
+            local deltaText = IsSameEnum(winnerEnum, UE.EBattleTeam.Myself) and "胜场 +1" or "道心 -1"
+            detailText = string.format("第 %02d 回合结算（%s）  |  胜场 %d/%d  |  道心 %d/%d",
+                endRound or 1, deltaText, m.Victories or 0, m.TargetVictories or 10, m.Lives or 0, m.MaxLives or 5)
+            local bWillFinish = (m.Victories >= m.TargetVictories) or (m.Lives <= 0)
+            UI.SetText(Refs.TxtRematchBtn, "重播本场")
+            UI.SetText(Refs.TxtResultCloseBtn, bWillFinish and "查看结算" or "下一回合")
+            UI.SetText(Refs.TxtBackToPrepBtn, bWillFinish and "查看结算" or "下一回合")
+        end
+    else
+        UI.SetText(Refs.TxtRematchBtn, "再战一场")
+        UI.SetText(Refs.TxtResultCloseBtn, "关闭弹窗")
+        UI.SetText(Refs.TxtBackToPrepBtn, "返回配装")
+    end
+
     UI.SetText(Refs.ResultBadge, badge)
     UI.SetText(Refs.ResultTitle, title)
-    UI.SetText(Refs.ResultDetail, string.format("第 %02d / %d 回合结算", endRound or 1, maxRound or 30))
+    UI.SetText(Refs.ResultDetail, detailText)
     UI.SetText(Refs.StatusText, badge)
     UI.Show(Refs.ResultOverlay, true)
 end
 
---解绑旧单位ASC与战斗组件上的表现委托
-local function UnbindUnitASCs(self)
-    local allySide = S.Sides.ally
-    if allySide then
-        if allySide.Asc then
-            SafeRemoveDelegate(allySide.Asc.OnAttributeValueChanged, self, self.HandleAllyAttrChanged)
-            allySide.Asc = nil
-        end
-        if allySide.BattleComp then
-            SafeRemoveDelegate(allySide.BattleComp.OnBattleFeedback, self, self.HandleAllyBattleFeedback)
-            allySide.BattleComp = nil
-        end
-    end
+--把权威快照写入对应界面侧
+local function ApplySnapshotToSide(snapshot)
+    local tagStr = tostring(snapshot.UnitTag or "")
+    local sideKey = ResolveSideKey(tagStr)
+    if not sideKey then return end
 
-    local foeSide = S.Sides.foe
-    if foeSide then
-        if foeSide.Asc then
-            SafeRemoveDelegate(foeSide.Asc.OnAttributeValueChanged, self, self.HandleFoeAttrChanged)
-            foeSide.Asc = nil
-        end
-        if foeSide.BattleComp then
-            SafeRemoveDelegate(foeSide.BattleComp.OnBattleFeedback, self, self.HandleFoeBattleFeedback)
-            foeSide.BattleComp = nil
-        end
-    end
-end
-
-local function BindSideUnitASC(self, sideKey, unit, onAttr, onFeedback)
     local side = S.Sides[sideKey]
-    if not (side and unit) then return end
-
-    local asc = unit.AbilitySystemComponent
-    if not asc then return end
-
-    side.Asc = asc
-    side.States = {}
-
-    asc.OnAttributeValueChanged:Remove(self, onAttr)
-    asc.OnAttributeValueChanged:Add(self, onAttr)
-
-    for _, attrName in ipairs({ "MaxHP", "HP", "Shield", "Energy", "MaxEnergy" }) do
-        asc:WatchAttributeByName(attrName)
+    local displayName = tostring(snapshot.DisplayName or "")
+    if displayName ~= "" then
+        side.Name = displayName
     end
+    side.MaxHp = math.max(1, snapshot.MaxHP or side.MaxHp or 1)
+    side.Hp = math.max(0, snapshot.HP or 0)
+    side.Shield = math.max(0, snapshot.Shield or 0)
+    side.Energy = math.max(0, snapshot.Energy or 0)
+    side.MaxEnergy = math.max(1, snapshot.MaxEnergy or 10000)
+    side.Atk = snapshot.Attack or side.Atk
+    side.Def = snapshot.Defense or side.Def
+    side.Spd = snapshot.Speed or side.Spd
+    side.States = CollectNameArray(snapshot.States)
 
-    local battleComp = UE.UCleanSoftTissueBattleComponent.FindBattleComponent(unit)
-    side.BattleComp = battleComp
-    if battleComp then
-        battleComp.OnBattleFeedback:Remove(self, onFeedback)
-        battleComp.OnBattleFeedback:Add(self, onFeedback)
-    end
-
-    side.MaxHp = math.max(1, asc:GetNumericAttributeByName("MaxHP"))
-    side.Hp = asc:GetNumericAttributeByName("HP")
-    side.Shield = asc:GetNumericAttributeByName("Shield")
-    side.Energy = asc:GetNumericAttributeByName("Energy")
-    side.MaxEnergy = math.max(1, asc:GetNumericAttributeByName("MaxEnergy"))
-    side.Atk = asc:GetNumericAttributeByName("Attack")
-    side.Spd = asc:GetNumericAttributeByName("Speed")
-
-    side.TargetPct = Clamp01(side.Hp / side.MaxHp)
-    side.TrailPct = side.TargetPct
-    local trailBar = (sideKey == "ally") and Refs.HeroTrailBar or Refs.FoeTrailBar
-    if trailBar then trailBar:SetPercent(side.TrailPct) end
+    UI.SetText((sideKey == "ally") and Refs.HeroName or Refs.FoeName, side.Name)
     RefreshSideHealth(sideKey)
-    SyncSideStateTags(sideKey)
     RefreshSideTagLine(sideKey)
 end
 
-local function HandleSideAttrChanged(sideKey, attrName, newVal, oldVal)
+--按表现反馈刷新飘字与战报
+local function HandleSideFeedback(sideKey, feedback)
     local side = S.Sides[sideKey]
     if not side then return end
 
-    local key = tostring(attrName or "")
-    if key == "HP" then
-        side.Hp = newVal or 0
-        RefreshSideHealth(sideKey)
-    elseif key == "MaxHP" then
-        side.MaxHp = math.max(1, newVal or 1)
-        RefreshSideHealth(sideKey)
-    elseif key == "Shield" then
-        side.Shield = math.max(0, newVal or 0)
-        RefreshSideTagLine(sideKey)
-    elseif key == "Energy" then
-        side.Energy = math.max(0, newVal or 0)
-        RefreshSideTagLine(sideKey)
-    elseif key == "MaxEnergy" then
-        side.MaxEnergy = math.max(1, newVal or 1)
-        RefreshSideTagLine(sideKey)
-    end
-end
+    local val = math.floor((feedback.Magnitude or 0) + 0.5)
+    local flags = CollectNameArray(feedback.SourceFlags)
+    local kind = feedback.Kind
 
-local function HandleSideBattleFeedback(sideKey, feedbackTag, magnitude, sourceFlags)
-    local side = S.Sides[sideKey]
-    if not side then return end
-
-    local tagStr = tostring(feedbackTag and feedbackTag.TagName or "")
-    local val = math.floor((magnitude or 0) + 0.5)
-    local battleLib = UE.UCleanSoftTissueBattleComponent
-
-    if tagStr == "GameplayCue.Battle.Damage" then
+    if IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Damage) then
         local prefix = ""
-        if battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Dot") then
+        if HasFlag(flags, "Battle.CueFlag.Dot") then
             prefix = "灼烧 "
-        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Pet") then
+        elseif HasFlag(flags, "Battle.CueFlag.Pet") then
             prefix = "灵宠 "
-        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Counter") then
+        elseif HasFlag(flags, "Battle.CueFlag.Counter") then
             prefix = "反击 "
-        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Combo") then
+        elseif HasFlag(flags, "Battle.CueFlag.Combo") then
             prefix = "连击 "
-        elseif battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.Crit") then
+        elseif HasFlag(flags, "Battle.CueFlag.Crit") then
             prefix = "暴击 "
         end
         ShowPopupOnSide(sideKey, prefix .. "-" .. UI.Group(val))
         PushLog(string.format("%s 受到 %s%s 伤害", side.Name, prefix, UI.Group(val)))
-    elseif tagStr == "GameplayCue.Battle.Dodge" then
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Dodge) then
         ShowPopupOnSide(sideKey, "闪避")
         PushLog(string.format("%s 闪避了攻击", side.Name))
-    elseif tagStr == "GameplayCue.Battle.Heal" then
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Heal) then
         ShowPopupOnSide(sideKey, "+" .. UI.Group(val))
         PushLog(string.format("%s 回复 %s 生命", side.Name, UI.Group(val)))
-    elseif tagStr == "GameplayCue.Battle.Shield" then
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Shield) then
         ShowPopupOnSide(sideKey, "盾 +" .. UI.Group(val))
         PushLog(string.format("%s 获得 %s 护盾", side.Name, UI.Group(val)))
-    elseif tagStr == "GameplayCue.Battle.Stun" then
-        if battleLib.DoesFeedbackHaveFlagByName(sourceFlags, "Battle.CueFlag.StunSkipped") then
-            ShowPopupOnSide(sideKey, "眩晕跳过")
-            UI.SetText(Refs.StatusText, string.format("%s 被眩晕跳过", side.Name))
-            PushLog(string.format("%s 陷入眩晕, 跳过本次出手", side.Name))
-        else
-            ShowPopupOnSide(sideKey, "眩晕")
-            PushLog(string.format("%s 被击晕", side.Name))
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Energy) then
+        local sign = (val >= 0) and "+" or "-"
+        ShowPopupOnSide(sideKey, string.format("怒 %s%s", sign, UI.Group(math.abs(val))))
+        PushLog(string.format("%s 能量 %s%s", side.Name, sign, UI.Group(math.abs(val))))
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Stun) then
+        ShowPopupOnSide(sideKey, "眩晕")
+        PushLog(string.format("%s 被击晕", side.Name))
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.StunSkipped) then
+        ShowPopupOnSide(sideKey, "眩晕跳过")
+        UI.SetText(Refs.StatusText, string.format("%s 被眩晕跳过", side.Name))
+        PushLog(string.format("%s 陷入眩晕, 跳过本次出手", side.Name))
+    elseif IsSameEnum(kind, UE.EBattleReplayFeedbackKind.Buff) then
+        local stateTag = tostring(feedback.StateTag or "")
+        if stateTag ~= "" then
+            PushLog(string.format("%s 获得状态 %s", side.Name, stateTag))
         end
     end
 end
 
-function M:HandleAllyAttrChanged(attrName, newVal, oldVal)
-    HandleSideAttrChanged("ally", attrName, newVal, oldVal)
+function M:HandlePlaybackStarted()
+    S.bPlaying = true
+    S.bPaused = false
+    UI.Show(Refs.ResultOverlay, false)
+    UI.Show(Refs.DamageText, false)
+    UI.ClearNotices()
+    PushLog("战斗开始!")
+    RefreshControlButtons()
 end
 
-function M:HandleFoeAttrChanged(attrName, newVal, oldVal)
-    HandleSideAttrChanged("foe", attrName, newVal, oldVal)
+function M:HandleUnitSnapshot(snapshot)
+    ApplySnapshotToSide(snapshot)
 end
 
-function M:HandleAllyBattleFeedback(feedbackTag, magnitude, sourceFlags)
-    HandleSideBattleFeedback("ally", feedbackTag, magnitude, sourceFlags)
-end
-
-function M:HandleFoeBattleFeedback(feedbackTag, magnitude, sourceFlags)
-    HandleSideBattleFeedback("foe", feedbackTag, magnitude, sourceFlags)
-end
-
---开战广播：生成单位与ASC已就绪，在此挂载双方属性委托与战斗表现反馈并拉取初始属性快照
-function M:HandleBattleStarted()
-    UnbindUnitASCs(self)
-    local battleScenario = UI.ActiveScenario(self)
-    local flow = battleScenario and battleScenario.GetBattleFlowComponent and battleScenario:GetBattleFlowComponent() or nil
-    if not flow then return end
-
-    local allyUnit = flow:FindBattleUnit(MakeGameplayTag("Battle.Unit.Myself.Character"))
-    local foeUnit = flow:FindBattleUnit(MakeGameplayTag("Battle.Unit.Enemy.Character"))
-    BindSideUnitASC(self, "ally", allyUnit, self.HandleAllyAttrChanged, self.HandleAllyBattleFeedback)
-    BindSideUnitASC(self, "foe", foeUnit, self.HandleFoeAttrChanged, self.HandleFoeBattleFeedback)
-end
-
---回合变更：直接刷新顶栏
 function M:HandleRoundChanged(round, maxRound)
     S.CurrentRound = math.max(1, round or 1)
     S.MaxRound = math.max(1, maxRound or 30)
@@ -560,17 +584,32 @@ function M:HandleRoundChanged(round, maxRound)
     UI.SetText(Refs.RoundCapText, string.format("/ %d", S.MaxRound))
 end
 
---行动开始：更新状态栏，招式横幅与行动序轴插头位置
-function M:HandleActionStarted(actorTeam, actorName, actionTag)
-    local bMyselfAct = (actorTeam == UE.EBattleTeam.Myself) or (actorTeam == tonumber(UE.EBattleTeam.Myself))
-    local actorLabel = tostring(actorName or "")
+function M:HandleActionStarted(step)
+    local bMyselfAct = IsMyselfTeam(step.ActorTeam)
+    local sideKey = ResolveSideKey(tostring(step.ActorUnitTag or ""))
+    local actorLabel = (step.ActorSnapshot and tostring(step.ActorSnapshot.DisplayName or "")) or ""
     if actorLabel == "" then
-        actorLabel = bMyselfAct and S.Sides.ally.Name or S.Sides.foe.Name
+        actorLabel = sideKey and S.Sides[sideKey].Name or (bMyselfAct and S.Sides.ally.Name or S.Sides.foe.Name)
     end
-    local actionTagStr = tostring(actionTag and actionTag.TagName or "")
-    local actionLabel = FormatActionLabel(actionTagStr)
+    local skillTagStr = tostring(step.SkillTag or "")
+    local stepType = tostring(step.Type or "")
+
+    if stepType == "UnitDied" then
+        UI.SetText(Refs.StatusText, string.format("%s 身陨", actorLabel))
+        UI.SetText(Refs.BannerSeal, "身陨")
+        UI.SetText(Refs.SkillBannerText, string.format("%s / 身陨", actorLabel))
+        return
+    end
+    if stepType == "StunSkipped" then
+        UI.SetText(Refs.StatusText, string.format("%s 被眩晕跳过", actorLabel))
+        UI.SetText(Refs.BannerSeal, "眩晕")
+        UI.SetText(Refs.SkillBannerText, string.format("%s / 眩晕跳过", actorLabel))
+        return
+    end
+
+    local actionLabel = FormatActionLabel(skillTagStr)
     UI.SetText(Refs.StatusText, string.format("%s 出手", actorLabel))
-    UI.SetText(Refs.BannerSeal, ResolveActionSeal(bMyselfAct, actionTagStr))
+    UI.SetText(Refs.BannerSeal, ResolveActionSeal(bMyselfAct, skillTagStr))
     UI.SetText(Refs.SkillBannerText, string.format("%s / %s", actorLabel, actionLabel))
     if bMyselfAct then
         S.QAllyTargetProg = 1.0
@@ -581,57 +620,91 @@ function M:HandleActionStarted(actorTeam, actorName, actionTag)
     end
 end
 
---战斗结束：定格结果弹窗并释放单位ASC引用
-function M:HandleResult(result)
+function M:HandleFeedback(feedback)
+    local sideKey = ResolveSideKey(tostring(feedback.TargetUnitTag or ""))
+    if not sideKey then return end
+    HandleSideFeedback(sideKey, feedback)
+end
+
+function M:HandlePlaybackFinished(result)
     S.bPlaying = false
-    UnbindUnitASCs(self)
-    ShowBattleResultModal(result.Reason, result.Winner, result.EndRound, result.MaxRound)
+    S.bPaused = false
+    ShowBattleResultModal(self, result.Reason, result.Winner, result.EndRound, result.MaxRound)
     local resultSummary = "平局"
-    if result.Reason == UE.EBattleEndReason.Aborted then
+    if IsSameEnum(result.Reason, UE.EBattleEndReason.Aborted) then
         resultSummary = "已中止"
-    elseif result.Winner == UE.EBattleTeam.Myself then
+    elseif IsSameEnum(result.Winner, UE.EBattleTeam.Myself) then
         resultSummary = "我方获胜"
-    elseif result.Winner == UE.EBattleTeam.Enemy then
+    elseif IsSameEnum(result.Winner, UE.EBattleTeam.Enemy) then
         resultSummary = "敌方获胜"
-    elseif result.Reason == UE.EBattleEndReason.Timeout then
+    elseif IsSameEnum(result.Reason, UE.EBattleEndReason.Timeout) then
         resultSummary = "回合耗尽"
     end
-    PushLog(string.format("第%02d回合 战斗结束 (%s)", math.max(1, result.EndRound or 1), resultSummary))
+    PushLog(string.format("战斗结束 (%s)", resultSummary))
+    RefreshControlButtons()
 end
 
-local function BindBattleEvents(self, battleScenario)
-    local flow = battleScenario and battleScenario.GetBattleFlowComponent and battleScenario:GetBattleFlowComponent() or nil
-    if not flow then return end
-    flow.OnBattleStarted:Remove(self, self.HandleBattleStarted)
-    flow.OnBattleRoundChanged:Remove(self, self.HandleRoundChanged)
-    flow.OnBattleActionStarted:Remove(self, self.HandleActionStarted)
-    flow.OnBattleResultReturned:Remove(self, self.HandleResult)
-
-    flow.OnBattleStarted:Add(self, self.HandleBattleStarted)
-    flow.OnBattleRoundChanged:Add(self, self.HandleRoundChanged)
-    flow.OnBattleActionStarted:Add(self, self.HandleActionStarted)
-    flow.OnBattleResultReturned:Add(self, self.HandleResult)
+function M:HandlePlaybackFailed(errorMessage)
+    S.bPlaying = false
+    S.bPaused = false
+    PushLog("战报获取失败: " .. tostring(errorMessage))
+    ShowBattleResultModal(self, UE.EBattleEndReason.Error, UE.EBattleTeam.Invalid, S.CurrentRound or 1, S.MaxRound or 30)
+    RefreshControlButtons()
 end
 
---开启一场真实Spine2D战斗，由Flow事件，ASC属性委托与战斗组件表现反馈驱动UI
+local function BindPlaybackEvents(self)
+    local playback = GetPlayback(self)
+    if not playback then return end
+
+    playback.OnPlaybackStarted:Remove(self, self.HandlePlaybackStarted)
+    playback.OnUnitSnapshot:Remove(self, self.HandleUnitSnapshot)
+    playback.OnRoundChanged:Remove(self, self.HandleRoundChanged)
+    playback.OnActionStarted:Remove(self, self.HandleActionStarted)
+    playback.OnFeedback:Remove(self, self.HandleFeedback)
+    playback.OnPlaybackFinished:Remove(self, self.HandlePlaybackFinished)
+    playback.OnPlaybackFailed:Remove(self, self.HandlePlaybackFailed)
+
+    playback.OnPlaybackStarted:Add(self, self.HandlePlaybackStarted)
+    playback.OnUnitSnapshot:Add(self, self.HandleUnitSnapshot)
+    playback.OnRoundChanged:Add(self, self.HandleRoundChanged)
+    playback.OnActionStarted:Add(self, self.HandleActionStarted)
+    playback.OnFeedback:Add(self, self.HandleFeedback)
+    playback.OnPlaybackFinished:Add(self, self.HandlePlaybackFinished)
+    playback.OnPlaybackFailed:Add(self, self.HandlePlaybackFailed)
+end
+
+local function UnbindPlaybackEvents(self)
+    local playback = GetPlayback(self)
+    if not playback then return end
+    SafeRemoveDelegate(playback.OnPlaybackStarted, self, self.HandlePlaybackStarted)
+    SafeRemoveDelegate(playback.OnUnitSnapshot, self, self.HandleUnitSnapshot)
+    SafeRemoveDelegate(playback.OnRoundChanged, self, self.HandleRoundChanged)
+    SafeRemoveDelegate(playback.OnActionStarted, self, self.HandleActionStarted)
+    SafeRemoveDelegate(playback.OnFeedback, self, self.HandleFeedback)
+    SafeRemoveDelegate(playback.OnPlaybackFinished, self, self.HandlePlaybackFinished)
+    SafeRemoveDelegate(playback.OnPlaybackFailed, self, self.HandlePlaybackFailed)
+end
+
+--向服务端请求权威战报并开始演出
 local function StartNewBattle(self)
-    local battleScenario = UI.ActiveScenario(self)
+    local battleScenario = GetBattleScenario(self)
     if not battleScenario then
         UE.UCleanSoftTissueLogLibrary.Log(2, 1, "WBP_BattleHUD::StartNewBattle no active battle scenario")
         return
     end
 
-    UnbindUnitASCs(self)
-    S.bPlaying = true
+    S.bPlaying = false
+    S.bPaused = false
     UI.Show(Refs.ResultOverlay, false)
     UI.Show(Refs.DamageText, false)
     UI.ClearNotices()
     ApplyBattleSetupToScenario(self)
     RefreshInitialHeader(self)
-    BindBattleEvents(self, battleScenario)
+    BindPlaybackEvents(self)
 
     UI.SetText(Refs.TxtStartBtn, "重新开始")
-    PushLog("战斗开始!")
+    UI.SetText(Refs.StatusText, "战报请求中")
+    RefreshControlButtons()
     battleScenario:BeginBattle()
 end
 
@@ -689,6 +762,12 @@ local function Bind(self)
         DamageText = UI.W(self, "Txt_Damage"),
 
         TxtStartBtn = UI.W(self, "Txt_Btn_Start"),
+        TxtPauseBtn = UI.W(self, "Txt_Btn_Pause"),
+        TxtSp2Btn = UI.W(self, "Txt_Btn_Sp2"),
+        TxtEndBtn = UI.W(self, "Txt_Btn_End"),
+        TxtRematchBtn = UI.W(self, "Txt_Btn_Rematch"),
+        TxtResultCloseBtn = UI.W(self, "Txt_Btn_ResultClose"),
+        TxtBackToPrepBtn = UI.W(self, "Txt_Btn_BackToPrep"),
         TxtLogToggle = UI.W(self, "Txt_Btn_LogToggle"),
         LogPanel = UI.W(self, "LogPanel"),
         LogEmpty = UI.W(self, "Txt_LogEmpty"),
@@ -697,43 +776,101 @@ local function Bind(self)
         ResultBadge = UI.W(self, "Txt_ResultBadge"),
         ResultTitle = UI.W(self, "Txt_ResultTitle"),
         ResultDetail = UI.W(self, "Txt_ResultDetail"),
+
+        BtnPause = UI.W(self, "Btn_Pause"),
+        BtnSp2 = UI.W(self, "Btn_Sp2"),
+        BtnEnd = UI.W(self, "Btn_End"),
+        BtnBackToPrep = UI.W(self, "Btn_BackToPrep"),
     }
     for i = 0, 7 do
         Refs.LogLines[i + 1] = UI.W(self, "Txt_Log_" .. i)
     end
 
     local btnStart = UI.W(self, "Btn_Start")
-    if btnStart then btnStart.OnClicked:Add(self, function() StartNewBattle(self) end) end
-    local btnRematch = UI.W(self, "Btn_Rematch")
-    if btnRematch then btnRematch.OnClicked:Add(self, function() StartNewBattle(self) end) end
-
-    local btnResultClose = UI.W(self, "Btn_ResultClose")
-    if btnResultClose then
-        btnResultClose.OnClicked:Add(self, function() UI.Show(Refs.ResultOverlay, false) end)
-    end
-
-    local btnEnd = UI.W(self, "Btn_End")
-    if btnEnd then
-        btnEnd.OnClicked:Add(self, function()
-            S.bPlaying = false
-            UnbindUnitASCs(self)
-            local battleScenario = UI.ActiveScenario(self)
-            if battleScenario then
-                battleScenario:FinishBattle("abort_from_hud")
+    if btnStart then
+        btnStart.OnClicked:Add(self, function()
+            if IsMatchScenario(self) then
+                local battleScenario = GetBattleScenario(self)
+                if battleScenario and battleScenario.ReplayCurrentBattle then
+                    battleScenario:ReplayCurrentBattle()
+                end
+                return
             end
-            PushLog("已中止当前战斗")
-            ShowBattleResultModal(UE.EBattleEndReason.Aborted, UE.EBattleTeam.Invalid, S.CurrentRound or 1, S.MaxRound or 30)
+            StartNewBattle(self)
+        end)
+    end
+    local btnRematch = UI.W(self, "Btn_Rematch")
+    if btnRematch then
+        btnRematch.OnClicked:Add(self, function()
+            if IsMatchScenario(self) then
+                local battleScenario = GetBattleScenario(self)
+                if battleScenario and battleScenario.ReplayCurrentBattle then
+                    battleScenario:ReplayCurrentBattle()
+                end
+                return
+            end
+            StartNewBattle(self)
         end)
     end
 
-    UI.Show(UI.W(self, "Btn_Pause"), false)
-    UI.Show(UI.W(self, "Btn_Sp2"), false)
+    local btnResultClose = UI.W(self, "Btn_ResultClose")
+    if btnResultClose then
+        btnResultClose.OnClicked:Add(self, function()
+            UI.Show(Refs.ResultOverlay, false)
+            if IsMatchScenario(self) then
+                local battleScenario = GetBattleScenario(self)
+                if battleScenario and battleScenario.CompleteCurrentWatch then
+                    battleScenario:CompleteCurrentWatch()
+                end
+            end
+        end)
+    end
 
-    local btnBackToPrep = UI.W(self, "Btn_BackToPrep")
-    if btnBackToPrep then
-        btnBackToPrep.OnClicked:Add(self, function()
+    --暂停与继续
+    if Refs.BtnPause then
+        Refs.BtnPause.OnClicked:Add(self, function()
+            local playback = GetPlayback(self)
+            if not playback then return end
+            playback:TogglePlaybackPaused()
+            S.bPaused = playback:IsPlaybackPaused()
+            UI.SetText(Refs.StatusText, S.bPaused and "演出暂停" or "演出继续")
+            RefreshControlButtons()
+        end)
+    end
+
+    --1x、2x、3x倍速循环
+    if Refs.BtnSp2 then
+        Refs.BtnSp2.OnClicked:Add(self, function()
+            local playback = GetPlayback(self)
+            if not playback then return end
+            playback:CyclePlaybackSpeed()
+            S.PlaybackSpeed = playback:GetPlaybackSpeed()
+            PushLog(string.format("演出倍速 x%d", math.floor((S.PlaybackSpeed or 1) + 0.5)))
+            RefreshControlButtons()
+        end)
+    end
+
+    --跳过演出直达结算
+    if Refs.BtnEnd then
+        Refs.BtnEnd.OnClicked:Add(self, function()
+            local playback = GetPlayback(self)
+            if not playback then return end
+            PushLog("跳过演出, 直达结算")
+            playback:SkipToEnd()
+        end)
+    end
+
+    if Refs.BtnBackToPrep then
+        Refs.BtnBackToPrep.OnClicked:Add(self, function()
             S.bPlaying = false
-            UnbindUnitASCs(self)
+            S.bPaused = false
+            if IsMatchScenario(self) then
+                local battleScenario = GetBattleScenario(self)
+                if battleScenario and battleScenario.CompleteCurrentWatch then
+                    battleScenario:CompleteCurrentWatch()
+                end
+                return
+            end
             UI.RequestedMainTab = "battle"
             UI.SwitchScenario(self, "Scenario.Default")
         end)
@@ -752,6 +889,14 @@ local function Bind(self)
             SetLogPanelVisible(false)
         end)
     end
+
+    --跳过按钮运行时右移至倍速按钮右侧，避免与暂停按钮重叠
+    if Refs.BtnEnd and Refs.BtnEnd.Slot and Refs.BtnSp2 and Refs.BtnSp2.Slot then
+        local sp2Pos = Refs.BtnSp2.Slot:GetPosition()
+        Refs.BtnEnd.Slot:SetPosition(UE.FVector2D(sp2Pos.X + 178.0, sp2Pos.Y))
+    end
+
+    RefreshControlButtons()
 end
 
 function M:Construct()
@@ -759,10 +904,21 @@ function M:Construct()
     Bind(self)
     SetLogPanelVisible(false)
     HideLegacyStageWidgets()
+
+    if IsMatchScenario(self) then
+        Data.EnsureLoaded()
+        BindPlaybackEvents(self)
+        RefreshInitialHeader(self)
+        UI.SetText(Refs.TxtStartBtn, "重播本场")
+        UI.SetText(Refs.TxtBackToPrepBtn, "下一回合")
+        RefreshControlButtons()
+        return
+    end
+
     local cameFromPrep = (UI.PendingBattleSetup ~= nil)
     ApplyBattleSetupToScenario(self)
     UI.PendingBattleSetup = nil
-    BindBattleEvents(self, UI.ActiveScenario(self))
+    BindPlaybackEvents(self)
     RefreshInitialHeader(self)
 
     if cameFromPrep then
@@ -773,11 +929,6 @@ end
 function M:Tick(MyGeometry, InDeltaTime)
     local allySide = S.Sides.ally
     local foeSide = S.Sides.foe
-
-    if S.bPlaying then
-        SyncSideStateTags("ally")
-        SyncSideStateTags("foe")
-    end
 
     if S.TrailDelayTimer > 0 then
         S.TrailDelayTimer = S.TrailDelayTimer - InDeltaTime
@@ -806,17 +957,10 @@ function M:Tick(MyGeometry, InDeltaTime)
 end
 
 function M:Destruct()
-    UnbindUnitASCs(self)
-    local battleScenario = self and UI.ActiveScenario(self) or nil
-    local flow = battleScenario and battleScenario.GetBattleFlowComponent and battleScenario:GetBattleFlowComponent() or nil
-    if flow then
-        SafeRemoveDelegate(flow.OnBattleStarted, self, self.HandleBattleStarted)
-        SafeRemoveDelegate(flow.OnBattleRoundChanged, self, self.HandleRoundChanged)
-        SafeRemoveDelegate(flow.OnBattleActionStarted, self, self.HandleActionStarted)
-        SafeRemoveDelegate(flow.OnBattleResultReturned, self, self.HandleResult)
-    end
+    UnbindPlaybackEvents(self)
     S.bBound = false
     S.bPlaying = false
+    S.bPaused = false
     Refs = {}
 end
 

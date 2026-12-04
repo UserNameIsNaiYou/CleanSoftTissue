@@ -8,8 +8,6 @@
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleTypes.h"
 #include "CleanSoftTissueConfigRows.generated.h"
 
-class UCleanSoftTissueBattleGA;
-
 //战斗特效挂接方式
 UENUM(BlueprintType)
 enum class EBattleEffectAttachType : uint8
@@ -36,8 +34,7 @@ struct CLEANSOFTTISSUE_API FSkillConfigRow : public FTableRowBase
 
 	//战斗规则
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Battle") EBattleSkillCategory Category = EBattleSkillCategory::NormalAttack; //技能类别
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Battle") TSubclassOf<UCleanSoftTissueBattleGA> AbilityClass; //可选专用GA子类，为空则按类别选默认GA
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Lua") FString LuaModulePath; //可选Lua定制脚本路径，留空走纯配置C++逻辑
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Lua") FString LuaModulePath; //可选Lua定制脚本路径，留空走纯配置逻辑
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Battle") EBattleTriggerTiming TriggerTiming = EBattleTriggerTiming::ActiveCast; //触发时机
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Battle") int32 EnergyCost = 0; //能量消耗，大招默认10000
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Battle") int32 CooldownRounds = 0; //冷却或间隔回合数
@@ -69,6 +66,7 @@ struct CLEANSOFTTISSUE_API FTrickConfigRow : public FSkillConfigRow
 
 	//招式标识
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trick") FGameplayTag TrickTag; //招式标签
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trick") int32 ShopTier = 0; //所属商店等级，0表示不进商店池
 	//招式标识
 };
 
@@ -164,4 +162,71 @@ struct CLEANSOFTTISSUE_API FBattleEffectConfigRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") FName AnimationName = TEXT("idle"); //播放动画名
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") float DurationSeconds = 0.0f; //最大寿命，0表示按动画播完销毁
 	//挂接与播放
+};
+
+//丹药配置行（DT_Pill）：即买即生效的永久主角属性提升
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FPillConfigRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	//基础信息
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill") FName PillTag = NAME_None; //丹药唯一标识
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill") FString DisplayName; //中文显示名
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill") int32 ShopTier = 1; //所属商店等级
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill") int32 Price = 2; //购买价格
+	//基础信息
+
+	//属性提升
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Stat") FGameplayTag StatTag; //提升的目标属性标签
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Stat") double AddFlatValue = 0.0; //永久增加的基础数值
+	//属性提升
+
+	//表现
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Visual") FString IconPath; //图标PNG磁盘路径
+	//表现
+};
+
+//商店等级规则行（DT_ShopRule）：统一ShopTier 1~5的经济与出货权重
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FShopRuleConfigRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	//等级与解锁
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop") int32 ShopTier = 1; //商店等级
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop") int32 UnlockTurn = 1; //解锁回合
+	//等级与解锁
+
+	//经济
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop|Economy") int32 SlotCount = 5; //商店格数
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop|Economy") int32 RollCost = 1; //付费刷新金币
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop|Economy") int32 FreeRollsPerTurn = 1; //每回合免费刷新次数
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop|Economy") int32 TurnGold = 10; //每回合重置金币
+	//经济
+
+	//权重
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop|Weight") FString TierWeightsJson; //各商品等级出货权重JSON
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop|Weight") FString StarMultipliersJson; //星级倍率万分比JSON
+	//权重
+};
+
+//单机爬塔关卡行（DT_SoloStage）：第1~15回合的预设AI与Boss阵容
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FSoloStageConfigRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	//关卡信息
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage") int32 StageTurn = 1; //对应回合
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage") FString DisplayName; //关卡显示名
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage") bool bIsBoss = false; //是否为Boss关
+	//关卡信息
+
+	//阵容引用
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage|Lineup") FGameplayTag CharacterTag; //对手角色标签（DT_Character行键）
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage|Lineup") FGameplayTag PetTag; //对手伴生灵宠标签（DT_Pet行键）
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage|Lineup") FGameplayTag ActiveTrickTag; //对手主动大招标签（DT_Trick行键）
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SoloStage|Lineup") TArray<FGameplayTag> OccultismTags; //对手秘术标签列表（DT_Occultism行键）
+	//阵容引用
 };

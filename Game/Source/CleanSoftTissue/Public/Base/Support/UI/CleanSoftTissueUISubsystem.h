@@ -27,6 +27,7 @@ public:
 
 	//增删改查
 	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|UI") void ShowUI(FName KeyName); //显示指定UI
+	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|UI") UUserWidget* ShowNativeUI(FName KeyName, TSubclassOf<UUserWidget> WidgetClass, int32 ZOrder = 0); //按原生UUserWidget类创建并显示UI
 	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|UI") void HideUI(FName KeyName); //隐藏指定UI
 	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|UI") UUserWidget* GetWidget(FName KeyName); //获取指定UI实例
 	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|UI") bool IsWidgetVisible(FName KeyName); //查询指定UI是否可见

@@ -186,16 +186,6 @@ if ($aiTracked) {
     Write-Pass 'no AI process files tracked'
 }
 
-# Optional: the CodeBuddy CLI is only needed on machines that execute delegated
-# coding tasks (see Tools\Invoke-CodeBuddy.ps1), so a missing CLI is a warning.
-$codebuddyCli = Get-Command codebuddy.cmd -ErrorAction SilentlyContinue
-if (-not $codebuddyCli) { $codebuddyCli = Get-Command codebuddy.exe -ErrorAction SilentlyContinue }
-if ($codebuddyCli) {
-    Write-Pass ("CodeBuddy CLI available: {0}" -f $codebuddyCli.Source)
-} else {
-    Write-Warn 'CodeBuddy CLI not found in PATH, delegation to CodeBuddy unavailable on this machine'
-}
-
 # --------------------------------------------------- machine paths in code
 # Scope: code, config and build scripts. Plugins and Docs are handled separately.
 $codeExtensions = '\.(cs|h|cpp|py|bat|ps1|ini|json|yaml|yml|uproject|uplugin|lua|cmd|sh)$'

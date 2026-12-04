@@ -1,6 +1,7 @@
 #include "Base/Core/CleanSoftTissueGameMode.h"
 #include "Base/Core/CleanSoftTissuePlayerController.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
+#include "Base/Support/Scenario/CleanSoftTissueScenarioBase.h"
 #include "Base/Support/Scenario/CleanSoftTissueScenarioSubsystem.h"
 
 //*******************************************************************生命周期*******************************************************************//
@@ -49,10 +50,31 @@ void ACleanSoftTissueGameMode::InitializeScenarios()
 		ScenarioSubsystem->RegisterScenario(Pair.Key, Pair.Value);
 	}
 
-	FString EnterError;
-	if (!ScenarioSubsystem->EnterScenario(StartupScenarioTag, EnterError))
+	const FGameplayTag LobbyTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false);
+	if (LobbyTag.IsValid() && !ScenarioSubsystem->IsRegistered(LobbyTag))
 	{
-		print(Core, Error, TEXT("ACleanSoftTissueGameMode::InitializeScenarios enter startup scenario failed, tag=%s error=%s"), *StartupScenarioTag.ToString(), *EnterError);
+		if (UClass* LobbyClass = StaticLoadClass(ACleanSoftTissueScenarioBase::StaticClass(), nullptr, TEXT("/Script/CleanSoftTissue.CleanSoftTissueScenarioLobby")))
+		{
+			ScenarioSubsystem->RegisterScenario(LobbyTag, LobbyClass);
+		}
+	}
+	const FGameplayTag MatchTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Match")), false);
+	if (MatchTag.IsValid() && !ScenarioSubsystem->IsRegistered(MatchTag))
+	{
+		if (UClass* MatchClass = StaticLoadClass(ACleanSoftTissueScenarioBase::StaticClass(), nullptr, TEXT("/Script/CleanSoftTissue.CleanSoftTissueScenarioMatch")))
+		{
+			ScenarioSubsystem->RegisterScenario(MatchTag, MatchClass);
+		}
+	}
+
+	const FGameplayTag EffectiveStartupTag = (bPreferLobbyOnStartup && LobbyTag.IsValid() && ScenarioSubsystem->IsRegistered(LobbyTag))
+		? LobbyTag
+		: StartupScenarioTag;
+
+	FString EnterError;
+	if (!ScenarioSubsystem->EnterScenario(EffectiveStartupTag, EnterError))
+	{
+		print(Core, Error, TEXT("ACleanSoftTissueGameMode::InitializeScenarios enter startup scenario failed, tag=%s error=%s"), *EffectiveStartupTag.ToString(), *EnterError);
 	}
 }
 //*******************************************************************初始化游戏玩法*******************************************************************//

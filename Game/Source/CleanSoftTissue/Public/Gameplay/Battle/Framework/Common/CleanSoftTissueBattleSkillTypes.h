@@ -57,6 +57,7 @@ enum class EBattleEffectCondition : uint8
 	TargetHasTag UMETA(DisplayName = "目标持有标签"),
 	SelfHpBelowPct UMETA(DisplayName = "自身血量低于"),
 	TargetHpBelowPct UMETA(DisplayName = "目标血量低于"),
+	PreviousHitLanded UMETA(DisplayName = "上一次命中成立"),
 };
 
 //效果数值的缩放来源，统一到攻击/生命等少数几种面板口径
@@ -115,6 +116,7 @@ struct CLEANSOFTTISSUE_API FBattleAtomicEffectSpec
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") bool bAffectEnemySide = true; //作用对象是否为敌方主角
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") EBattleScaleStat ScaleStat = EBattleScaleStat::Attack; //数值缩放来源
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") int32 MultiplierBps = 10000; //倍率，万分比口径
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") int32 LostHpRatioBonusBps = 0; //按施法者已损生命比例线性追加的倍率，万分比口径
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") double FlatValue = 0.0; //固定数值，改能量时使用
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") int32 ChanceBps = 10000; //独立触发概率，万分比口径
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") bool bCanCrit = true; //是否参与暴击判定

@@ -1,0 +1,16 @@
+Name,StageTurn,DisplayName,CharacterTag,PetTag,ActiveTrickTag,OccultismTags,bIsBoss
+SoloStage.01,1,黑翅狂鸟,"(TagName=""Unit.Character.Monster.100001"")",,,(),False
+SoloStage.02,2,猪哥,"(TagName=""Unit.Character.Monster.100002"")",,,(),False
+SoloStage.03,3,符灵笤帚,"(TagName=""Unit.Character.Monster.100003"")",,,(),False
+SoloStage.04,4,菜市妖猫,"(TagName=""Unit.Character.Monster.100004"")",,,(),False
+SoloStage.05,5,镇双山,"(TagName=""Unit.Character.Boss.101001"")","(TagName=""Unit.Pet.113001"")","(TagName=""Battle.Trick.Active.QingLian"")","((TagName=""Battle.Occultism.121001""),(TagName=""Battle.Occultism.123002""))",True
+SoloStage.06,6,天蝎座,"(TagName=""Unit.Character.Monster.100005"")","(TagName=""Unit.Pet.111001"")",,"((TagName=""Battle.Occultism.121004""))",False
+SoloStage.07,7,血蜈蚣,"(TagName=""Unit.Character.Monster.100006"")","(TagName=""Unit.Pet.112002"")",,"((TagName=""Battle.Occultism.121005""))",False
+SoloStage.08,8,黄耳,"(TagName=""Unit.Character.Monster.100007"")","(TagName=""Unit.Pet.113006"")",,"((TagName=""Battle.Occultism.122001""))",False
+SoloStage.09,9,沙罗慢蛇,"(TagName=""Unit.Character.Monster.100008"")","(TagName=""Unit.Pet.114001"")",,"((TagName=""Battle.Occultism.122004""))",False
+SoloStage.10,10,千针坊主,"(TagName=""Unit.Character.Boss.101002"")","(TagName=""Unit.Pet.111003"")","(TagName=""Battle.Trick.Active.ShenLei"")","((TagName=""Battle.Occultism.122003""),(TagName=""Battle.Occultism.123004""))",True
+SoloStage.11,11,往生无路,"(TagName=""Unit.Character.Monster.100010"")","(TagName=""Unit.Pet.114004"")",,"((TagName=""Battle.Occultism.123001""))",False
+SoloStage.12,12,黑翅狂鸟,"(TagName=""Unit.Character.Monster.100009"")","(TagName=""Unit.Pet.115003"")",,"((TagName=""Battle.Occultism.121001""),(TagName=""Battle.Occultism.122002""))",False
+SoloStage.13,13,丝夫人,"(TagName=""Unit.Character.Boss.101003"")","(TagName=""Unit.Pet.114004"")","(TagName=""Battle.Trick.Active.LiHuo"")","((TagName=""Battle.Occultism.123005""),(TagName=""Battle.Occultism.124001""))",True
+SoloStage.14,14,沙坡狼王,"(TagName=""Unit.Character.Boss.101004"")","(TagName=""Unit.Pet.112002"")","(TagName=""Battle.Trick.Active.PoJun"")","((TagName=""Battle.Occultism.124003""),(TagName=""Battle.Occultism.124006""))",True
+SoloStage.15,15,镇岳罗刹,"(TagName=""Unit.Character.Boss.101005"")","(TagName=""Unit.Pet.115001"")","(TagName=""Battle.Trick.Active.TaiXu"")","((TagName=""Battle.Occultism.125001""),(TagName=""Battle.Occultism.125006""),(TagName=""Battle.Occultism.125015""))",True

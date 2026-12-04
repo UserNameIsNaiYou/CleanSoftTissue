@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向一 · 牌匾铺子 · 灵宠论剑界面候选稿</title>
+<meta name="description" content="CleanSoftTissue 灵宠论剑界面方向一：牌匾铺子，国潮厚描边加描金玉牌，中轴对称构图，货架与挂牌隐喻。">
+<style>
+/* distinctive-ai-design · 方向一 牌匾铺子 · brief: 逛仙家铺子，货真价实，出手有分量 */
+/* 隐喻：商店是货架格，装备是挂牌，资源是算盘珠；构图：中轴对称；字体：毛笔书法字图加描边粗黑数字 */
+/* 避免：细线纸卡、大面积留白、文档感小字 */
+
+:root {
+  --cream: #FBF3DF;
+  --cream-2: #F5E7C8;
+  --cream-3: #EAD7AE;
+  --ink: #2A1A10;
+  --ink-2: #5B4632;
+  --ink-3: #8C7558;
+  --gold: #C9912F;
+  --gold-hi: #F2C766;
+  --gold-lo: #F6E3B4;
+  --jade: #2F7D6B;
+  --jade-lo: #DDF0E9;
+  --cinnabar: #C73827;
+  --cinnabar-lo: #F8E0DA;
+  --q1: #5FA85B;
+  --q2: #3F86C9;
+  --q3: #8E5CC4;
+  --q4: #D9822B;
+  --q5: #C73827;
+  --outline: #2A1A10;
+  --scrim: rgba(42, 26, 16, 0.5);
+  --font-display: "STKaiti", "KaiTi", "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+  --font-body: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-num: "DIN Alternate", "Bahnschrift", "PingFang SC", sans-serif;
+  --safe: 40px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow-x: clip;
+  background: #E7D8B8;
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+button:disabled { cursor: not-allowed; }
+img { display: block; max-width: 100%; }
+
+:focus-visible { outline: 3px solid var(--cinnabar); outline-offset: 2px; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 26px;
+  background: var(--cream);
+  border-bottom: 3px solid var(--outline);
+}
+.topbar-brand { font-family: var(--font-display); font-size: 17px; margin-right: 16px; white-space: nowrap; }
+.topbar-brand b { color: var(--cinnabar); }
+.topbar-note { margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+
+.tab {
+  padding: 7px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.tab:hover { color: var(--cinnabar); border-color: var(--gold); }
+.tab.is-on { background: var(--cinnabar); color: #FFF8E8; border-color: var(--outline); }
+
+.viewport {
+  position: relative;
+  height: calc(100vh - 49px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.stage-wrap { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center center; }
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(242, 199, 102, 0.34), transparent 60%),
+    linear-gradient(180deg, var(--cream) 0%, var(--cream-2) 100%);
+  box-shadow: 0 18px 60px rgba(42, 26, 16, 0.3);
+}
+.view { position: absolute; inset: 0; }
+.view[hidden] { display: none; }
+[hidden] { display: none !important; }
+
+.el { position: absolute; }
+.t-display { font-family: var(--font-display); font-size: 52px; line-height: 1.14; font-weight: 700; }
+.t-title { font-family: var(--font-display); font-size: 26px; line-height: 1.24; font-weight: 700; }
+.t-body { font-size: 16px; line-height: 1.58; }
+.t-cap { font-size: 14px; line-height: 1.52; color: var(--ink-2); }
+.t-micro { font-size: 13px; line-height: 1.48; color: var(--ink-3); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/*厚描边牌匾：墨线外框 + 描金内线 + 底部厚度*/
+.plate {
+  background: linear-gradient(180deg, #FFFBEF 0%, var(--cream-2) 100%);
+  border: 3px solid var(--outline);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--gold-hi), inset 0 0 0 4px var(--gold), 0 5px 0 var(--outline);
+}
+.plate.is-jade { background: linear-gradient(180deg, #F1FAF6 0%, var(--jade-lo) 100%); box-shadow: inset 0 0 0 2px #8FD0BE, inset 0 0 0 4px var(--jade), 0 5px 0 var(--outline); }
+.plate.is-red { background: linear-gradient(180deg, #FFF1EC 0%, var(--cinnabar-lo) 100%); box-shadow: inset 0 0 0 2px #F0A396, inset 0 0 0 4px var(--cinnabar), 0 5px 0 var(--outline); }
+
+/*挂牌：竖向玉牌*/
+.hang {
+  position: relative;
+  padding: 14px 16px 14px 18px;
+  background: linear-gradient(180deg, #FFFDF4 0%, var(--gold-lo) 100%);
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--gold-hi), 0 4px 0 var(--outline);
+}
+.hang::before {
+  content: "";
+  position: absolute;
+  left: -3px; top: 16px; bottom: 16px;
+  width: 8px;
+  background: var(--cinnabar);
+  border-radius: 0 4px 4px 0;
+}
+
+/*按钮：厚实带高光，按下有位移*/
+.v4-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: linear-gradient(180deg, #FFFDF4 0%, var(--gold-lo) 100%);
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), 0 4px 0 var(--outline);
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+}
+.v4-btn:hover { background: linear-gradient(180deg, #FFFFFF 0%, var(--gold-hi) 100%); }
+.v4-btn:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 1px 0 var(--outline); }
+.v4-btn.is-primary { color: #FFF8E8; background: linear-gradient(180deg, #E2543F 0%, var(--cinnabar) 100%); }
+.v4-btn.is-primary:hover { background: linear-gradient(180deg, #EE6650 0%, #D5432F 100%); }
+.v4-btn.is-jade { color: #F4FBF8; background: linear-gradient(180deg, #3E9580 0%, var(--jade) 100%); }
+.v4-btn.is-ghost { min-height: 36px; padding: 0 14px; font-size: 14px; border-width: 2px; box-shadow: 0 3px 0 var(--outline); }
+.v4-btn:disabled { opacity: 0.45; }
+.v4-btn.is-lg { min-height: 60px; padding: 0 38px; font-size: 21px; font-family: var(--font-display); }
+
+/*品质：五档色带*/
+.v4-pips { display: inline-flex; gap: 3px; align-items: center; }
+.v4-pip { width: 9px; height: 9px; border-radius: 2px; background: var(--cream-3); border: 1px solid var(--ink-3); transform: rotate(45deg); }
+.v4-pip.is-on { background: var(--gold); border-color: var(--outline); }
+
+/*资源：算盘珠式计数*/
+.v4-top { display: flex; gap: 10px; align-items: stretch; }
+.v4-top-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 104px;
+  padding: 8px 18px;
+  background: linear-gradient(180deg, #FFFDF4 0%, var(--gold-lo) 100%);
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--gold-hi), 0 4px 0 var(--outline);
+}
+.v4-top-cell.is-wide { min-width: 220px; }
+.v4-top-k { font-size: 13px; color: var(--ink-2); }
+.v4-top-v { font-family: var(--font-num); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cinnabar); }
+
+.v4-lv { margin-left: 8px; font-size: 13px; color: var(--gold); font-weight: 700; }
+.v4-unit { display: flex; align-items: center; gap: 12px; }
+.v4-unit-art { width: 84px; height: 84px; object-fit: contain; }
+.v4-unit-body { flex: 1; min-width: 0; }
+.v4-unit-name { font-family: var(--font-display); font-size: 21px; font-weight: 700; }
+.v4-unit-line { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.v4-trick { display: flex; align-items: center; gap: 12px; }
+.v4-trick-icon { width: 72px; height: 72px; object-fit: cover; border: 3px solid var(--outline); border-radius: 10px; flex: 0 0 auto; }
+.v4-trick-body { min-width: 0; }
+.v4-trick-name { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+.v4-trick-desc { font-size: 13px; color: var(--ink-2); line-height: 1.48; }
+
+.v4-stat { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0; border-bottom: 2px solid var(--cream-3); }
+.v4-stat:last-child { border-bottom: 0; }
+.v4-stat-k { font-size: 15px; color: var(--ink-2); }
+.v4-stat-v { font-family: var(--font-num); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.v4-occ-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.v4-occ {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+  background: #FFFDF4;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 var(--outline);
+  transition: transform 80ms ease;
+}
+.v4-occ:hover { transform: translateY(-2px); }
+.v4-occ img { width: 40px; height: 40px; object-fit: cover; border-radius: 50%; border: 2px solid var(--outline); }
+.v4-occ-name { font-size: 15px; font-weight: 700; }
+.v4-occ-timing { font-size: 12px; color: var(--jade); font-weight: 700; }
+
+/*货架格*/
+.v4-shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.v4-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 14px;
+  background: linear-gradient(180deg, #FFFDF4 0%, var(--cream-2) 100%);
+  border: 3px solid var(--outline);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--gold-hi), 0 5px 0 var(--outline);
+  min-height: 336px;
+}
+.v4-slot.is-pet { border-top: 8px solid var(--q1); }
+.v4-slot.is-trick { border-top: 8px solid var(--q4); }
+.v4-slot.is-occ { border-top: 8px solid var(--q3); }
+.v4-slot.is-pill { border-top: 8px solid var(--q2); }
+.v4-slot.is-frozen { background: linear-gradient(180deg, #F1FAF6 0%, var(--jade-lo) 100%); box-shadow: inset 0 0 0 3px #8FD0BE, 0 5px 0 var(--outline); }
+.v4-slot.is-empty { border-top-color: var(--cream-3); background: var(--cream-3); box-shadow: none; align-items: center; justify-content: center; }
+.v4-slot-empty { font-family: var(--font-display); font-size: 20px; color: var(--ink-3); }
+.v4-slot-head { display: flex; align-items: center; justify-content: space-between; }
+.v4-kind { font-size: 13px; font-weight: 700; color: #FFF8E8; background: var(--ink); padding: 2px 10px; border-radius: 6px; }
+.v4-slot-media { display: flex; align-items: center; justify-content: center; height: 104px; }
+.v4-slot-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.v4-slot-art { width: 96px; height: 96px; object-fit: cover; border: 3px solid var(--outline); border-radius: 12px; background: #FFFDF4; }
+.v4-slot-art.is-wide { width: 210px; height: auto; border: 0; background: none; }
+.v4-slot-name { font-family: var(--font-display); font-size: 22px; font-weight: 700; text-align: center; }
+.v4-slot-desc { font-size: 13px; line-height: 1.5; color: var(--ink-2); min-height: 58px; }
+.v4-slot-hint { font-size: 13px; font-weight: 700; color: var(--jade); min-height: 20px; }
+.v4-slot-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+.v4-price { margin-right: auto; font-family: var(--font-num); font-size: 22px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/*血条：厚分段*/
+.hpbar { position: relative; height: 22px; background: #3A2418; border: 3px solid var(--outline); border-radius: 8px; overflow: hidden; }
+.hpbar > i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--v4-hp, 100%)); background: linear-gradient(180deg, #7BD88F 0%, var(--q1) 100%); transition: transform 240ms ease; }
+.hpbar.is-foe > i { background: linear-gradient(180deg, #F07662 0%, var(--cinnabar) 100%); transform-origin: right center; }
+.energybar { position: relative; height: 14px; background: #3A2418; border: 3px solid var(--outline); border-radius: 6px; overflow: hidden; }
+.energybar > i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--v4-en, 0%)); background: linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 100%); transition: transform 240ms ease; }
+
+/*技能横幅：书法字图*/
+.v4-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 10px;
+  color: #FFF8E8;
+  background: linear-gradient(90deg, transparent 0%, var(--cinnabar) 18%, var(--cinnabar) 82%, transparent 100%);
+  text-shadow: 0 3px 0 var(--outline);
+}
+.v4-banner.is-foe { background: linear-gradient(90deg, transparent 0%, #4A2E1E 18%, #4A2E1E 82%, transparent 100%); }
+.v4-banner.is-self { background: linear-gradient(90deg, transparent 0%, var(--jade) 18%, var(--jade) 82%, transparent 100%); }
+
+/*飘字：粗描边*/
+.v4-float {
+  position: absolute;
+  font-family: var(--font-num);
+  font-size: 64px;
+  font-weight: 700;
+  color: #FFE9A8;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 3px var(--outline);
+  paint-order: stroke fill;
+}
+.v4-float.is-self { color: #FF9C8A; }
+.v4-float.is-crit { font-size: 84px; color: #FFD84D; }
+
+.v4-log-line { padding: 5px 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); border-bottom: 2px dashed var(--cream-3); }
+.v4-log-line.is-dim { color: var(--ink-3); }
+
+.queue { position: relative; height: 72px; background: linear-gradient(180deg, #FFFDF4 0%, var(--gold-lo) 100%); border: 3px solid var(--outline); border-radius: 14px; box-shadow: 0 4px 0 var(--outline); }
+.queue-mark {
+  position: absolute;
+  top: 6px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #FFFDF4;
+  border: 3px solid var(--outline);
+  overflow: hidden;
+}
+.queue-mark.is-foe { border-color: var(--cinnabar); }
+.queue-mark img { width: 100%; height: 100%; object-fit: cover; }
+
+.seal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  font-family: var(--font-display);
+  font-size: 58px;
+  font-weight: 700;
+  color: #FFF8E8;
+  background: var(--cinnabar);
+  border: 4px solid var(--outline);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 3px var(--gold-hi), 0 6px 0 var(--outline);
+  transform: rotate(-4deg);
+}
+
+.mode-plate { display: flex; flex-direction: column; gap: 12px; padding: 24px 26px; text-align: left; }
+.mode-plate.is-on { box-shadow: inset 0 0 0 3px var(--cinnabar), 0 5px 0 var(--outline); }
+.mode-name { font-family: var(--font-display); font-size: 32px; font-weight: 700; color: var(--cinnabar); }
+.mode-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 2px solid var(--cream-3); font-size: 15px; }
+.mode-row:last-of-type { border-bottom: 0; }
+.mode-row span:first-child { color: var(--ink-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar-brand">方向一 <b>牌匾铺子</b></span>
+  <button type="button" class="tab" data-goto="home">主菜单</button>
+  <button type="button" class="tab" data-goto="mode">模式选择</button>
+  <button type="button" class="tab" data-goto="shop">商店备战</button>
+  <button type="button" class="tab" data-goto="battle">战斗</button>
+  <button type="button" class="tab" data-goto="result">结算</button>
+  <span class="topbar-note">1920×1080 舞台，等比缩放；对应 2560×1440 基准</span>
+</div>
+
+<div class="viewport">
+<div class="stage-wrap" id="stageWrap">
+<div class="stage" id="stage">
+
+  <!--主菜单-->
+  <section class="view" data-view="home" aria-label="主菜单">
+    <div class="el" style="left:var(--safe); top:56px; width:900px;">
+      <p class="t-display" style="color:var(--cinnabar); text-shadow:0 3px 0 var(--gold-lo);">灵宠论剑</p>
+      <p class="t-body" style="margin-top:10px; color:var(--ink-2);">一人一剑，携一宠一诀一门秘术。每回合十金，从五件货里挑你要的。</p>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:200px; width:900px; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px;">
+      <button type="button" class="plate mode-plate" data-goto="mode" data-key="solo" style="min-height:190px;">
+        <p class="mode-name">单机论剑</p>
+        <p class="t-cap">十胜通关 · 五心 · AI 对手</p>
+        <p class="t-micro" style="margin-top:auto;">随时中断，无计时</p>
+      </button>
+      <button type="button" class="plate mode-plate" data-goto="mode" data-key="match" style="min-height:190px;">
+        <p class="mode-name">随机匹配</p>
+        <p class="t-cap">同胜场对手 · 服务端结算</p>
+        <p class="t-micro" style="margin-top:auto;">对手队伍快照完整重放</p>
+      </button>
+      <button type="button" class="plate mode-plate" data-goto="mode" data-key="duo" style="min-height:190px;">
+        <p class="mode-name">双人对战</p>
+        <p class="t-cap">房间码 · 一对一</p>
+        <p class="t-micro" style="margin-top:auto;">六心，先掉完心者负</p>
+      </button>
+      <button type="button" class="plate mode-plate is-jade" data-goto="battle" style="min-height:190px;">
+        <p class="mode-name" style="color:var(--jade);">演武测试</p>
+        <p class="t-cap">现有战斗玩法</p>
+        <p class="t-micro" style="margin-top:auto;">不进正式对局流程</p>
+      </button>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:620px; width:900px;">
+      <div class="plate" style="padding:20px 26px; display:flex; align-items:center; gap:20px;">
+        <img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="主角头像" style="width:88px; height:88px; border-radius:50%; border:3px solid var(--outline);">
+        <div>
+          <p class="t-title">无名剑修</p>
+          <p class="t-cap" style="margin-top:4px;">单机最高 7 胜　匹配最高 4 胜</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:772px; width:900px;">
+      <div class="plate is-jade" style="padding:18px 26px;">
+        <p class="t-micro">本局规则</p>
+        <p class="t-cap" style="margin-top:6px;">每回合 10 金不累计，五个货位完全随机，可刷新与冻结。买灵宠或招式替换当前装备并按阶返还金币，碰到同名直接升阶。赢满 10 胜通关，心掉完则本局结束。</p>
+      </div>
+    </div>
+
+    <div class="el" style="left:1000px; top:56px; width:880px; height:836px;">
+      <img src="../../XDDQ/art/02_pet/kernel_draw_bg/bg.png" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border:3px solid var(--outline); border-radius:18px;">
+      <img id="heroHome" src="../../Game/Content/Art/frames/players/140501/idle/0000.png" alt="主角立绘" style="position:absolute; left:230px; top:330px; width:420px; height:420px; object-fit:contain;">
+    </div>
+  </section>
+
+  <!--模式选择-->
+  <section class="view" data-view="mode" aria-label="模式选择" hidden>
+    <div class="el" style="left:var(--safe); top:56px;">
+      <p class="t-display" style="color:var(--cinnabar);">选择模式</p>
+      <p class="t-cap" style="margin-top:8px;">三个模式共用同一套备战与战斗界面，差别只在对手来源与结算方式。</p>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:196px; width:1840px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px;">
+      <div class="plate mode-plate" data-mode="solo">
+        <p class="mode-name">单机论剑</p>
+        <p class="t-cap">对手为 AI 生成的队伍，可随时中断。</p>
+        <div>
+          <div class="mode-row"><span>目标</span><span>10 胜通关</span></div>
+          <div class="mode-row"><span>心</span><span>5</span></div>
+          <div class="mode-row"><span>对手</span><span>AI 对手</span></div>
+          <div class="mode-row"><span>计时</span><span>无计时</span></div>
+        </div>
+        <button type="button" class="v4-btn is-primary is-lg" data-act="mode" data-key="solo" data-goto="shop" style="margin-top:10px;">开始</button>
+      </div>
+      <div class="plate mode-plate" data-mode="match">
+        <p class="mode-name">随机匹配</p>
+        <p class="t-cap">按当前胜场匹配同胜场对手，无人时由服务端生成假数据。</p>
+        <div>
+          <div class="mode-row"><span>目标</span><span>10 胜通关</span></div>
+          <div class="mode-row"><span>心</span><span>5</span></div>
+          <div class="mode-row"><span>对手</span><span>同胜场真人</span></div>
+          <div class="mode-row"><span>结算</span><span>服务端算完下发，客户端完整重放</span></div>
+        </div>
+        <button type="button" class="v4-btn is-primary is-lg" data-act="mode" data-key="match" data-goto="shop" style="margin-top:10px;">开始</button>
+      </div>
+      <div class="plate mode-plate" data-mode="duo">
+        <p class="mode-name">双人对战</p>
+        <p class="t-cap">创建房间后把房间码发给好友，双方同时备战。</p>
+        <div>
+          <div class="mode-row"><span>目标</span><span>先掉完心者负</span></div>
+          <div class="mode-row"><span>心</span><span>6</span></div>
+          <div class="mode-row"><span>对手</span><span>房间码好友</span></div>
+          <div class="mode-row"><span>计时</span><span>有计时</span></div>
+        </div>
+        <button type="button" class="v4-btn is-primary is-lg" data-act="mode" data-key="duo" data-goto="shop" style="margin-top:10px;">创建房间</button>
+      </div>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:780px; width:1840px;">
+      <div class="plate is-jade" style="padding:22px 28px; display:flex; align-items:center; gap:26px;">
+        <p class="t-cap" style="flex:1;">匹配模式说明：点击对战后服务端按你当前胜场取一位对手，在服务端完成整场演算并下发结果；客户端收到对手队伍快照后完整重放整场战斗，你不可干预，可自动播放、倍速或跳过。</p>
+        <button type="button" class="v4-btn is-ghost" data-goto="home">返回主菜单</button>
+      </div>
+    </div>
+  </section>
+
+  <!--商店备战-->
+  <section class="view" data-view="shop" aria-label="商店备战" hidden>
+    <div class="el" style="left:var(--safe); top:26px; width:1840px; display:flex; align-items:center; gap:14px;">
+      <div class="v4-top" id="topShop" style="flex:1;"></div>
+      <button type="button" class="v4-btn is-ghost" data-goto="home">退出对局</button>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:124px; width:400px; display:flex; flex-direction:column; gap:12px;">
+      <div class="hang">
+        <p class="t-micro">对手</p>
+        <div style="display:flex; align-items:center; gap:12px; margin-top:6px;">
+          <img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="对手头像" style="width:64px; height:64px; border-radius:50%; border:3px solid var(--outline); transform:scaleX(-1);">
+          <div>
+            <p class="t-title" style="font-size:22px;">青崖散人</p>
+            <p class="t-cap">同胜场 0 胜　灵宠 封豨</p>
+          </div>
+        </div>
+      </div>
+      <div class="hang">
+        <p class="t-micro">灵宠（限一只）</p>
+        <div id="petSlot" style="margin-top:6px;"></div>
+      </div>
+      <div class="hang">
+        <p class="t-micro">招式（限一门）</p>
+        <div id="trickSlot" style="margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="el" style="left:460px; top:124px; width:1000px; height:524px;">
+      <img src="../../XDDQ/art/02_pet/lihui/typeBg/5_full.jpg" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border:3px solid var(--outline); border-radius:18px;">
+      <img id="heroShop" src="../../Game/Content/Art/frames/players/140501/idle/0000.png" alt="主角立绘" style="position:absolute; left:250px; top:120px; width:340px; height:340px; object-fit:contain;">
+      <img id="petShop" src="../../Game/Content/Art/frames/pets/111001/stand/0000.png" alt="灵宠立绘" style="position:absolute; left:570px; top:260px; width:190px; height:190px; object-fit:contain;">
+    </div>
+
+    <div class="el" style="left:1480px; top:124px; width:400px; display:flex; flex-direction:column; gap:12px;">
+      <div class="plate" style="padding:16px 20px;">
+        <p class="t-micro">主角面板</p>
+        <div id="statsShop" style="margin-top:4px;"></div>
+      </div>
+      <div class="hang">
+        <p class="t-micro">秘术（可叠加，点击卸下）</p>
+        <div class="v4-occ-row" id="occShop" style="margin-top:8px;"></div>
+      </div>
+      <div class="plate is-jade" style="padding:14px 18px;">
+        <p class="t-micro">本回合提示</p>
+        <p class="t-cap" style="margin-top:4px;">金币不累计到下回合。买灵宠或招式会替换当前装备并按阶返还金币；碰到同名直接升阶。冻结的货位刷新时保留。</p>
+      </div>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:664px; width:1840px; display:flex; align-items:center; gap:14px;">
+      <p class="t-title" style="font-size:28px; color:var(--cinnabar);">货架</p>
+      <p class="t-cap">五个货位完全随机，可能出现灵宠、招式、秘术或丹药。</p>
+      <button type="button" class="v4-btn" data-act="roll" id="btnRoll" style="margin-left:auto;">刷新</button>
+            <button type="button" class="v4-btn is-primary is-lg" data-act="endturn" data-goto="battle">结束回合</button>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:728px; width:1840px;">
+      <div class="v4-shop" id="shopGrid"></div>
+    </div>
+  </section>
+
+  <!--战斗-->
+  <section class="view" data-view="battle" aria-label="战斗" hidden>
+    <div class="el" style="left:0; top:0; width:1920px; height:1080px;">
+      <img src="../../XDDQ/art/02_pet/kernel_draw_bg/bg.png" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0.68;">
+      <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(251,243,223,0.5) 0%, rgba(251,243,223,0.18) 40%, rgba(251,243,223,0.5) 100%);"></div>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:26px; width:640px;">
+      <div class="plate" style="padding:14px 18px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="我方头像" style="width:68px; height:68px; border-radius:50%; border:3px solid var(--outline);">
+          <div style="flex:1; min-width:0;">
+            <p class="t-title" style="font-size:22px;">无名剑修</p>
+            <p class="t-cap num">攻 2400　防 860　速 320</p>
+          </div>
+        </div>
+        <div class="hpbar" id="hpSelf" style="margin-top:10px;"><i></i></div>
+        <div style="display:flex; justify-content:space-between; margin-top:4px;">
+          <p class="t-micro num" id="hpSelfText">12000 / 12000</p>
+          <p class="t-micro num" id="energyText">能量 0 / 10000</p>
+        </div>
+        <div class="energybar" id="energySelf" style="margin-top:4px;"><i></i></div>
+      </div>
+    </div>
+
+    <div class="el" style="left:740px; top:26px; width:440px;">
+      <div class="plate is-red" style="padding:14px 20px; text-align:center;">
+        <p class="t-title" id="roundText" style="font-size:30px; color:var(--cinnabar);">第 1 回合</p>
+        <p class="t-micro" style="margin-top:2px;">上限 30 回合</p>
+      </div>
+    </div>
+
+    <div class="el" style="left:1240px; top:26px; width:640px;">
+      <div class="plate" style="padding:14px 18px;">
+        <div style="display:flex; align-items:center; gap:12px; flex-direction:row-reverse;">
+          <img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="敌方头像" style="width:68px; height:68px; border-radius:50%; border:3px solid var(--outline); transform:scaleX(-1);">
+          <div style="flex:1; min-width:0; text-align:right;">
+            <p class="t-title" style="font-size:22px;">青崖散人</p>
+            <p class="t-cap num">攻 1750　防 680　速 260</p>
+          </div>
+        </div>
+        <div class="hpbar is-foe" id="hpFoe" style="margin-top:10px;"><i></i></div>
+        <p class="t-micro num" id="hpFoeText" style="margin-top:4px; text-align:right;">10500 / 10500</p>
+      </div>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:230px; width:1840px;">
+      <div class="queue">
+        <span class="queue-mark" style="left:16px;"><img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="我方"></span>
+        <span class="queue-mark is-foe" style="left:300px;"><img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="敌方" style="transform:scaleX(-1);"></span>
+        <span class="queue-mark" style="left:620px;"><img src="../../XDDQ/art/02_pet/circular_icon/111001.png" alt="灵宠"></span>
+        <span class="queue-mark is-foe" style="left:1180px;"><img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="敌方" style="transform:scaleX(-1);"></span>
+        <span class="queue-mark" style="left:1560px;"><img src="../../XDDQ/art/01_player/circular_icon/140501.png" alt="我方"></span>
+      </div>
+    </div>
+
+    <div class="el" style="left:460px; top:326px; width:1000px;">
+      <div class="v4-banner" id="banner"></div>
+    </div>
+
+    <div class="el" style="left:160px; top:430px; width:540px; height:430px;">
+      <img src="../../Game/Content/Art/frames/players/140501/idle/0000.png" alt="我方立绘" style="position:absolute; left:0; top:40px; width:380px; height:380px; object-fit:contain;">
+      <img src="../../Game/Content/Art/frames/pets/111001/stand/0000.png" alt="我方灵宠" style="position:absolute; left:310px; top:230px; width:200px; height:200px; object-fit:contain;">
+      <span class="v4-float is-self" id="floatSelf" style="left:60px; top:0;"></span>
+    </div>
+
+    <div class="el" style="left:1220px; top:430px; width:540px; height:430px;">
+      <img src="../../Game/Content/Art/frames/players/140501/idle/0000.png" alt="敌方立绘" style="position:absolute; right:0; top:40px; width:380px; height:380px; object-fit:contain; transform:scaleX(-1);">
+      <span class="v4-float" id="floatFoe" style="right:60px; top:0;"></span>
+    </div>
+
+    <div class="el" style="left:var(--safe); top:900px; width:1100px; display:flex; align-items:center; gap:10px;">
+      <button type="button" class="v4-btn is-jade" data-act="play">播放</button>
+      <button type="button" class="v4-btn" data-act="speed" data-x="1">1 倍</button>
+      <button type="button" class="v4-btn" data-act="speed" data-x="2">2 倍</button>
+      <button type="button" class="v4-btn" data-act="speed" data-x="4">4 倍</button>
+      <button type="button" class="v4-btn" data-act="skip">跳过</button>
+      <button type="button" class="v4-btn is-ghost" data-act="battlereset">重置</button>
+      <span class="t-micro" style="margin-left:8px;">匹配模式为服务端结算后的完整重放。</span>
+    </div>
+
+    <div class="el" style="left:1220px; top:872px; width:660px;">
+      <div class="plate" style="padding:14px 20px; height:180px; overflow:hidden;">
+        <p class="t-micro">战报</p>
+        <div id="battleLog" style="margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="el" id="resultOverlay" hidden style="left:0; top:0; width:1920px; height:1080px; background:var(--scrim); display:flex; align-items:center; justify-content:center;">
+      <div class="plate" style="width:620px; padding:36px 44px; text-align:center;">
+        <span class="seal-badge">捷</span>
+        <p class="t-title" style="margin-top:16px; font-size:32px;">本场大捷</p>
+        <p class="t-cap" style="margin-top:6px;">胜场 1 / 10　心 5</p>
+        <div style="display:flex; gap:12px; justify-content:center; margin-top:24px;">
+          <button type="button" class="v4-btn is-primary" data-goto="result">查看结算</button>
+          <button type="button" class="v4-btn" data-act="battlereset">重看本场</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!--结算-->
+  <section class="view" data-view="result" aria-label="结算" hidden>
+    <div class="el" style="left:260px; top:150px; width:1400px;">
+      <div class="plate" style="padding:44px 56px;">
+        <div style="display:flex; align-items:center; gap:40px;">
+          <span class="seal-badge" style="width:160px; height:160px; font-size:78px;">捷</span>
+          <div>
+            <p class="t-display" style="color:var(--cinnabar);">第 1 回合　大捷</p>
+            <p class="t-body" style="margin-top:8px; color:var(--ink-2);">对手 青崖散人　同胜场匹配</p>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; margin-top:34px;">
+          <div class="hang"><p class="t-micro">胜场</p><p class="t-title num" style="margin-top:4px; font-size:32px;">1 / 10</p></div>
+          <div class="hang"><p class="t-micro">心</p><p class="t-title num" style="margin-top:4px; font-size:32px;">5</p></div>
+          <div class="hang"><p class="t-micro">造成伤害</p><p class="t-title num" style="margin-top:4px; font-size:32px;">6490</p></div>
+          <div class="hang"><p class="t-micro">承受伤害</p><p class="t-title num" style="margin-top:4px; font-size:32px;">1820</p></div>
+        </div>
+        <div style="display:flex; gap:14px; margin-top:34px;">
+          <button type="button" class="v4-btn is-primary is-lg" data-goto="shop">下一回合</button>
+          <button type="button" class="v4-btn is-lg" data-goto="battle">重看战斗</button>
+          <button type="button" class="v4-btn is-lg" data-goto="home" style="margin-left:auto;">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</div>
+</div>
+
+<script src="v4-core.js"></script>
+<script>
+(function () {
+	'use strict';
+	var stage = document.getElementById('stage');
+	var wrap = document.getElementById('stageWrap');
+
+	function fit() {
+		var s = Math.min(window.innerWidth / 1920, (window.innerHeight - 49) / 1080);
+		wrap.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+	}
+	window.addEventListener('resize', fit);
+	fit();
+
+	V4.bindViews(document);
+	V4.bindActs(stage);
+
+	function refresh() {
+		V4.renderTop(document.getElementById('topShop'));
+		V4.renderStats(document.getElementById('statsShop'));
+		V4.renderPet(document.getElementById('petSlot'));
+		V4.renderTrick(document.getElementById('trickSlot'));
+		V4.renderOcc(document.getElementById('occShop'));
+		V4.renderShop(document.getElementById('shopGrid'));
+		V4.renderBattleLog(document.getElementById('battleLog'));
+		V4.renderBattleState({
+			banner: document.getElementById('banner'),
+			round: document.getElementById('roundText'),
+			hpSelf: document.getElementById('hpSelf'),
+			hpFoe: document.getElementById('hpFoe'),
+			hpSelfText: document.getElementById('hpSelfText'),
+			hpFoeText: document.getElementById('hpFoeText'),
+			energy: document.getElementById('energySelf'),
+			energyText: document.getElementById('energyText'),
+			floatSelf: document.getElementById('floatSelf'),
+			floatFoe: document.getElementById('floatFoe'),
+			result: document.getElementById('resultOverlay')
+		});
+		var roll = document.getElementById('btnRoll');
+		roll.textContent = V4.state.freeRoll > 0 ? '刷新（免费 ×' + V4.state.freeRoll + '）' : '刷新（1 金）';
+		var p = V4.petById(V4.state.pet.id);
+		document.getElementById('petShop').src = V4.petArt(p.id);
+		var modes = stage.querySelectorAll('[data-mode]');
+		for (var i = 0; i < modes.length; i++) {
+			modes[i].classList.toggle('is-on', modes[i].getAttribute('data-mode') === V4.state.mode);
+		}
+	}
+	V4.on(refresh);
+	V4.reset();
+	V4.battleReset();
+	refresh();
+
+	V4.frameAnim(document.getElementById('heroHome'), 'hero', null, 20, 90);
+	V4.frameAnim(document.getElementById('heroShop'), 'hero', null, 20, 90);
+}());
+</script>
+</body>
+</html>

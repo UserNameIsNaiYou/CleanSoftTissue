@@ -24,6 +24,7 @@ public:
 	//游戏玩法
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CleanSoftTissue|Scenario") TMap<FGameplayTag, TSubclassOf<ACleanSoftTissueScenarioBase>> ScenarioClassTable = {}; //玩法标签到玩法类
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CleanSoftTissue|Scenario") FGameplayTag StartupScenarioTag = FGameplayTag(); //启动时进入的玩法标签
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CleanSoftTissue|Scenario") bool bPreferLobbyOnStartup = true; //优先从主大厅进入（保留演武测试注册）
 	//游戏玩法
 
 private:

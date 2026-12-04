@@ -18,6 +18,7 @@ public class CleanSoftTissue : ModuleRules
 			"UMG", "Slate", "SlateCore",
 			"ApplicationCore", //剪贴板
 			"ImageWrapper", "Json", "JsonUtilities", "Projects",
+			"HTTP", "WebSockets", //轻联网HTTP请求与后续长连接推送
 			"GameplayAbilities", //GAS的AttributeSet与ExecCalc与GE
 			"GameplayTags",
 			"GameplayTasks" //战斗回放AbilityTask的TickTask与任务生命周期

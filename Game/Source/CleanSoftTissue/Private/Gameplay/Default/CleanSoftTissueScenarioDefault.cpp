@@ -5,12 +5,14 @@
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualComponent.h"
 #include "Base/Support/GM/CleanSoftTissueGMLibrary.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
+#include "Base/Support/UI/CleanSoftTissueUISubsystem.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Gameplay/Lobby/CleanSoftTissueLobbyWidget.h"
 
 namespace
 {
@@ -19,6 +21,7 @@ namespace
 	const FName DefaultShowcasePlayAnimName(TEXT("attack")); //GM未传动作名时的默认非循环测试动作，走导入管线洗出的标准名
 	const FRotator StageCameraLookAtXZRotation(0.0f, -90.0f, 0.0f); //沿-Y方向正视Spine所在的XZ平面
 	const FName MainShellUIKey(TEXT("MainShell")); //主壳界面在UIList中的主键
+	const FName ReturnLobbyUIKey(TEXT("ReturnLobby")); //右上角返回大厅浮标主键
 }
 
 //*******************************************************************生命周期*******************************************************************//
@@ -43,6 +46,10 @@ void ACleanSoftTissueScenarioDefault::OnEnter()
 	if (UWorld* World = GetWorld(); World && World->GetGameInstance())
 	{
 		ShowUI(MainShellUIKey);
+		if (UCleanSoftTissueUISubsystem* UISub = UCleanSoftTissueUISubsystem::Get(this))
+		{
+			UISub->ShowNativeUI(ReturnLobbyUIKey, UCleanSoftTissueReturnLobbyOverlay::StaticClass(), 50);
+		}
 	}
 
 #if WITH_EDITOR
@@ -80,6 +87,10 @@ void ACleanSoftTissueScenarioDefault::OnTick(float DeltaSeconds)
 void ACleanSoftTissueScenarioDefault::OnExit(const FString& Reason)
 {
 	HideUI(MainShellUIKey);
+	if (UCleanSoftTissueUISubsystem* UISub = UCleanSoftTissueUISubsystem::Get(this))
+	{
+		UISub->HideUI(ReturnLobbyUIKey);
+	}
 #if WITH_EDITOR
 	if (bGMCommandsRegistered)
 	{

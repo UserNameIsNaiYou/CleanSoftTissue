@@ -7,7 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
-#include "Gameplay/Battle/CleanSoftTissueBattleFlowComponent.h"
+#include "Gameplay/Battle/CleanSoftTissueBattleStageComponent.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 #include "TimerManager.h"
 
@@ -20,7 +20,7 @@ namespace
 	//按解析出的特效配置行在舞台生成特效Actor
 	ACleanSoftTissueBattleEffectActor* SpawnBattleEffectFromRow(UWorld* World, const FBattleEffectConfigRow* EffectRow,
 		ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
-		UCleanSoftTissueBattleFlowComponent* FlowComponent)
+		UCleanSoftTissueBattleStageComponent* StageComponent)
 	{
 		if (!World || !EffectRow || !EffectRow->SpineTag.IsValid())
 		{
@@ -63,7 +63,7 @@ namespace
 			return nullptr;
 		}
 
-		EffectActor->BindBattleLifecycle(FlowComponent);
+		EffectActor->BindBattleLifecycle(StageComponent);
 		const bool bLoopEffect = EffectRow->AttachType == EBattleEffectAttachType::BuffLoop;
 
 		if (EffectRow->AttachType == EBattleEffectAttachType::Projectile && TargetUnit)
@@ -105,7 +105,7 @@ ACleanSoftTissueBattleEffectActor::ACleanSoftTissueBattleEffectActor()
 //按特效Tag按需查找数据表并生成特效Actor
 ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattleEffectByTag(
 	UObject* WorldContextObject, const FGameplayTag& EffectTag, ACleanSoftTissueUnit* CasterUnit,
-	ACleanSoftTissueUnit* TargetUnit, UCleanSoftTissueBattleFlowComponent* FlowComponent)
+	ACleanSoftTissueUnit* TargetUnit, UCleanSoftTissueBattleStageComponent* StageComponent)
 {
 	if (!EffectTag.IsValid() || !WorldContextObject)
 	{
@@ -133,13 +133,13 @@ ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattl
 			}
 		}
 	}
-	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, FlowComponent);
+	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, StageComponent);
 }
 
 //按特效ID按需查找数据表并生成特效Actor
 ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattleEffectById(
 	UObject* WorldContextObject, int32 EffectId, ACleanSoftTissueUnit* CasterUnit, ACleanSoftTissueUnit* TargetUnit,
-	UCleanSoftTissueBattleFlowComponent* FlowComponent)
+	UCleanSoftTissueBattleStageComponent* StageComponent)
 {
 	if (EffectId <= 0 || !WorldContextObject)
 	{
@@ -168,27 +168,61 @@ ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattl
 			}
 		}
 	}
-	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, FlowComponent);
+	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, StageComponent);
 }
 //*******************************************************************特效生成*******************************************************************//
 
 
-//*******************************************************************流程绑定*******************************************************************//
-//绑定战斗流程以响应重开清理
-void ACleanSoftTissueBattleEffectActor::BindBattleLifecycle(UCleanSoftTissueBattleFlowComponent* FlowComponent)
+//*******************************************************************演出同步*******************************************************************//
+//统一倍速，作用于骨骼播放速率与弹道飞行速度
+void ACleanSoftTissueBattleEffectActor::SetEffectSpeedMultiplier(float InMultiplier)
 {
-	if (UCleanSoftTissueBattleFlowComponent* PrevFlow = ObservedFlowComponent.Get())
+	SpeedMultiplier = FMath::Clamp(InMultiplier, 0.25f, 8.0f);
+	if (VisualComponent)
 	{
-		PrevFlow->OnBattleStarted.RemoveDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleBattleStarted);
-	}
-	ObservedFlowComponent = FlowComponent;
-
-	if (FlowComponent)
-	{
-		FlowComponent->OnBattleStarted.AddDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleBattleStarted);
+		VisualComponent->SetPlaybackRate(SpeedMultiplier);
 	}
 }
-//*******************************************************************流程绑定*******************************************************************//
+
+//暂停或恢复特效表现
+void ACleanSoftTissueBattleEffectActor::SetEffectPaused(bool bInPaused)
+{
+	bEffectPaused = bInPaused;
+	if (VisualComponent)
+	{
+		VisualComponent->SetAnimationPaused(bInPaused);
+	}
+	if (UWorld* World = GetWorld(); World && LifetimeTimerHandle.IsValid())
+	{
+		if (bInPaused)
+		{
+			World->GetTimerManager().PauseTimer(LifetimeTimerHandle);
+		}
+		else
+		{
+			World->GetTimerManager().UnPauseTimer(LifetimeTimerHandle);
+		}
+	}
+}
+//*******************************************************************演出同步*******************************************************************//
+
+
+//*******************************************************************舞台绑定*******************************************************************//
+//绑定舞台组件以响应重开清理
+void ACleanSoftTissueBattleEffectActor::BindBattleLifecycle(UCleanSoftTissueBattleStageComponent* StageComponent)
+{
+	if (UCleanSoftTissueBattleStageComponent* PreviousStage = ObservedStageComponent.Get())
+	{
+		PreviousStage->OnStageReset.RemoveDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleStageReset);
+	}
+	ObservedStageComponent = StageComponent;
+
+	if (StageComponent)
+	{
+		StageComponent->OnStageReset.AddDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleStageReset);
+	}
+}
+//*******************************************************************舞台绑定*******************************************************************//
 
 
 //*******************************************************************特效初始化*******************************************************************//
@@ -265,7 +299,7 @@ void ACleanSoftTissueBattleEffectActor::InitializeProjectile(const FUnitSpineAss
 void ACleanSoftTissueBattleEffectActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!bProjectileActive)
+	if (!bProjectileActive || bEffectPaused)
 	{
 		return;
 	}
@@ -273,7 +307,7 @@ void ACleanSoftTissueBattleEffectActor::Tick(float DeltaSeconds)
 	const FVector CurrentLocation = GetActorLocation();
 	const FVector ToTarget = ProjectileTargetLocation - CurrentLocation;
 	const float RemainingDistance = static_cast<float>(ToTarget.Size());
-	const float StepDistance = ProjectileMoveSpeed * DeltaSeconds;
+	const float StepDistance = ProjectileMoveSpeed * SpeedMultiplier * DeltaSeconds;
 	if (RemainingDistance <= StepDistance || RemainingDistance <= KINDA_SMALL_NUMBER)
 	{
 		//到达目标点后立即销毁，命中特效由受击特效承载
@@ -283,14 +317,14 @@ void ACleanSoftTissueBattleEffectActor::Tick(float DeltaSeconds)
 	SetActorLocation(CurrentLocation + ToTarget.GetSafeNormal() * StepDistance);
 }
 
-//销毁前解绑流程委托与定时器
+//销毁前解绑舞台委托与定时器
 void ACleanSoftTissueBattleEffectActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (UCleanSoftTissueBattleFlowComponent* PrevFlow = ObservedFlowComponent.Get())
+	if (UCleanSoftTissueBattleStageComponent* PreviousStage = ObservedStageComponent.Get())
 	{
-		PrevFlow->OnBattleStarted.RemoveDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleBattleStarted);
+		PreviousStage->OnStageReset.RemoveDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleStageReset);
 	}
-	ObservedFlowComponent.Reset();
+	ObservedStageComponent.Reset();
 
 	if (UWorld* World = GetWorld())
 	{
@@ -302,8 +336,8 @@ void ACleanSoftTissueBattleEffectActor::EndPlay(const EEndPlayReason::Type EndPl
 
 
 //*******************************************************************自毁与清理*******************************************************************//
-//响应战斗重开，自动清理残留特效
-void ACleanSoftTissueBattleEffectActor::HandleBattleStarted()
+//响应舞台重置，自动清理残留特效
+void ACleanSoftTissueBattleEffectActor::HandleStageReset()
 {
 	Destroy();
 }
