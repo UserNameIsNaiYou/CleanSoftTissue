@@ -34,9 +34,15 @@ Game/Plugins/*/Source/*/obj/
 Game/Plugins/UnLua/Source/ThirdParty/Lua/lua-5.4.3/lib-c/Win64/Release/Lua.dll
 Game/Plugins/UnLua/Source/ThirdParty/Lua/lua-5.4.3/lib-c/Win64/Release/Lua.pdb
 
+# ---- UBT 生成工程文件时重写的 UBT 插件 props（含本机引擎绝对路径，每次由 UBT 自动重生，不入库） ----
+*.ubtplugin.csproj.props
+
 # ---- 美术管线大体积输出（866MB，走移动硬盘备份，不入库） ----
 Game/pipeline/out/
 # Content/Art 下的 frames/icons 走 Git LFS 入库（见 .gitattributes）
+
+# ---- XDDQ 参考资料数据（2.9GB，仅本地查阅，不入库） ----
+XDDQ/
 
 # ---- WorkBuddy 调试日志与临时文件（含 734MB 的 run_verify 系列） ----
 .workbuddy/build-logs/

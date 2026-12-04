@@ -243,21 +243,6 @@ if ($docHits.Count -gt 0) {
     Write-Warn ("{0} documentation lines contain drive letter paths (informational)" -f $docHits.Count)
 }
 
-# ------------------------------------------------ UnLua UBT plugin fallback
-$props = Join-Path $projectRoot 'Plugins\UnLua\Source\UnLuaDefaultParamCollectorUbtPlugin\UnLuaDefaultParamCollectorUbtPlugin.ubtplugin.csproj.props'
-if (Test-Path $props) {
-    $propsText = Get-Content $props -Raw
-    if ($propsText -match [regex]::Escape('$(UE_ENGINE_DIR)')) {
-        Write-Pass 'UnLua UBT props fallback uses UE_ENGINE_DIR'
-    } elseif ($propsText -match $drivePattern) {
-        Write-Fail 'UnLua UBT props fallback still hardcodes a machine path, see Docs\Repo\EngineAssociationDiff.md'
-    } else {
-        Write-Warn 'UnLua UBT props fallback is neither machine path nor UE_ENGINE_DIR'
-    }
-} else {
-    Write-Warn 'UnLua UBT props not found, skipping'
-}
-
 # ------------------------------------------------------------ lfs pointers
 $lfsPatterns = @('Content/Art/frames/', 'Content/Art/icons/')
 $pointerCount = 0
