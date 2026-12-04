@@ -1,5 +1,5 @@
--- WBP_BattleHUD.lua - Hallmark v2.0 宋院宣卷 + 顶栏三联流觞卷实战演武HUD
--- 职责: 订阅BattleFlowComponent事件, ASC属性变更委托与战斗组件表现反馈驱动HUD与战报
+--WBP_BattleHUD.lua - Hallmark v2.0宋院宣卷 + 顶栏三联流觞卷实战演武HUD
+--职责：订阅BattleFlowComponent事件，ASC属性变更委托与战斗组件表现反馈驱动HUD与战报
 local M = UnLua.Class()
 local UI = require "common.ui"
 local Data = require "common.data"
@@ -66,7 +66,7 @@ local function SafeRemoveDelegate(delegate, obj, fn)
     end
 end
 
--- HUD状态行关心的GAS状态Tag, 仅在布尔翻转时刷新文本
+--HUD状态行关心的GAS状态Tag，仅在布尔翻转时刷新文本
 local StateTags = {
     Stunned = MakeGameplayTag("Battle.State.Stunned"),
     Burn = MakeGameplayTag("Battle.State.Burn"),
@@ -93,7 +93,7 @@ local function PushLog(msg)
     RefreshBattleLogs()
 end
 
--- 真实Spine舞台接管角色演绎, 旧PNG舞台占位控件保持隐藏
+--真实Spine舞台接管角色演绎，舞台占位控件保持隐藏
 local function HideLegacyStageWidgets()
     UI.Show(Refs.BattleBg, false)
     UI.Show(Refs.ArenaGround, false)
@@ -183,7 +183,7 @@ local function RefreshSideTagLine(sideKey)
     UI.SetText(stateWidget, table.concat(badges, " "))
 end
 
--- 按名直读ASC的Tag计数, 仅在眩晕/灼烧状态翻转时刷新状态行
+--按名直读ASC的Tag计数，仅在眩晕/灼烧状态翻转时刷新状态行
 local function SyncSideStateTags(sideKey)
     local side = S.Sides[sideKey]
     local asc = side and side.Asc or nil
@@ -322,7 +322,7 @@ local function RefreshInitialHeader(self)
     RefreshSideTagLine("ally")
     RefreshSideTagLine("foe")
 
-    -- 同步头像与灵宠小标
+    --同步头像与灵宠小标
     UI.SetAvatarPNG(Refs.HeroAvatar, Data.Hero.Portrait, "ui_ico_home")
     UI.SetAvatarPNG(Refs.QAllyAvatar, Data.Hero.Portrait, "ui_ico_home")
 
@@ -388,7 +388,7 @@ local function ShowBattleResultModal(reasonEnum, winnerEnum, endRound, maxRound)
     UI.Show(Refs.ResultOverlay, true)
 end
 
--- 解绑旧单位ASC与战斗组件上的表现委托
+--解绑旧单位ASC与战斗组件上的表现委托
 local function UnbindUnitASCs(self)
     local allySide = S.Sides.ally
     if allySide then
@@ -539,7 +539,7 @@ function M:HandleFoeBattleFeedback(feedbackTag, magnitude, sourceFlags)
     HandleSideBattleFeedback("foe", feedbackTag, magnitude, sourceFlags)
 end
 
--- 开战广播: 生成单位与ASC已就绪, 在此挂载双方属性委托与战斗表现反馈并拉取初始属性快照
+--开战广播：生成单位与ASC已就绪，在此挂载双方属性委托与战斗表现反馈并拉取初始属性快照
 function M:HandleBattleStarted()
     UnbindUnitASCs(self)
     local battleScenario = UI.ActiveScenario(self)
@@ -552,7 +552,7 @@ function M:HandleBattleStarted()
     BindSideUnitASC(self, "foe", foeUnit, self.HandleFoeAttrChanged, self.HandleFoeBattleFeedback)
 end
 
--- 回合变更: 直接刷新顶栏
+--回合变更：直接刷新顶栏
 function M:HandleRoundChanged(round, maxRound)
     S.CurrentRound = math.max(1, round or 1)
     S.MaxRound = math.max(1, maxRound or 30)
@@ -560,7 +560,7 @@ function M:HandleRoundChanged(round, maxRound)
     UI.SetText(Refs.RoundCapText, string.format("/ %d", S.MaxRound))
 end
 
--- 行动开始: 更新状态栏, 招式横幅与行动序轴插头位置
+--行动开始：更新状态栏，招式横幅与行动序轴插头位置
 function M:HandleActionStarted(actorTeam, actorName, actionTag)
     local bMyselfAct = (actorTeam == UE.EBattleTeam.Myself) or (actorTeam == tonumber(UE.EBattleTeam.Myself))
     local actorLabel = tostring(actorName or "")
@@ -581,7 +581,7 @@ function M:HandleActionStarted(actorTeam, actorName, actionTag)
     end
 end
 
--- 战斗结束: 定格结果弹窗并释放单位ASC引用
+--战斗结束：定格结果弹窗并释放单位ASC引用
 function M:HandleResult(result)
     S.bPlaying = false
     UnbindUnitASCs(self)
@@ -613,7 +613,7 @@ local function BindBattleEvents(self, battleScenario)
     flow.OnBattleResultReturned:Add(self, self.HandleResult)
 end
 
--- 开启一场真实Spine2D战斗, 由Flow事件, ASC属性委托与战斗组件表现反馈驱动UI
+--开启一场真实Spine2D战斗，由Flow事件，ASC属性委托与战斗组件表现反馈驱动UI
 local function StartNewBattle(self)
     local battleScenario = UI.ActiveScenario(self)
     if not battleScenario then

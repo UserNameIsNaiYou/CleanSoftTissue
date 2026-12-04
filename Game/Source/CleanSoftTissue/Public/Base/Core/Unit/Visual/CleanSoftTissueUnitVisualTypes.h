@@ -21,21 +21,16 @@ struct CLEANSOFTTISSUE_API FUnitSpineAssetEntry
 {
 	GENERATED_BODY()
 
-	//Spine骨骼数据资产
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unit|Visual", meta = (AllowedClasses = "/Script/SpinePlugin.SpineSkeletonDataAsset"))
-	TSoftObjectPtr<UObject> SkeletonDataAsset;
+	//骨骼资源
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unit|Visual", meta = (AllowedClasses = "/Script/SpinePlugin.SpineSkeletonDataAsset")) TSoftObjectPtr<UObject> SkeletonDataAsset; //Spine骨骼数据资产
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unit|Visual", meta = (AllowedClasses = "/Script/SpinePlugin.SpineAtlasAsset")) TSoftObjectPtr<UObject> AtlasDataAsset; //Spine图集资产
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unit|Visual") float VisualScale = 1.0f; //视觉缩放
+	//骨骼资源
 
-	//Spine图集资产
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unit|Visual", meta = (AllowedClasses = "/Script/SpinePlugin.SpineAtlasAsset"))
-	TSoftObjectPtr<UObject> AtlasDataAsset;
-
-	//视觉缩放
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unit|Visual")
-	float VisualScale = 1.0f;
-
-	//是否已同时配置骨骼与图集
-	bool IsConfigured() const
+	//状态查询
+	bool IsConfigured() const //是否已同时配置骨骼与图集
 	{
 		return !SkeletonDataAsset.IsNull() && !AtlasDataAsset.IsNull();
 	}
+	//状态查询
 };

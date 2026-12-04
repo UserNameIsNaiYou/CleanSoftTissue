@@ -33,12 +33,12 @@ namespace
 	const TCHAR* StageBackdropMaterialPath = TEXT("/Game/Maps/Test/Shared/Scene/M_BattleQuad.M_BattleQuad"); //舞台背景Unlit材质
 	const TCHAR* StageBackdropTexturePath = TEXT("/Game/Art/ui/ui_bg_qianli.ui_bg_qianli"); //水墨千里江山背景纹理
 	const FName StageBackdropTextureParam(TEXT("QuadTex")); //M_BattleQuad的纹理参数名
-	constexpr float StageBackdropDepthY = -180.0f; //背景板位于角色身后, 避免遮挡Spine2D实体
-	constexpr float StageBackdropDesignAspect = 16.0f / 9.0f; //水墨背景纹理原生宽高比(2560x1440)
-	constexpr float StageBackdropPlaneUnitSize = 100.0f; //Engine/BasicShapes/Plane默认边长(cm)
-	constexpr float StageBackdropCoverBleed = 1.01f; //边缘留1%余量, 避免亚像素黑边
+	constexpr float StageBackdropDepthY = -180.0f; //背景板位于角色身后，避免遮挡Spine2D实体
+	constexpr float StageBackdropDesignAspect = 16.0f / 9.0f; //水墨背景纹理原生宽高比（2560x1440）
+	constexpr float StageBackdropPlaneUnitSize = 100.0f; //Engine/BasicShapes/Plane默认边长（cm）
+	constexpr float StageBackdropCoverBleed = 1.01f; //边缘留1%余量，避免亚像素黑边
 
-	//判断队列优先级: 剩余时间优先, 同时间立即插队优先于普通到期, 同为立即插队死亡最优先, 其余按入队序号
+	//判断队列优先级：剩余时间优先，同时间立即插队优先于普通到期，同为立即插队死亡最优先，其余按入队序号
 	bool IsHigherPriorityEntry(const FBattleActionQueueEntry& Candidate, const FBattleActionQueueEntry& Reference)
 	{
 		if (FMath::Abs(Candidate.RemainingTime - Reference.RemainingTime) > BattleTimeEpsilon)
@@ -91,6 +91,7 @@ namespace
 	}
 }
 
+//*******************************************************************生命周期*******************************************************************//
 //构造
 UCleanSoftTissueBattleFlowComponent::UCleanSoftTissueBattleFlowComponent()
 {
@@ -110,7 +111,10 @@ void UCleanSoftTissueBattleFlowComponent::EndPlay(const EEndPlayReason::Type End
 	ShutdownStage();
 	Super::EndPlay(EndPlayReason);
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************舞台相机与清理控制*******************************************************************//
 void UCleanSoftTissueBattleFlowComponent::InitializeStage()
 {
 	SpawnStageCamera();
@@ -149,12 +153,15 @@ void UCleanSoftTissueBattleFlowComponent::ShutdownStage()
 	StageCamera = nullptr;
 }
 
-//销毁场上单位并重置运行状态, 供离场或显式清场调用
+//销毁场上单位并重置运行状态，供离场或显式清场调用
 void UCleanSoftTissueBattleFlowComponent::ClearBattleStage()
 {
 	ClearPreviousBattle();
 }
+//*******************************************************************舞台相机与清理控制*******************************************************************//
 
+
+//*******************************************************************舞台搭建*******************************************************************//
 void UCleanSoftTissueBattleFlowComponent::SpawnStageCamera()
 {
 	if (IsValid(StageCamera))
@@ -182,13 +189,13 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageCamera()
 		CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
 		CameraComponent->SetOrthoWidth(FMath::Max(100.0f, CleanSoftTissueBattleRule::StageCameraOrthoWidth));
 		CameraComponent->bConstrainAspectRatio = false;
-		//锁定MaintainYFOV, 使OrthoWidth固定对应垂直高度900cm(16:9视口水平宽度1600cm)
+		//锁定MaintainYFOV，使OrthoWidth固定对应垂直高度900cm（16:9视口水平宽度1600cm）
 		CameraComponent->bOverrideAspectRatioAxisConstraint = true;
 		CameraComponent->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
 	}
 }
 
-//在2D单位身后生成水墨背景板, 避免纯空世界黑底并让Spine角色位于背景与HUD之间
+//在2D单位身后生成水墨背景板，避免纯空世界黑底并让Spine角色位于背景与HUD之间
 void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
 {
 	if (IsValid(StageBackdropActor))
@@ -211,8 +218,8 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
 		return;
 	}
 
-	//AActor没有默认RootComponent, 先将位置与旋转赋给作为Root的MeshComponent再挂载, 否则平面会留在原点平躺成黑底
-	//Roll=-90使Plane局部+X(U:0->1)朝+X(屏幕左->右), 局部+Y(V:1->0)朝+Z(上)
+	//AActor没有默认RootComponent，先将位置与旋转赋给作为Root的MeshComponent再挂载，否则平面会留在原点平躺成黑底
+	//Roll=-90使Plane局部+X（U:0->1）朝+X（屏幕左->右），局部+Y（V:1->0）朝+Z（上）
 	const FVector BackdropLocation(
 		CleanSoftTissueBattleRule::StageCameraLocation.X,
 		StageBackdropDepthY,
@@ -255,7 +262,7 @@ void UCleanSoftTissueBattleFlowComponent::SpawnStageBackdrop()
 	UpdateStageBackdropScale();
 }
 
-//按MaintainYFOV正交相机与视口实时比例缩放背景板, 确保四边全屏无黑边且不拉伸纹理
+//按MaintainYFOV正交相机与视口实时比例缩放背景板，确保四边全屏无黑边且不拉伸纹理
 void UCleanSoftTissueBattleFlowComponent::UpdateStageBackdropScale()
 {
 	if (!IsValid(StageBackdropActor))
@@ -294,7 +301,7 @@ void UCleanSoftTissueBattleFlowComponent::UpdateStageBackdropScale()
 		}
 	}
 
-	//MaintainYFOV下StageCameraOrthoWidth实为垂直可见高度(900cm), 水平宽度随视口比例展开
+	//MaintainYFOV下StageCameraOrthoWidth实为垂直可见高度（900cm），水平宽度随视口比例展开
 	const float VisibleHeight = FMath::Max(100.0f, CleanSoftTissueBattleRule::StageCameraOrthoWidth);
 	const float VisibleWidth = VisibleHeight * ViewportAspect;
 	const float TargetWidth = FMath::Max(VisibleWidth, VisibleHeight * StageBackdropDesignAspect) * StageBackdropCoverBleed;
@@ -305,7 +312,7 @@ void UCleanSoftTissueBattleFlowComponent::UpdateStageBackdropScale()
 		1.0f));
 }
 
-//GameMode默认在(0,0,0)生成带球体网格的DefaultPawn, 无光照场景下会正交投成中央黑圆, 进入舞台时统一隐藏
+//GameMode默认在（0,0,0）生成带球体网格的DefaultPawn，无光照场景下会正交投成中央黑圆，进入舞台时统一隐藏
 void UCleanSoftTissueBattleFlowComponent::HideDefaultStagePawns()
 {
 	UWorld* World = GetWorld();
@@ -345,8 +352,11 @@ bool UCleanSoftTissueBattleFlowComponent::TryBindStageCamera()
 	return PlayerController->GetViewTarget() == StageCamera;
 }
 //摄像机逻辑
+//*******************************************************************舞台搭建*******************************************************************//
 
-//按SkillTag以原生O(1)哈希先查DT_Trick再查DT_Occultism, 未配置表指针时延迟加载默认资产
+
+//*******************************************************************Unit与技能配置*******************************************************************//
+//按SkillTag以原生O（1）哈希先查DT_Trick再查DT_Occultism，未配置表指针时延迟加载默认资产
 const FSkillConfigRow* UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag(const FGameplayTag& SkillTag) const
 {
 	if (!SkillTag.IsValid())
@@ -413,7 +423,7 @@ const FSkillConfigRow* UCleanSoftTissueBattleFlowComponent::FindSkillRowByTag(co
 	return LookupInTable(MutableSelf->OccultismTable, DefaultOccultismTablePath);
 }
 
-//GameplayTag-->类,未配置时先沿父级回退再按单位角色兜底默认C++类
+//GameplayTag-->类，未配置时先沿父级回退再按单位角色兜底默认C++类
 TSubclassOf<ACleanSoftTissueUnit> UCleanSoftTissueBattleFlowComponent::ResolveBattleUnitClass(const FGameplayTag& UnitTag) const
 {
 	FGameplayTag CurrentTag = UnitTag;
@@ -475,8 +485,10 @@ void UCleanSoftTissueBattleFlowComponent::FindBattleUnitsByTag(const FGameplayTa
 		}
 	}
 }
+//*******************************************************************Unit与技能配置*******************************************************************//
 
 
+//*******************************************************************外部接口*******************************************************************//
 //开始战斗
 void UCleanSoftTissueBattleFlowComponent::TryStartBattle(const FStartBattleData& InStartBattleData)
 {
@@ -486,7 +498,7 @@ void UCleanSoftTissueBattleFlowComponent::TryStartBattle(const FStartBattleData&
 		return;
 	}
 
-	//上一场残留单位在这里统一销毁, 终局期间单位保留展示
+	//上一场残留单位在这里统一销毁，终局期间单位保留展示
 	ClearPreviousBattle();
 
 	if (InStartBattleData.TeamDatas.Num() != CleanSoftTissueBattleRule::BattleTeamCount)
@@ -510,7 +522,7 @@ void UCleanSoftTissueBattleFlowComponent::TryStartBattle(const FStartBattleData&
 	print(Battle, Display, TEXT("UCleanSoftTissueBattleFlowComponent::TryStartBattle started CurrentRound=%d,maxRound=%d"), CurrentRound, MaxRound);
 
 	OnBattleStarted.Broadcast();
-	//第1回合广播: 各单位组件在订阅回调中自主处理开场触发器, 回合Buff结算与间隔灵宠入队
+	//第1回合广播：各单位组件在订阅回调中自主处理开场触发器，回合Buff结算与间隔灵宠入队
 	OnBattleRoundChanged.Broadcast(CurrentRound, MaxRound);
 
 	if (bBattleStart)
@@ -519,7 +531,7 @@ void UCleanSoftTissueBattleFlowComponent::TryStartBattle(const FStartBattleData&
 	}
 }
 
-//停止战斗, 主动中断只在尚未结算时回传一次异常结果
+//停止战斗，主动中断只在尚未结算时回传一次异常结果
 void UCleanSoftTissueBattleFlowComponent::TryStopBattle(const FString& InAbortReason, EBattleEndReason Reason,EBattleTeam Winner)
 {
 	if (!bBattleStart)
@@ -532,7 +544,7 @@ void UCleanSoftTissueBattleFlowComponent::TryStopBattle(const FString& InAbortRe
 	ReturnBattleResult(Reason, Winner);
 }
 
-//加入队列: Flow只负责校验单位归属与标签合法性并维护时间排序队列
+//加入队列：Flow只负责校验单位归属与标签合法性并维护时间排序队列
 bool UCleanSoftTissueBattleFlowComponent::AddActionQueue(EBattleTeam BattleTeam, ACleanSoftTissueUnit* BattleUnit, const FGameplayTag& ActionTag, bool bImmediately, float ActionSpeed)
 {
 	if (!BattleUnit)
@@ -576,7 +588,10 @@ bool UCleanSoftTissueBattleFlowComponent::AddActionQueue(EBattleTeam BattleTeam,
 	ActionQueue.Add(QueueEntry);
 	return true;
 }
+//*******************************************************************外部接口*******************************************************************//
 
+
+//*******************************************************************流程推进*******************************************************************//
 //推进到下一次行动
 bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 {
@@ -616,7 +631,7 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 		return false;
 	}
 
-	//先对既有队列条目扣除本次推进时间, 避免后面回合广播新插队的行动被误扣时间
+	//先对既有队列条目扣除本次推进时间，避免后面回合广播新插队的行动被误扣时间
 	for (int32 QueueIndex = 0; QueueIndex < ActionQueue.Num(); ++QueueIndex)
 	{
 		ActionQueue[QueueIndex].RemainingTime = (QueueIndex == NextActionIndex)
@@ -624,7 +639,7 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 			: FMath::Max(0.0f, ActionQueue[QueueIndex].RemainingTime - ActionTime);
 	}
 
-	//跨过回合边界时推进回合并广播回合事件, 由各单位自主处理Buff/DoT与灵宠入队
+	//跨过回合边界时推进回合并广播回合事件，由各单位自主处理Buff/DoT与灵宠入队
 	CurrentDistance += ActionDistance;
 	bool bRoundAdvanced = false;
 	while (CurrentDistance > CurrentRound * CleanSoftTissueBattleRule::RoundDistance + BattleTimeEpsilon)
@@ -640,7 +655,7 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 		print_dev(Battle, Display, TEXT("UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue round=%d"), CurrentRound);
 		if (CurrentRound > 1)
 		{
-			//先在当前回合广播前推进存活单位的RoundStart周期Effect, 避免DoT致死与灵宠插队产生时序竞态
+			//先在当前回合广播前推进存活单位的RoundStart周期Effect，避免DoT致死与灵宠插队产生时序竞态
 			AdvanceRoundStartTurnEffects();
 			if (!bBattleStart)
 			{
@@ -654,7 +669,7 @@ bool UCleanSoftTissueBattleFlowComponent::ExecuteNextActionQueue()
 		}
 	}
 
-	//回合广播可能通过Buff/DoT或灵宠插入立即行动, 重新选出最高优先级条目
+	//回合广播可能通过Buff/DoT或灵宠插入立即行动，重新选出最高优先级条目
 	if (bRoundAdvanced)
 	{
 		if (!FindNextAction(NextActionIndex))
@@ -756,7 +771,7 @@ void UCleanSoftTissueBattleFlowComponent::BattleActionFinished(EBattleTeam Battl
 	ExecuteNextActionQueue();
 }
 
-//结算并广播战斗结果, 场上单位保留供死亡动作定格展示(下次开战或离场时由ClearBattleStage清理)
+//结算并广播战斗结果，场上单位保留供死亡动作定格展示（下次开战或离场时由ClearBattleStage清理）
 void UCleanSoftTissueBattleFlowComponent::ReturnBattleResult(EBattleEndReason Reason, EBattleTeam Winner)
 {
 	FBattleResult BattleResult;
@@ -777,7 +792,7 @@ void UCleanSoftTissueBattleFlowComponent::ReturnBattleResult(EBattleEndReason Re
 	OnBattleResultReturned.Broadcast(BattleResult);
 }
 
-//按FStartBattleData的阵营与Battle.Unit.*标签树查找单位类, 生成单位并直接存入BattleUnits
+//按FStartBattleData的阵营与Battle.Unit.*标签树查找单位类，生成单位并直接存入BattleUnits
 bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleData& InStartBattleData)
 {
 	UWorld* World = GetWorld();
@@ -792,7 +807,7 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 	FActorSpawnParameters SpawnParameters;
 	SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	//遍历双方阵营下的全部单位标签, 统一查BattleUnitClasses生成并写入BattleUnits
+	//遍历双方阵营下的全部单位标签，统一查BattleUnitClasses生成并写入BattleUnits
 	for (EBattleTeam BattleTeam : BattleTeams)
 	{
 		const FBattleTeamData* TeamData = InStartBattleData.TeamDatas.Find(BattleTeam);
@@ -815,7 +830,7 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 				return false;
 			}
 
-			//沿父级链从BattleUnitClasses解析单位类, 统一只需TSubclassOf<ACleanSoftTissueUnit>
+			//沿父级链从BattleUnitClasses解析单位类，统一只需TSubclassOf<ACleanSoftTissueUnit>
 			TSubclassOf<ACleanSoftTissueUnit> BattleUnitClass = ResolveBattleUnitClass(UnitTag);
 			if (!BattleUnitClass)
 			{
@@ -833,7 +848,7 @@ bool UCleanSoftTissueBattleFlowComponent::SpawnBattleUnits(const FStartBattleDat
 				return false;
 			}
 
-			//生成后立即写入BattleUnits, 既供后期按标签查找, 也确保后续初始化失败时能被ClearPreviousBattle统一销毁
+			//生成后立即写入BattleUnits，既供后期按标签查找，也确保后续初始化失败时能被ClearPreviousBattle统一销毁
 			BattleUnits.Add(UnitTag, SpawnedUnit);
 
 			//按需兜底默认骨骼总表并套用Spine骨骼与体型缩放
@@ -909,3 +924,4 @@ void UCleanSoftTissueBattleFlowComponent::AdvanceRoundStartTurnEffects()
 		}
 	}
 }
+//*******************************************************************流程推进*******************************************************************//

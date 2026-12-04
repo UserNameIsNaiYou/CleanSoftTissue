@@ -10,13 +10,17 @@
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 
+//*******************************************************************技能激活*******************************************************************//
 //构造承载全部被动触发技能的通用GA
 UCleanSoftTissueBattlePassiveGA::UCleanSoftTissueBattlePassiveGA()
 {
 	BaseActionTag = CleanSoftTissueBattleGameplayTags::BattleSkillPassiveRoot;
 }
+//*******************************************************************技能激活*******************************************************************//
 
-//按DT_Skill.TriggerTiming自主订阅开场, 回合, GAS事件或血线委托
+
+//*******************************************************************生命周期钩子*******************************************************************//
+//按DT_Skill.TriggerTiming自主订阅开场，回合，GAS事件或血线委托
 void UCleanSoftTissueBattlePassiveGA::OnDefaultBattleAbilityGranted()
 {
 	UCleanSoftTissueBattleFlowComponent* FlowComponent = GetBattleFlowComponent();
@@ -122,7 +126,10 @@ void UCleanSoftTissueBattlePassiveGA::OnBattleAbilityRemoved()
 	HpChangedHandle.Reset();
 	SubscribedEventTag = FGameplayTag();
 }
+//*******************************************************************生命周期钩子*******************************************************************//
 
+
+//*******************************************************************触发*******************************************************************//
 //通过宿主ASC激活本被动GA实例
 void UCleanSoftTissueBattlePassiveGA::TriggerPassiveAbility()
 {
@@ -138,7 +145,10 @@ void UCleanSoftTissueBattlePassiveGA::TriggerPassiveAbility()
 		AbilitySystemComponent->TryActivateAbility(CurrentSpecHandle, false);
 	}
 }
+//*******************************************************************触发*******************************************************************//
 
+
+//*******************************************************************时机监听*******************************************************************//
 //响应开场广播
 void UCleanSoftTissueBattlePassiveGA::HandleBattleStarted()
 {
@@ -158,7 +168,7 @@ void UCleanSoftTissueBattlePassiveGA::HandleBattleGameplayEvent(FGameplayTag Eve
 	TriggerPassiveAbility();
 }
 
-//响应生命值变化, 跌破阈值时激活被动
+//响应生命值变化，跌破阈值时激活被动
 void UCleanSoftTissueBattlePassiveGA::HandleHpChanged(const FOnAttributeChangeData& ChangeData)
 {
 	ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit();
@@ -193,6 +203,7 @@ void UCleanSoftTissueBattlePassiveGA::ActivateAbility(const FGameplayAbilitySpec
 	{
 		ExecuteConfiguredAtomicEffects();
 	}
-	//被动GA不占用BattleFlow行动队列, 直接结束自身即可
+	//被动GA不占用BattleFlow行动队列，直接结束自身即可
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
+//*******************************************************************时机监听*******************************************************************//

@@ -2,6 +2,7 @@
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Engine/World.h"
 
+//*******************************************************************生命周期*******************************************************************//
 void UCleanSoftTissueGMCheatManager::InitCheatManager()
 {
 	Super::InitCheatManager();
@@ -13,7 +14,10 @@ void UCleanSoftTissueGMCheatManager::BeginDestroy()
 	Registry.Reset();
 	Super::BeginDestroy();
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************注册入口*******************************************************************//
 bool UCleanSoftTissueGMCheatManager::RegisterCommand(const FGMCommandDesc& Desc, const FGMCommandHandlerSig& Handler, UObject* OwnerObject)
 {
 	if (!Desc.GMGamePlayTag.IsValid())
@@ -42,10 +46,13 @@ bool UCleanSoftTissueGMCheatManager::RegisterCommand(const FGMCommandDesc& Desc,
 	print(GM, Display, TEXT("UCleanSoftTissueGMCheatManager::RegisterCommand command=%s params=%d"),*Desc.GMGamePlayTag.ToString(), Desc.ParamDefinitionTArray.Num());
 	return true;
 }
+//*******************************************************************注册入口*******************************************************************//
 
+
+//*******************************************************************命令执行*******************************************************************//
 FString UCleanSoftTissueGMCheatManager::ExecuteCommand(FGameplayTag GMGamePlayTag, const TArray<FString>& Args)
 {
-	//整份复制: 命令函数里可能注销自己
+	//整份复制：命令函数里可能注销自己
 	const FGMCommandEntry* Found = Registry.Find(GMGamePlayTag);
 	if (!Found)
 	{
@@ -80,7 +87,10 @@ void UCleanSoftTissueGMCheatManager::UnregisterAllCommand()
 	print(GM, Display, TEXT("UCleanSoftTissueGMCheatManager::UnregisterAllCommand"));
 	return;
 }
+//*******************************************************************命令执行*******************************************************************//
 
+
+//*******************************************************************数据查询*******************************************************************//
 //获得所有GM展示数据
 TArray<FGMCommandDesc> UCleanSoftTissueGMCheatManager::GetCommandList() const
 {
@@ -98,8 +108,11 @@ TArray<FGMCommandDesc> UCleanSoftTissueGMCheatManager::GetCommandList() const
 	});
 	return Out;
 }
+//*******************************************************************数据查询*******************************************************************//
 
-//Desc命令定义 Args面板收集的原始文本 OutNormalized规范化之后的参数数组 OutError聚合后的错误文本
+
+//*******************************************************************参数校验*******************************************************************//
+//Desc命令定义Args面板收集的原始文本OutNormalized规范化之后的参数数组OutError聚合后的错误文本
 bool UCleanSoftTissueGMCheatManager::ValidateArgs(const FGMCommandDesc& Desc, const TArray<FString>& Args, TArray<FString>& OutNormalized, FString& OutError) const
 {
 	OutNormalized.Reset();
@@ -116,7 +129,7 @@ bool UCleanSoftTissueGMCheatManager::ValidateArgs(const FGMCommandDesc& Desc, co
 		if (!Definition.ValidateRaw(Raw, Normalized, Error))
 		{
 			Errors.Add(Error);
-			continue; //一次把所有参数问题都收集起来, UI 只弹一次
+			continue; //一次把所有参数问题都收集起来，UI只弹一次
 		}
 		OutNormalized.Add(MoveTemp(Normalized));
 	}
@@ -128,3 +141,4 @@ bool UCleanSoftTissueGMCheatManager::ValidateArgs(const FGMCommandDesc& Desc, co
 	}
 	return true;
 }
+//*******************************************************************参数校验*******************************************************************//

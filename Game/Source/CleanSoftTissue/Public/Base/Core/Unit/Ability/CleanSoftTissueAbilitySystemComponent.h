@@ -7,7 +7,7 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCleanSoftTissueAttributeChangedSignature, FName, AttributeName, float, NewValue, float, OldValue);
 
-//跨玩法通用GAS插座: 只承载基础属性读取与属性变更委托(零Gameplay依赖)
+//跨玩法通用GAS插座：只承载基础属性读取与属性变更委托（零Gameplay依赖）
 UCLASS(ClassGroup = (Unit))
 class CLEANSOFTTISSUE_API UCleanSoftTissueAbilitySystemComponent : public UAbilitySystemComponent
 {
@@ -15,35 +15,30 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueAbilitySystemComponent : public UAbili
 
 public:
 
-	//按属性名读取当前数值(供Lua与UI读取属性而不暴露AttributeSet头文件)
-	UFUNCTION(BlueprintCallable, Category = "GAS|Attributes")
-	float GetNumericAttributeByName(FName AttributeName) const;
+	//属性读取与监听
+	UFUNCTION(BlueprintCallable, Category = "GAS|Attributes") float GetNumericAttributeByName(FName AttributeName) const; //按属性名读取当前数值
+	UFUNCTION(BlueprintCallable, Category = "GAS|Attributes") void WatchAttributeByName(FName AttributeName); //按属性名注册变化监听
+	UFUNCTION(BlueprintCallable, Category = "GAS|Events") void ClearWatchedAttributes(); //清理已注册的属性监听句柄
+	//属性读取与监听
 
-	//按属性名注册变化监听, 变动时通过OnAttributeValueChanged广播
-	UFUNCTION(BlueprintCallable, Category = "GAS|Attributes")
-	void WatchAttributeByName(FName AttributeName);
-
-	//清理已注册的属性监听句柄
-	UFUNCTION(BlueprintCallable, Category = "GAS|Events")
-	void ClearWatchedAttributes();
-
-	//UI数据输出委托: 核心属性变动(AttributeName, NewValue, OldValue)
-	UPROPERTY(BlueprintAssignable, Category = "GAS|Events")
-	FOnCleanSoftTissueAttributeChangedSignature OnAttributeValueChanged;
+	//属性变更通知
+	UPROPERTY(BlueprintAssignable, Category = "GAS|Events") FOnCleanSoftTissueAttributeChangedSignature OnAttributeValueChanged; //核心属性变动，参数为属性名与新旧值
+	//属性变更通知
 
 protected:
 
-	virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
+	//生命周期
+	virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override; //销毁前清理监听句柄
+	//生命周期
 
 private:
 
-	//注册属性变化监听, 重复传入同一属性保持幂等
-	void WatchAttribute(const FGameplayAttribute& Attribute);
+	//监听实现
+	void WatchAttribute(const FGameplayAttribute& Attribute); //注册属性变化监听，重复传入同一属性保持幂等
+	bool FindAttributeByName(FName AttributeName, FGameplayAttribute& OutAttribute) const; //在SpawnedAttributes中按属性名查找对应FGameplayAttribute
+	//监听实现
 
-	//在SpawnedAttributes中按属性名查找对应FGameplayAttribute
-	bool FindAttributeByName(FName AttributeName, FGameplayAttribute& OutAttribute) const;
-
-private:
-
-	TMap<FGameplayAttribute, FDelegateHandle> WatchedAttributeHandles;
+	//监听句柄
+	TMap<FGameplayAttribute, FDelegateHandle> WatchedAttributeHandles = {};
+	//监听句柄
 };

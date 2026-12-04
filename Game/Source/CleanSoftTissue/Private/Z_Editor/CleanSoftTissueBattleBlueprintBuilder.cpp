@@ -15,7 +15,7 @@ namespace
 	};
 	const TCHAR* BattleScenarioBlueprintName = TEXT("BP_CleanSoftTissueScenarioBattle");
 
-	//按正式目录优先, 历史Test目录其次加载战斗玩法蓝图
+	//按正式目录优先，历史Test目录其次加载战斗玩法蓝图
 	UBlueprint* LoadBattleScenarioBlueprint()
 	{
 		for (const TCHAR* Directory : BattleBlueprintDirectories)
@@ -31,6 +31,7 @@ namespace
 	}
 }
 
+//*******************************************************************蓝图校验*******************************************************************//
 //校验战斗玩法蓝图是否存在且父类正确
 bool UCleanSoftTissueBattleBlueprintBuilder::ValidateBattleBlueprints()
 {
@@ -50,7 +51,7 @@ bool UCleanSoftTissueBattleBlueprintBuilder::ValidateBattleBlueprints()
 	return bScenarioValid;
 }
 
-//兼容历史构建入口, 当前仅转发到只读校验
+//兼容历史构建入口，当前仅转发到只读校验
 bool UCleanSoftTissueBattleBlueprintBuilder::BuildBattleBlueprints()
 {
 	print(Core, Warning,
@@ -75,3 +76,4 @@ bool UCleanSoftTissueBattleBlueprintBuilder::BuildBattleBlueprints()
 }
 
 #endif
+//*******************************************************************蓝图校验*******************************************************************//

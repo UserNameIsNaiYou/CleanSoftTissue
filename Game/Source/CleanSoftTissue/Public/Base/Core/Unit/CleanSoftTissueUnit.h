@@ -31,7 +31,7 @@ public:
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override; //返回unit技能系统组件
 	UCleanSoftTissueAbilitySystemComponent* GetUnitAbilitySystemComponent() const; //返回通用ASC具体类型
 	UFUNCTION(BlueprintPure, Category = "Unit|Ability") UCleanSoftTissueUnitAttributeSet* GetUnitAttributeSet() const; //返回通用面板属性
-	//ASC
+	//ASC与面板属性集
 
 	//AttributeSet
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Unit|Ability") TObjectPtr<UCleanSoftTissueAbilitySystemComponent> AbilitySystemComponent; //Unit默认持有的通用GAS组件
@@ -51,11 +51,14 @@ public:
 
 protected:
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Unit|Visual") FGameplayTag GamePlayTag; //当前Unit应用的标签
+	//当前标签
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Unit|Visual") FGameplayTag GamePlayTag = FGameplayTag(); //当前Unit应用的标签
+	//当前标签
 
 private:
 
-	//确保通用ASC宿主信息与默认面板属性集已完成注册
-	void EnsureAbilitySystemReady();
+	//ASC就绪
+	void EnsureAbilitySystemReady(); //确保通用ASC宿主信息与默认面板属性集已完成注册
+	//ASC就绪
 
 };

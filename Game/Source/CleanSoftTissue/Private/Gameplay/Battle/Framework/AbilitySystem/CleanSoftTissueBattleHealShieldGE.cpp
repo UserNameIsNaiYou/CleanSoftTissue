@@ -19,7 +19,8 @@ namespace
 	}
 }
 
-//构造治疗, 护盾与能量三条SetByCaller修饰器
+//*******************************************************************生命周期*******************************************************************//
+//构造治疗，护盾与能量三条SetByCaller修饰器
 UCleanSoftTissueBattleHealShieldGE::UCleanSoftTissueBattleHealShieldGE()
 {
 	DurationPolicy = EGameplayEffectDurationType::Instant;
@@ -36,3 +37,4 @@ UCleanSoftTissueBattleHealShieldGE::UCleanSoftTissueBattleHealShieldGE()
 		UCleanSoftTissueBattleAttributeSet::GetIncomingDamageAttribute(),
 		CleanSoftTissueBattleGameplayTags::DataFlatDamage));
 }
+//*******************************************************************生命周期*******************************************************************//

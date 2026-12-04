@@ -16,11 +16,12 @@ namespace
 {
 	const TCHAR* DefaultShowcaseUnitBlueprintPath =
 		TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissueFriendlyCharacter.BP_CleanSoftTissueFriendlyCharacter_C"); //默认友方配置蓝图路径
-	const FName DefaultShowcasePlayAnimName(TEXT("attack")); //GM未传动作名时的默认非循环测试动作, 走导入管线洗出的标准名
+	const FName DefaultShowcasePlayAnimName(TEXT("attack")); //GM未传动作名时的默认非循环测试动作，走导入管线洗出的标准名
 	const FRotator StageCameraLookAtXZRotation(0.0f, -90.0f, 0.0f); //沿-Y方向正视Spine所在的XZ平面
 	const FName MainShellUIKey(TEXT("MainShell")); //主壳界面在UIList中的主键
 }
 
+//*******************************************************************生命周期*******************************************************************//
 //构造默认展示玩法并设置默认角色蓝图与Spine标签
 ACleanSoftTissueScenarioDefault::ACleanSoftTissueScenarioDefault()
 {
@@ -28,7 +29,7 @@ ACleanSoftTissueScenarioDefault::ACleanSoftTissueScenarioDefault()
 	ShowcaseSpineTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Unit.Spine.Character.Friendly")), false);
 }
 
-//进入默认玩法: 生成正交相机, 生成展示角色并尝试绑定视角与GM命令
+//进入默认玩法：生成正交相机，生成展示角色并尝试绑定视角与GM命令
 void ACleanSoftTissueScenarioDefault::OnEnter()
 {
 	Super::OnEnter();
@@ -75,7 +76,7 @@ void ACleanSoftTissueScenarioDefault::OnTick(float DeltaSeconds)
 #endif
 }
 
-//退出默认玩法: 注销GM命令, 解绑动画通知并销毁临时角色与相机
+//退出默认玩法：注销GM命令，解绑动画通知并销毁临时角色与相机
 void ACleanSoftTissueScenarioDefault::OnExit(const FString& Reason)
 {
 	HideUI(MainShellUIKey);
@@ -148,7 +149,10 @@ void ACleanSoftTissueScenarioDefault::SetupGMCommands()
 	}
 #endif
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************展示操作*******************************************************************//
 //在展示角色上按约定名称播放动作
 bool ACleanSoftTissueScenarioDefault::PlayShowcaseAnimation(FName AnimationName, bool bLoop)
 {
@@ -183,8 +187,11 @@ ACleanSoftTissueUnit* ACleanSoftTissueScenarioDefault::GetShowcaseUnit() const
 {
 	return ShowcaseUnit;
 }
+//*******************************************************************展示操作*******************************************************************//
 
-//生成用于2D展示的正交相机(避免空地图默认相机沿+X侧视看不到XZ平面的Spine网格)
+
+//*******************************************************************舞台搭建*******************************************************************//
+//生成用于2D展示的正交相机（避免空地图默认相机沿+X侧视看不到XZ平面的Spine网格）
 void ACleanSoftTissueScenarioDefault::SpawnStageCamera()
 {
 	UWorld* World = GetWorld();
@@ -212,7 +219,7 @@ void ACleanSoftTissueScenarioDefault::SpawnStageCamera()
 	}
 }
 
-//锁定本地玩家视角到舞台相机, 隐藏DefaultPawn并禁用自动切回Pawn以防Possess覆盖视角
+//锁定本地玩家视角到舞台相机，隐藏DefaultPawn并禁用自动切回Pawn以防Possess覆盖视角
 bool ACleanSoftTissueScenarioDefault::TryBindStageCamera()
 {
 	UWorld* World = GetWorld();
@@ -241,7 +248,7 @@ bool ACleanSoftTissueScenarioDefault::TryBindStageCamera()
 	return PlayerController->GetViewTarget() == StageCamera;
 }
 
-//生成展示角色, 挂载Spine骨骼并订阅非循环动作播完通知
+//生成展示角色，挂载Spine骨骼并订阅非循环动作播完通知
 void ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit()
 {
 	UWorld* World = GetWorld();
@@ -283,14 +290,20 @@ void ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit()
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioDefault::SpawnShowcaseUnit applied=%d tag=%s"),
 		bApplied ? 1 : 0, *ResolvedSpineTag.ToString());
 }
+//*******************************************************************舞台搭建*******************************************************************//
 
+
+//*******************************************************************表现层回调*******************************************************************//
 //记录展示角色非循环动作播完回调
 void ACleanSoftTissueScenarioDefault::HandleShowcaseAnimationFinished(FName FinishedAnimationName)
 {
 	print_dev(Scenario, Display, TEXT("ACleanSoftTissueScenarioDefault::HandleShowcaseAnimationFinished anim=%s"),
 		*FinishedAnimationName.ToString());
 }
+//*******************************************************************表现层回调*******************************************************************//
 
+
+//*******************************************************************GM命令回调*******************************************************************//
 //响应GM命令播放指定动作
 void ACleanSoftTissueScenarioDefault::HandleGMPlayAnimation(const TArray<FString>& Args)
 {
@@ -308,3 +321,4 @@ void ACleanSoftTissueScenarioDefault::HandleGMFlipFacing(const TArray<FString>& 
 {
 	FlipShowcaseFacing();
 }
+//*******************************************************************GM命令回调*******************************************************************//

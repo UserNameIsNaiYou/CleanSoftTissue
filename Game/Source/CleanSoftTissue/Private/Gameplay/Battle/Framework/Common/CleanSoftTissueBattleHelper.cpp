@@ -23,9 +23,9 @@
 
 namespace
 {
-	constexpr int32 StunBuffId = 8101; //眩晕Buff固定主键(与DT_Trick灵宠延长眩晕共用同一主键)
+	constexpr int32 StunBuffId = 8101; //眩晕Buff固定主键（与DT_Trick灵宠延长眩晕共用同一主键）
 	constexpr int32 StunBuffDuration = 1; //眩晕持续一次出手
-	constexpr double MinimumMultiplier = 0.1; //乘区下限, 防止负向叠乘出现负值
+	constexpr double MinimumMultiplier = 0.1; //乘区下限，防止负向叠乘出现负值
 	const TCHAR* FallbackTrickTablePath = TEXT("/Game/Data/DT_Trick.DT_Trick"); //无Flow时的兜底招式表路径
 	const TCHAR* FallbackOccultismTablePath = TEXT("/Game/Data/DT_Occultism.DT_Occultism"); //无Flow时的兜底秘术表路径
 
@@ -213,7 +213,7 @@ namespace
 
 		FGameplayEffectContextHandle EffectContext = TargetAsc->MakeEffectContext();
 		EffectContext.AddSourceObject(CasterUnit ? CasterUnit : TargetUnit);
-		//必须用Runtime缓存的BuffEffect实例直接构造Spec, 避免GetClass()->GetDefaultObject()丢失动态Modifier与Stacking配置
+		//必须用Runtime缓存的BuffEffect实例直接构造Spec，避免GetClass()->GetDefaultObject（）丢失动态Modifier与Stacking配置
 		const FGameplayEffectSpecHandle BuffSpecHandle(new FGameplayEffectSpec(BuffEffect, EffectContext, 1.0f));
 		if (!BuffSpecHandle.Data.IsValid())
 		{
@@ -311,7 +311,7 @@ namespace
 		return FGameplayTag();
 	}
 
-	//播放受击动作, 无骨骼表现时静默跳过
+	//播放受击动作，无骨骼表现时静默跳过
 	void PlayHitReaction(ACleanSoftTissueUnit* TargetUnit)
 	{
 		if (!TargetUnit || !CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
@@ -533,7 +533,8 @@ namespace
 
 namespace CleanSoftTissueBattleHelper
 {
-	//按SkillTag查找配置行(优先通过Flow持有的DT_Trick/DT_Occultism查找, 兜底默认路径)
+//*******************************************************************配置解析*******************************************************************//
+	//按SkillTag查找配置行（优先通过Flow持有的DT_Trick/DT_Occultism查找，兜底默认路径）
 	const FSkillConfigRow* FindSkillRowByTag(const UCleanSoftTissueBattleFlowComponent* FlowComponent,
 		const FGameplayTag& SkillTag)
 	{
@@ -617,7 +618,7 @@ namespace CleanSoftTissueBattleHelper
 			return nullptr;
 		}
 
-		//通过类继承树匹配默认GA子类, 保持Framework层对Abilities层零编译依赖
+		//通过类继承树匹配默认GA子类，保持Framework层对Abilities层零编译依赖
 		TArray<UClass*> DerivedClasses;
 		GetDerivedClasses(UCleanSoftTissueBattleGA::StaticClass(), DerivedClasses, false);
 		for (UClass* DerivedClass : DerivedClasses)
@@ -641,7 +642,10 @@ namespace CleanSoftTissueBattleHelper
 		}
 		return nullptr;
 	}
+//*******************************************************************配置解析*******************************************************************//
 
+
+//*******************************************************************单位查询*******************************************************************//
 	//通过宿主ASC读取指定属性的当前生效值
 	double GetUnitAttributeMagnitude(const ACleanSoftTissueUnit* Unit, const FGameplayAttribute& Attribute)
 	{
@@ -660,7 +664,7 @@ namespace CleanSoftTissueBattleHelper
 		return GetUnitAttributeMagnitude(Unit, UCleanSoftTissueBattleAttributeSet::GetHPAttribute()) > 0.0;
 	}
 
-	//判断战斗单位是否可被敌方单体技能选中(灵宠不可选中)
+	//判断战斗单位是否可被敌方单体技能选中（灵宠不可选中）
 	bool IsUnitTargetable(const ACleanSoftTissueUnit* Unit)
 	{
 		const UCleanSoftTissueBattleComponent* BattleComponent = GetUnitBattleComponent(Unit);
@@ -721,8 +725,11 @@ namespace CleanSoftTissueBattleHelper
 		}
 		return TeamUnits.Num() > 0 ? TeamUnits[0] : nullptr;
 	}
+//*******************************************************************单位查询*******************************************************************//
 
-	//按SkillTag执行一次单段命中判定, 落地伤害GE, 吸血, 击晕, GameplayCue与GAS战斗事件
+
+//*******************************************************************命中结算*******************************************************************//
+	//按SkillTag执行一次单段命中判定，落地伤害GE，吸血，击晕，GameplayCue与GAS战斗事件
 	FBattleHitResolution ResolveHitByTag(ACleanSoftTissueUnit* AttackerUnit, ACleanSoftTissueUnit* TargetUnit,
 		UCleanSoftTissueBattleFlowComponent* FlowComponent, const FGameplayTag& SkillTag,
 		double DamageMultiplierBps, bool bCanCrit, bool bIgnoreDodge, bool bIsPetDamage,
@@ -744,7 +751,7 @@ namespace CleanSoftTissueBattleHelper
 			return Resolution;
 		}
 
-		//暴击优先于闪避: 暴击成立时必定命中, 未暴击才进入闪避判定
+		//暴击优先于闪避：暴击成立时必定命中，未暴击才进入闪避判定
 		Resolution.bCrit = bCanCrit && RollBasisPoints(FMath::RoundToInt32(ClampBasisPoints(
 			GetUnitAttributeMagnitude(AttackerUnit, UCleanSoftTissueUnitAttributeSet::GetCritAttribute())
 			- GetUnitAttributeMagnitude(TargetUnit, UCleanSoftTissueUnitAttributeSet::GetAntiCritAttribute()))));
@@ -861,7 +868,10 @@ namespace CleanSoftTissueBattleHelper
 		}
 		return Resolution;
 	}
+//*******************************************************************命中结算*******************************************************************//
 
+
+//*******************************************************************效果施加*******************************************************************//
 	//按SkillTag执行一次主动或被动技能的全部原子效果
 	void ExecuteSkillByTag(ACleanSoftTissueUnit* CasterUnit, UCleanSoftTissueBattleFlowComponent* FlowComponent,
 		const FGameplayTag& SkillTag)
@@ -917,7 +927,7 @@ namespace CleanSoftTissueBattleHelper
 		}
 	}
 
-	//按治疗, 护盾, 能量与固定伤害一次性构造并施加资源GE
+	//按治疗，护盾，能量与固定伤害一次性构造并施加资源GE
 	bool ApplyResourceChange(ACleanSoftTissueUnit* TargetUnit, double Heal, double ShieldGain, double EnergyDelta,
 		double FlatDamage, TSubclassOf<UGameplayEffect> ResourceEffectClass)
 	{
@@ -995,7 +1005,10 @@ namespace CleanSoftTissueBattleHelper
 		DotSpec.DotKind = EBattleDotKind::Damage;
 		return ApplyTurnEffectFromSpec(CasterUnit, TargetUnit, DotSpec, DotAmount);
 	}
+//*******************************************************************效果施加*******************************************************************//
 
+
+//*******************************************************************概率判定*******************************************************************//
 	//反击判定
 	bool RollCounter(ACleanSoftTissueUnit* AttackerUnit, ACleanSoftTissueUnit* TargetUnit)
 	{
@@ -1008,7 +1021,7 @@ namespace CleanSoftTissueBattleHelper
 			- GetUnitAttributeMagnitude(AttackerUnit, UCleanSoftTissueUnitAttributeSet::GetAntiCounterAttribute()))));
 	}
 
-	//连击判定, 概率逐击减半
+	//连击判定，概率逐击减半
 	bool RollCombo(ACleanSoftTissueUnit* AttackerUnit, ACleanSoftTissueUnit* TargetUnit, double& InOutComboChanceBps)
 	{
 		if (!AttackerUnit || !TargetUnit || !IsUnitAlive(AttackerUnit) || !IsUnitAlive(TargetUnit))
@@ -1019,7 +1032,10 @@ namespace CleanSoftTissueBattleHelper
 		InOutComboChanceBps = ClampBasisPoints(InOutComboChanceBps) * 0.5;
 		return bTriggered;
 	}
+//*******************************************************************概率判定*******************************************************************//
 
+
+//*******************************************************************充能与事件*******************************************************************//
 	//结算攻方普攻充能
 	void ChargeAttackerEnergy(ACleanSoftTissueUnit* AttackerUnit)
 	{
@@ -1059,7 +1075,7 @@ namespace CleanSoftTissueBattleHelper
 		}
 	}
 
-	//向目标单位的ASC发送GAS原生GameplayEvent, 驱动被动GA自主响应
+	//向目标单位的ASC发送GAS原生GameplayEvent，驱动被动GA自主响应
 	void SendBattleGameplayEvent(ACleanSoftTissueUnit* TargetUnit, const FGameplayTag& EventTag,
 		ACleanSoftTissueUnit* InstigatorUnit)
 	{
@@ -1074,4 +1090,5 @@ namespace CleanSoftTissueBattleHelper
 		EventPayload.Target = TargetUnit;
 		TargetAsc->HandleGameplayEvent(EventTag, &EventPayload);
 	}
+//*******************************************************************充能与事件*******************************************************************//
 }

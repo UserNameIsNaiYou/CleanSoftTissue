@@ -4,7 +4,7 @@
 #include "GameplayEffect.h"
 #include "CleanSoftTissueBattleHealShieldGE.generated.h"
 
-//瞬时治疗/护盾/能量GE: 三个幅值全部走SetByCaller, 无任何真实秒数定时器
+//瞬时治疗/护盾/能量GE：三个幅值全部走SetByCaller，无任何真实秒数定时器
 UCLASS()
 class CLEANSOFTTISSUE_API UCleanSoftTissueBattleHealShieldGE : public UGameplayEffect
 {
@@ -12,5 +12,7 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueBattleHealShieldGE : public UGameplayE
 
 public:
 
-	UCleanSoftTissueBattleHealShieldGE();
+	//生命周期
+	UCleanSoftTissueBattleHealShieldGE(); //构造
+	//生命周期
 };

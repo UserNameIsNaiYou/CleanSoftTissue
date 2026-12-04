@@ -44,7 +44,7 @@
 
 namespace
 {
-	//核心配置资产路径(蓝图只做配置不写逻辑)
+	//核心配置资产路径（蓝图只做配置不写逻辑）
 	const TCHAR* GameModeBlueprintPath = TEXT("/Game/Blueprints/Core/CleanSoftTissue_GameMode_Base.CleanSoftTissue_GameMode_Base");
 	const TCHAR* PlayerControllerBlueprintPath = TEXT("/Game/Blueprints/Core/CleanSoftTissue_PlayerController_Base.CleanSoftTissue_PlayerController_Base");
 	const TCHAR* DefaultScenarioBlueprintPath = TEXT("/Game/Blueprints/Gameplay/Default/BP_CleanSoftTissueScenarioDefault.BP_CleanSoftTissueScenarioDefault");
@@ -55,7 +55,6 @@ namespace
 	const TCHAR* EnemyUnitBlueprintPath = TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissueEnemyCharacter.BP_CleanSoftTissueEnemyCharacter");
 	const TCHAR* PetUnitBlueprintPath = TEXT("/Game/Blueprints/Unit/BP_CleanSoftTissuePet.BP_CleanSoftTissuePet");
 
-	//日志出口, 统一经由print宏且以类名::函数名开头
 	void LogSetupMessage(const FString& Message)
 	{
 		print(Core, Display, TEXT("UCleanSoftTissueAssetSetupCommandlet::Main %s"), *Message);
@@ -139,7 +138,7 @@ namespace
 		return Blueprint;
 	}
 
-	//校正蓝图父类, 确保配置属性存在
+	//校正蓝图父类，确保配置属性存在
 	bool EnsureBlueprintParentClass(UBlueprint* Blueprint, UClass* ExpectedParentClass, const FString& AssetName)
 	{
 		if (!Blueprint || !ExpectedParentClass)
@@ -197,7 +196,7 @@ namespace
 
 		FAssetToolsModule& AssetToolsModule = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools"));
 
-		//先无头导入图集(会自动导入atlasPages里的PNG贴图), 再导入骨骼JSON(使用不同后缀避免包名冲突)
+		//先无头导入图集（会自动导入atlasPages里的PNG贴图），再导入骨骼JSON（使用不同后缀避免包名冲突）
 		UAutomatedAssetImportData* ImportData = NewObject<UAutomatedAssetImportData>();
 		ImportData->bReplaceExisting = true;
 		ImportData->bSkipReadOnly = false;
@@ -292,7 +291,7 @@ namespace
 		return ScenarioBlueprint->Status != BS_Error;
 	}
 
-	//把GameMode启动玩法切换为Scenario.Default, 并在玩法表中同时注册Default与Battle
+	//把GameMode启动玩法切换为Scenario.Default，并在玩法表中同时注册Default与Battle
 	bool ConfigureGameModeBlueprint(UBlueprint* Blueprint, UBlueprint* DefaultScenarioBlueprint, UBlueprint* BattleScenarioBlueprint)
 	{
 		if (!Blueprint || !Blueprint->GeneratedClass)
@@ -340,7 +339,7 @@ namespace
 		return true;
 	}
 
-	//校对PlayerController蓝图, UIListPath已迁入UISubsystem时按可选属性兼容处理
+	//校对PlayerController蓝图，UIListPath已迁入UISubsystem时按可选属性兼容处理
 	bool ConfigurePlayerControllerBlueprint(UBlueprint* Blueprint)
 	{
 		if (!Blueprint || !Blueprint->GeneratedClass)
@@ -361,7 +360,7 @@ namespace
 		return true;
 	}
 
-	//重建UIList数据表: 保留主界面MainShell, 战斗界面hud与编辑器调试面板GM
+	//重建UIList数据表：保留主界面MainShell，战斗界面hud与编辑器调试面板GM
 	bool RebuildUIListDataTable()
 	{
 		UDataTable* DataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, UIListDataTablePath));
@@ -418,7 +417,7 @@ namespace
 		return bSaved;
 	}
 
-	//在临时World中端到端冒烟验证默认玩法加载Spine4.3骨骼, 播放非循环动画与播完回调
+	//在临时World中端到端冒烟验证默认玩法加载Spine4.3骨骼，播放非循环动画与播完回调
 	bool VerifyDefaultScenarioSpineSmoke(UBlueprint* DefaultScenarioBlueprint)
 	{
 		if (!DefaultScenarioBlueprint || !DefaultScenarioBlueprint->GeneratedClass)
@@ -434,14 +433,14 @@ namespace
 			return false;
 		}
 		TestWorld->InitializeActorsForPlay(FURL());
-		//无GameMode的临时测试World需显式触发WorldSettings::NotifyBeginPlay, 使World::HasBegunPlay与真实PIE一致
+		//无GameMode的临时测试World需显式触发WorldSettings::NotifyBeginPlay，使World::HasBegunPlay与真实PIE一致
 		if (AWorldSettings* WorldSettings = TestWorld->GetWorldSettings())
 		{
 			WorldSettings->NotifyBeginPlay();
 		}
 		TestWorld->BeginPlay();
 
-		//统一按UE标准顺序结束临时World生命周期, 避免Water等引擎Actor遗留PhysScene回调导致退出GC崩溃
+		//统一按UE标准顺序结束临时World生命周期，避免Water等引擎Actor遗留PhysScene回调导致退出GC崩溃
 		auto TeardownSmokeWorld = [](UWorld* WorldToDestroy)
 		{
 			if (!WorldToDestroy)
@@ -489,7 +488,7 @@ namespace
 		const bool bPlayed = Scenario->PlayShowcaseAnimation(FName(TEXT("attack")), false);
 		for (int32 StepIndex = 0; StepIndex < 60 && CompletedAnim.IsNone(); ++StepIndex)
 		{
-			//Commandlet中无主循环递增GFrameCounter, 必须手动推进帧号否则FTickTaskManager会因TickVisitedGFrameCounter==0跳过全部组件Tick
+			//Commandlet中无主循环递增GFrameCounter，必须手动推进帧号否则FTickTaskManager会因TickVisitedGFrameCounter==0跳过全部组件Tick
 			++GFrameCounter;
 			TestWorld->Tick(LEVELTICK_All, 0.1f);
 		}
@@ -522,7 +521,7 @@ namespace
 		return bPassed;
 	}
 
-	//战斗资源包批导模式的固定约定路径, 全部相对工程目录
+	//战斗资源包批导模式的固定约定路径，全部相对工程目录
 	const TCHAR* BattlePackSpine43Root = TEXT("Saved/ImportStaging/spine43");
 	const TCHAR* BattlePackCsvRoot = TEXT("Config/Csv");
 
@@ -592,7 +591,7 @@ namespace
 		return true;
 	}
 
-	//按CSV重建一张DataTable, 行结构必须与CSV列完全对应
+	//按CSV重建一张DataTable，行结构必须与CSV列完全对应
 	bool RebuildDataTableFromCsv(const FString& CsvRelativePath, const FString& ObjectPath,
 		UScriptStruct* RowStruct, TArray<UObject*>& OutAssetsToSave)
 	{
@@ -641,7 +640,7 @@ namespace
 		return true;
 	}
 
-	//战斗资源包批导主流程: 增量导入新增骨骼 -> 确保既有Spine总表映射与Unit.Spine.Pet回退 -> 重建五表
+	//战斗资源包批导主流程：增量导入新增骨骼 -> 确保既有Spine总表映射与Unit.Spine.Pet回退 -> 重建五表
 	int32 RunImportBattlePack()
 	{
 		int32 FailCount = 0;
@@ -654,7 +653,7 @@ namespace
 			return 1;
 		}
 
-		//四类骨骼的目标Content目录与标签前缀, 主角骨骼同时登记友方与敌方默认外观
+		//四类骨骼的目标Content目录与标签前缀，主角骨骼同时登记友方与敌方默认外观
 		struct FSpineCategory
 		{
 			const TCHAR* SourceFolder;
@@ -686,7 +685,7 @@ namespace
 			IFileManager::Get().FindFiles(SkeletonDataFiles, *(SourceRoot / TEXT("*-data.json")), true, false);
 			for (const FString& SkeletonDataFileName : SkeletonDataFiles)
 			{
-				//批导脚本输出扁平的 <name>-data.json, 资源名由文件名反推
+				//批导脚本输出扁平的 <name>-data.json，资源名由文件名反推
 				const FString AssetName = FPaths::GetBaseFilename(SkeletonDataFileName).Replace(TEXT("-data"), TEXT(""));
 				USpineSkeletonDataAsset* SkeletonAsset = nullptr;
 				USpineAtlasAsset* AtlasAsset = nullptr;
@@ -712,7 +711,7 @@ namespace
 			}
 		}
 
-		//敌方默认外观与友方共用同一套主角骨骼, 灵宠父级Unit.Spine.Pet作为通用回退骨骼
+		//敌方默认外观与友方共用同一套主角骨骼，灵宠父级Unit.Spine.Pet作为通用回退骨骼
 		if (PlayerSkeleton && PlayerAtlas)
 		{
 			SetSpineRegistryEntry(RegistryAsset, TEXT("Unit.Spine.Character.Friendly"), PlayerSkeleton, PlayerAtlas, 1.0f);
@@ -763,6 +762,7 @@ namespace
 	}
 }
 
+//*******************************************************************生命周期*******************************************************************//
 //构造资产配置命令
 UCleanSoftTissueAssetSetupCommandlet::UCleanSoftTissueAssetSetupCommandlet()
 {
@@ -773,10 +773,10 @@ UCleanSoftTissueAssetSetupCommandlet::UCleanSoftTissueAssetSetupCommandlet()
 	ShowErrorCount = true;
 }
 
-//统一创建与校对Spine总表, 3个固定Unit配置蓝图, 战斗玩法蓝图, 核心GameMode与精简UIList
+//统一创建与校对Spine总表，3个固定Unit配置蓝图，战斗玩法蓝图，核心GameMode与精简UIList
 int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 {
-	//战斗资源包批导是独立模式, 不参与原有UI与蓝图校对流程
+	//战斗资源包批导是独立模式，不参与原有UI与蓝图校对流程
 	if (Params.Contains(TEXT("-ImportBattlePack")))
 	{
 		LogSetupMessage(TEXT("mode=ImportBattlePack"));
@@ -788,7 +788,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 	int32 FailCount = 0;
 	TArray<UObject*> AssetsToSave;
 
-	//1)导入Spine4.3骨骼资产并写入全局唯一的Spine总表(DA_BattleSpineRegistry)
+	//1）导入Spine4.3骨骼资产并写入全局唯一的Spine总表（DA_BattleSpineRegistry）
 	UCleanSoftTissueSpineRegistryAsset* RegistryAsset = LoadOrCreateSpineRegistryAsset();
 	if (!RegistryAsset)
 	{
@@ -797,7 +797,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 	}
 	else
 	{
-		//优先复用批导管线洗好的标准主角骨骼, 旧player_140501只作兼容回退
+		//优先复用批导管线洗好的标准主角骨骼，旧player_140501只作兼容回退
 		USpineSkeletonDataAsset* PlayerSkeleton = LoadObject<USpineSkeletonDataAsset>(nullptr,
 			TEXT("/Game/Art/spines/players/Friendly-data.Friendly-data"));
 		USpineAtlasAsset* PlayerAtlas = LoadObject<USpineAtlasAsset>(nullptr,
@@ -819,7 +819,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 			++FailCount;
 		}
 
-		//优先复用批导管线洗好的一号灵宠骨骼, 旧pet_111001只作兼容回退
+		//优先复用批导管线洗好的一号灵宠骨骼，旧pet_111001只作兼容回退
 		USpineSkeletonDataAsset* PetSkeleton = LoadObject<USpineSkeletonDataAsset>(nullptr,
 			TEXT("/Game/Art/spines/pets/P1110010-data.P1110010-data"));
 		USpineAtlasAsset* PetAtlas = LoadObject<USpineAtlasAsset>(nullptr,
@@ -844,7 +844,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		AssetsToSave.AddUnique(RegistryAsset);
 	}
 
-	//2)创建或校正3个固定Unit配置壳蓝图并统一挂入DA_BattleSpineRegistry
+	//2）创建或校正3个固定Unit配置壳蓝图并统一挂入DA_BattleSpineRegistry
 	UBlueprint* FriendlyBlueprint = LoadOrCreateBlueprintAsset(FriendlyUnitBlueprintPath, ACleanSoftTissueFriendlyCharacter::StaticClass());
 	UBlueprint* EnemyBlueprint = LoadOrCreateBlueprintAsset(EnemyUnitBlueprintPath, ACleanSoftTissueEnemyCharacter::StaticClass());
 	UBlueprint* PetBlueprint = LoadOrCreateBlueprintAsset(PetUnitBlueprintPath, ACleanSoftTissuePet::StaticClass());
@@ -882,7 +882,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		AssetsToSave.AddUnique(PetBlueprint);
 	}
 
-	//3)创建或校正默认玩法蓝图与战斗玩法蓝图
+	//3）创建或校正默认玩法蓝图与战斗玩法蓝图
 	UBlueprint* DefaultScenarioBlueprint = LoadOrCreateBlueprintAsset(DefaultScenarioBlueprintPath, ACleanSoftTissueScenarioDefault::StaticClass());
 	if (!EnsureBlueprintParentClass(DefaultScenarioBlueprint, ACleanSoftTissueScenarioDefault::StaticClass(), TEXT("DefaultScenario"))
 		|| !ConfigureScenarioBlueprint(DefaultScenarioBlueprint))
@@ -907,7 +907,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		AssetsToSave.AddUnique(BattleScenarioBlueprint);
 	}
 
-	//4)配置GameMode蓝图启动进入Scenario.Default并保留Scenario.Battle注册
+	//4）配置GameMode蓝图启动进入Scenario.Default并保留Scenario.Battle注册
 	if (UBlueprint* GameModeBlueprint = LoadBlueprintAsset(GameModeBlueprintPath))
 	{
 		if (!EnsureBlueprintParentClass(GameModeBlueprint, ACleanSoftTissueGameMode::StaticClass(), TEXT("GameMode"))
@@ -928,7 +928,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		++FailCount;
 	}
 
-	//5)校对PlayerController蓝图
+	//5）校对PlayerController蓝图
 	if (UBlueprint* PlayerControllerBlueprint = LoadBlueprintAsset(PlayerControllerBlueprintPath))
 	{
 		if (!EnsureBlueprintParentClass(PlayerControllerBlueprint, ACleanSoftTissuePlayerController::StaticClass(), TEXT("PlayerController"))
@@ -949,7 +949,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		++FailCount;
 	}
 
-	//6)重建精简UIList(仅hud与GM)
+	//6）重建精简UIList（仅hud与GM）
 	if (!RebuildUIListDataTable())
 	{
 		++FailCount;
@@ -959,7 +959,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		AssetsToSave.Add(UIListAsset);
 	}
 
-	//7)统一保存全部资产包
+	//7）统一保存全部资产包
 	int32 SavedCount = 0;
 	for (UObject* AssetObject : AssetsToSave)
 	{
@@ -972,7 +972,7 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 			++FailCount;
 		}
 	}
-	//8)端到端冒烟验证默认玩法Spine4.3加载, 非循环播放, 播完回调与朝向翻转
+	//8）端到端冒烟验证默认玩法Spine4.3加载，非循环播放，播完回调与朝向翻转
 	if (!VerifyDefaultScenarioSpineSmoke(DefaultScenarioBlueprint))
 	{
 		++FailCount;
@@ -1002,3 +1002,4 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 }
 
 #endif
+//*******************************************************************生命周期*******************************************************************//

@@ -5,6 +5,7 @@
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "GameplayEffectExtension.h"
 
+//*******************************************************************状态与查询*******************************************************************//
 //重置死亡广播状态
 void UCleanSoftTissueBattleAttributeSet::ResetDeathBroadcast()
 {
@@ -22,8 +23,11 @@ double UCleanSoftTissueBattleAttributeSet::GetResolvedMaxHP() const
 	return FMath::Max(0.0, static_cast<double>(
 		AbilitySystemComponent->GetNumericAttribute(UCleanSoftTissueUnitAttributeSet::GetMaxHPAttribute())));
 }
+//*******************************************************************状态与查询*******************************************************************//
 
-//钳制生命, 护盾, 能量与两个瞬态入口的输入值
+
+//*******************************************************************输入钳制*******************************************************************//
+//钳制生命，护盾，能量与两个瞬态入口的输入值
 void UCleanSoftTissueBattleAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
 	Super::PreAttributeChange(Attribute, NewValue);
@@ -49,15 +53,18 @@ void UCleanSoftTissueBattleAttributeSet::PreAttributeChange(const FGameplayAttri
 		NewValue = FMath::Max(0.0f, NewValue);
 	}
 }
+//*******************************************************************输入钳制*******************************************************************//
 
-//把伤害与治疗入口结算到生命值, 并广播死亡与落地通知
+
+//*******************************************************************结算*******************************************************************//
+//把伤害与治疗入口结算到生命值，并广播死亡与落地通知
 void UCleanSoftTissueBattleAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
 	Super::PostGameplayEffectExecute(Data);
 	UAbilitySystemComponent* AbilitySystemComponent = &Data.Target;
 	const double MaxHpValue = GetResolvedMaxHP();
 
-	//伤害入口: 先扣护盾再扣生命, 扣完立即清零避免重复结算
+	//伤害入口：先扣护盾再扣生命，扣完立即清零避免重复结算
 	if (Data.EvaluatedData.Attribute == GetIncomingDamageAttribute())
 	{
 		const double DamageAmount = FMath::Max(0.0, static_cast<double>(Data.EvaluatedData.Magnitude));
@@ -92,7 +99,7 @@ void UCleanSoftTissueBattleAttributeSet::PostGameplayEffectExecute(const FGamepl
 		return;
 	}
 
-	//治疗入口: 加满即止, 结算后立即清零
+	//治疗入口：加满即止，结算后立即清零
 	if (Data.EvaluatedData.Attribute == GetIncomingHealAttribute())
 	{
 		const double HealAmount = FMath::Max(0.0, static_cast<double>(Data.EvaluatedData.Magnitude));
@@ -116,3 +123,4 @@ void UCleanSoftTissueBattleAttributeSet::PostGameplayEffectExecute(const FGamepl
 		}
 	}
 }
+//*******************************************************************结算*******************************************************************//

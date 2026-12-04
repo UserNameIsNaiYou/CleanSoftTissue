@@ -3,9 +3,9 @@
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Base/Support/Scenario/CleanSoftTissueScenarioSubsystem.h"
 
+//*******************************************************************生命周期*******************************************************************//
 ACleanSoftTissueGameMode::ACleanSoftTissueGameMode()
 {
-	//PlayerController 用原生类
 	PlayerControllerClass = ACleanSoftTissuePlayerController::StaticClass();
 	PrimaryActorTick.bCanEverTick = true;
 	StartupScenarioTag = FGameplayTag::RequestGameplayTag("Scenario.Default");
@@ -23,7 +23,6 @@ void ACleanSoftTissueGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	//游戏玩法子系统没法自己tick
 	UCleanSoftTissueScenarioSubsystem* ScenarioSubsystem = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this);
 	if (!ScenarioSubsystem)
 	{
@@ -32,7 +31,10 @@ void ACleanSoftTissueGameMode::Tick(float DeltaSeconds)
 	}
 	ScenarioSubsystem->Tick(DeltaSeconds);
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************初始化游戏玩法*******************************************************************//
 void ACleanSoftTissueGameMode::InitializeScenarios()
 {
 	UCleanSoftTissueScenarioSubsystem* ScenarioSubsystem = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this);
@@ -53,3 +55,4 @@ void ACleanSoftTissueGameMode::InitializeScenarios()
 		print(Core, Error, TEXT("ACleanSoftTissueGameMode::InitializeScenarios enter startup scenario failed, tag=%s error=%s"), *StartupScenarioTag.ToString(), *EnterError);
 	}
 }
+//*******************************************************************初始化游戏玩法*******************************************************************//

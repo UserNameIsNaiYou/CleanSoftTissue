@@ -45,27 +45,28 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueLogLibrary : public UBlueprintFunction
 
 public:
 
-	//开放给Lua
-	//最后日志的收缩口
-	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|Log")
-	static void Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const FString& Message);//重载
+	//日志出口
+	UFUNCTION(BlueprintCallable, Category="CleanSoftTissue|Log") static void Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const FString& Message); //开放给Lua的整串重载
+	//日志出口
 
-	//模板
+	//格式化重载
 	template <typename... ArgTypes>
-	static void Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const TCHAR* Format, ArgTypes... Args)//重载
+	static void Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const TCHAR* Format, ArgTypes... Args) //格式化重载
 	{
-		//每个额外参数必须是简单类型
-		static_assert((TIsValidVariadicFunctionArg<ArgTypes>::Value && ...), "Log format args must be POD types (pass *FString, not FString)");
-#if NO_LOGGING //不需要打日志的版本
-		do {} while (0) //日志直接消失
+		static_assert((TIsValidVariadicFunctionArg<ArgTypes>::Value && ...), "Log format args must be POD types (pass *FString, not FString)"); //每个额外参数是简单类型
+#if NO_LOGGING
+		do {} while (0)
 #else
-		LogFormatted(Flow, Level, Format, Args...); //开发时使用
+		LogFormatted(Flow, Level, Format, Args...);
 #endif
 	}
+	//格式化重载
 
 private:
 
+	//格式化实现
 	static void LogFormatted(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const TCHAR* Format, ...);
+	//格式化实现
 };
 
 //宏展开

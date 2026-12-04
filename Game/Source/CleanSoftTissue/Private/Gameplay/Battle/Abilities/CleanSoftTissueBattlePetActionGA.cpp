@@ -14,12 +14,16 @@ namespace
 	constexpr int32 DefaultPetIntervalRounds = 1; //未显式填CooldownRounds时的默认出手间隔回合数
 }
 
+//*******************************************************************技能激活*******************************************************************//
 //构造使用基础灵宠主动标签的通用技能
 UCleanSoftTissueBattlePetActionGA::UCleanSoftTissueBattlePetActionGA()
 {
 	BaseActionTag = CleanSoftTissueBattleGameplayTags::PetBaseActive;
 }
+//*******************************************************************技能激活*******************************************************************//
 
+
+//*******************************************************************生命周期钩子*******************************************************************//
 //授予后自主订阅Flow回合推进委托
 void UCleanSoftTissueBattlePetActionGA::OnDefaultBattleAbilityGranted()
 {
@@ -39,8 +43,11 @@ void UCleanSoftTissueBattlePetActionGA::OnBattleAbilityRemoved()
 			this, &UCleanSoftTissueBattlePetActionGA::HandleRoundChanged);
 	}
 }
+//*******************************************************************生命周期钩子*******************************************************************//
 
-//响应回合推进: 满足CooldownRounds间隔时立即插队
+
+//*******************************************************************回合监听*******************************************************************//
+//响应回合推进：满足CooldownRounds间隔时立即插队
 void UCleanSoftTissueBattlePetActionGA::HandleRoundChanged(int32 NewRound, int32 MaxRound)
 {
 	if (NewRound <= 0)
@@ -95,8 +102,11 @@ void UCleanSoftTissueBattlePetActionGA::ActivateAbility(const FGameplayAbilitySp
 	}
 	BeginActionAnimation(AnimationSlot);
 }
+//*******************************************************************回合监听*******************************************************************//
 
-//打击帧到达: 按SkillTag结算灵宠主动技全部原子效果
+
+//*******************************************************************结算钩子*******************************************************************//
+//打击帧到达：按SkillTag结算灵宠主动技全部原子效果
 void UCleanSoftTissueBattlePetActionGA::OnHitFrameReached()
 {
 	ACleanSoftTissueUnit* PetUnit = GetOwnerUnit();
@@ -122,8 +132,9 @@ void UCleanSoftTissueBattlePetActionGA::OnHitFrameReached()
 	CleanSoftTissueBattleHelper::ChargeTargetEnergy(TargetUnit, Resolution.HpLoss);
 }
 
-//动作播完: 灵宠行动不重排, 由回合边界再次插队
+//动作播完：灵宠行动不重排，由回合边界再次插队
 void UCleanSoftTissueBattlePetActionGA::OnActionAnimationComplete()
 {
 	FinishBattleAction();
 }
+//*******************************************************************结算钩子*******************************************************************//

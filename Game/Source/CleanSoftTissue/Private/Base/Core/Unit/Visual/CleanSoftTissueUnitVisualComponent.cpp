@@ -8,9 +8,9 @@
 namespace
 {
 	constexpr int32 DefaultAnimationTrackIndex = 0; //默认主动画轨道下标
-	constexpr float MinimumPlaybackRate = 0.01f; //播放速率下限, 避免除零与倒放
+	constexpr float MinimumPlaybackRate = 0.01f; //播放速率下限，避免除零与倒放
 
-	//标准动画名, 导入管线会把各骨骼的原始动画名统一洗成这六个
+	//标准动画名，导入管线会把各骨骼的原始动画名统一洗成这六个
 	const FName IdleAnimationName(TEXT("idle"));
 	const FName AttackAnimationName(TEXT("attack"));
 	const FName SkillAnimationName(TEXT("skill"));
@@ -177,7 +177,7 @@ bool UCleanSoftTissueUnitVisualComponent::ApplySpineAsset(const FUnitSpineAssetE
 	AnimComp->Atlas = LoadedAtlasData;
 	AnimComp->SkeletonData = LoadedSkeletonData;
 
-	//GetSkeleton与GetAnimationState内部CheckState会立即重建spine::Skeleton与spine::AnimationState, 用以校验资产可用
+	//GetSkeleton与GetAnimationState内部CheckState会立即重建spine::Skeleton与spine::AnimationState，用以校验资产可用
 	if (!AnimComp->GetSkeleton() || !AnimComp->GetAnimationState())
 	{
 		bHasLoadedSpine = false;
@@ -210,7 +210,7 @@ void UCleanSoftTissueUnitVisualComponent::SetFacing(ECleanSoftTissueUnitFacing I
 	}
 	if (USpineSkeletonAnimationComponent* AnimComp = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent))
 	{
-		//Spine原生美术统一朝左(-X), 朝右时取ScaleX=-1翻转
+		//Spine原生美术统一朝左（-X），朝右时取ScaleX=-1翻转
 		AnimComp->SetScaleX(CurrentFacing == ECleanSoftTissueUnitFacing::Right ? -1.0f : 1.0f);
 	}
 }
@@ -271,7 +271,7 @@ bool UCleanSoftTissueUnitVisualComponent::PlayAnimationByName(FName AnimationNam
 		return false;
 	}
 
-	//先清旧定格标记再换轨, 防止同步打断回调把新动作标记清掉
+	//先清旧定格标记再换轨，防止同步打断回调把新动作标记清掉
 	bHoldActiveAnimationEndFrame = false;
 	if (!AnimComp->PlayNativeAnimation(DefaultAnimationTrackIndex, AnimationName, bLoop))
 	{
@@ -282,14 +282,14 @@ bool UCleanSoftTissueUnitVisualComponent::PlayAnimationByName(FName AnimationNam
 		return false;
 	}
 
-	//非循环死亡动作播完后定格末帧, 其余动作正常回退待机
+	//非循环死亡动作播完后定格末帧，其余动作正常回退待机
 	bHoldActiveAnimationEndFrame = !bLoop && AnimationName == DeathAnimationName;
 	return true;
 }
 //*******************************************************************动画播放*******************************************************************//
 
 
-//*******************************************************************播放速率*******************************************************************//
+//*******************************************************************播放速率与暂停*******************************************************************//
 void UCleanSoftTissueUnitVisualComponent::SetPlaybackRate(float InPlaybackRate)
 {
 	PlaybackRate = FMath::Max(MinimumPlaybackRate, InPlaybackRate);
@@ -342,7 +342,7 @@ void UCleanSoftTissueUnitVisualComponent::HandleNativeTrackEvent(FName EventName
 	}
 	OnAnimationEvent.Broadcast(EventName);
 }
-//*******************************************************************播放速率*******************************************************************//
+//*******************************************************************播放速率与暂停*******************************************************************//
 
 
 //*******************************************************************状态查询*******************************************************************//

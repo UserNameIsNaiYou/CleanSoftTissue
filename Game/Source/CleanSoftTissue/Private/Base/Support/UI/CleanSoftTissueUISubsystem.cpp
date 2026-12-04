@@ -26,6 +26,7 @@ namespace
 	}
 }
 
+//*******************************************************************增删改查*******************************************************************//
 //外部获取+使用UI子系统
 void UCleanSoftTissueUISubsystem::ShowUI(FName KeyName)
 {
@@ -60,7 +61,7 @@ void UCleanSoftTissueUISubsystem::ShowUI(FName KeyName)
 	}
 	else
 	{
-		Inst->RemoveFromParent(); //马上AddToViewport,不会GC
+		Inst->RemoveFromParent(); //马上AddToViewport，不会GC
 		Inst->AddToViewport(Row->ZOrder);
 	}
 
@@ -94,7 +95,7 @@ UUserWidget* UCleanSoftTissueUISubsystem::GetWidget(FName KeyName)
 	{
 		CurrentEnabledUI.Remove(KeyName); 
 		print(UI, Display, TEXT("UCleanSoftTissueUISubsystem::GetWidget widget gone, entry removed, key=%s"),*KeyName.ToString());
-		return nullptr; //如果创建过但失效了,从列表移除,返回空指针
+		return nullptr; //如果创建过但失效了，从列表移除，返回空指针
 	}
 	return W;
 }
@@ -104,7 +105,10 @@ bool UCleanSoftTissueUISubsystem::IsWidgetVisible(FName KeyName)
 	const UUserWidget* W = GetWidget(KeyName);
 	return W && W->IsVisible();
 }
+//*******************************************************************增删改查*******************************************************************//
 
+
+//*******************************************************************Debug*******************************************************************//
 //调试打印
 void UCleanSoftTissueUISubsystem::DebugDump()
 {
@@ -123,7 +127,10 @@ void UCleanSoftTissueUISubsystem::DebugDump()
 			(W && W->IsVisible()) ? TEXT("yes") : TEXT("no"));
 	}
 }
+//*******************************************************************Debug*******************************************************************//
 
+
+//*******************************************************************UIList数据表*******************************************************************//
 void UCleanSoftTissueUISubsystem::SetUIListPath(const FString& InPath)
 {
 	//
@@ -139,7 +146,10 @@ void UCleanSoftTissueUISubsystem::SetUIListPath(const FString& InPath)
 	UIListPath = InPath;
 	LoadUIList();//立刻加载~
 }
+//*******************************************************************UIList数据表*******************************************************************//
 
+
+//*******************************************************************获取UI子系统*******************************************************************//
 UCleanSoftTissueUISubsystem* UCleanSoftTissueUISubsystem::Get(const UObject* WorldContextObject)
 {
 	if (!WorldContextObject) return nullptr;
@@ -174,7 +184,10 @@ UCleanSoftTissueUISubsystem* UCleanSoftTissueUISubsystem::GetGlobal()
 	return nullptr;
 }
 //外部获取+使用UI子系统
+//*******************************************************************获取UI子系统*******************************************************************//
 
+
+//*******************************************************************子系统生命周期*******************************************************************//
 //子系统生命周期
 void UCleanSoftTissueUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -188,7 +201,10 @@ void UCleanSoftTissueUISubsystem::Deinitialize()
 	DestroyAllViews();
 	Super::Deinitialize();
 }
+//*******************************************************************子系统生命周期*******************************************************************//
 
+
+//*******************************************************************工具函数*******************************************************************//
 void UCleanSoftTissueUISubsystem::LoadUIList()
 {
 	UIListTable = nullptr;
@@ -247,3 +263,4 @@ UUserWidget* UCleanSoftTissueUISubsystem::CreateView(FName KeyName)
 	return CreateWidget<UUserWidget>(World, Cls);
 }
 //工具函数
+//*******************************************************************工具函数*******************************************************************//

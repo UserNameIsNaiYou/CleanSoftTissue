@@ -15,7 +15,7 @@
 
 namespace
 {
-	//目录迁移表: 只换目录, 资产名默认保留
+	//目录迁移表：只换目录，资产名默认保留
 	struct FMigrationDirectory
 	{
 		const TCHAR* SourceDirectory;
@@ -27,7 +27,7 @@ namespace
 		{ TEXT("/Game/UserWidget/Test"), TEXT("/Game/UserWidget/Battle") },
 	};
 
-	//资产改名表: 目录迁移之外还需要换名字的条目
+	//资产改名表：目录迁移之外还需要换名字的条目
 	struct FMigrationAssetName
 	{
 		const TCHAR* SourceAssetName;
@@ -38,7 +38,7 @@ namespace
 		{ TEXT("L_Test_01"), TEXT("L_Battle_01") },
 	};
 
-	//按改名表求目标资产名, 未命中时原样返回
+	//按改名表求目标资产名，未命中时原样返回
 	FString ResolveTargetAssetName(const FString& SourceAssetName)
 	{
 		for (const FMigrationAssetName& Override : AssetNameOverrides)
@@ -51,7 +51,7 @@ namespace
 		return SourceAssetName;
 	}
 
-	//空目录迁移: 资产迁移只处理文件, 空目录要单独搬; 源目录非空时交给 RenameAssets, 避免出现两份
+	//空目录迁移：资产迁移只处理文件，空目录要单独搬；源目录非空时交给RenameAssets，避免出现两份
 	void MigrateEmptyDirectory(const FString& RelativeSourceDirectory, const FString& RelativeTargetDirectory)
 	{
 		const FString SourceFullPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / RelativeSourceDirectory);
@@ -68,7 +68,7 @@ namespace
 			return;
 		}
 
-		//IFileManager::Move 的参数顺序是 (目标, 源); Windows 下同一卷内可整体搬目录
+		//IFileManager::Move的参数顺序是 （目标，源）; Windows下同一卷内可整体搬目录
 		if (IFileManager::Get().Move(*TargetFullPath, *SourceFullPath, true, true, true))
 		{
 			print(Core, Display, TEXT("UCleanSoftTissueBattleAssetMigrationCommandlet::MigrateEmptyDirectory moved %s -> %s"),
@@ -77,6 +77,7 @@ namespace
 	}
 }
 
+//*******************************************************************生命周期*******************************************************************//
 UCleanSoftTissueBattleAssetMigrationCommandlet::UCleanSoftTissueBattleAssetMigrationCommandlet()
 {
 	IsClient = false;
@@ -111,7 +112,7 @@ int32 UCleanSoftTissueBattleAssetMigrationCommandlet::Main(const FString& Params
 		}
 	}
 
-	//重命名后资产已挂在新包下, 逐个保存确保磁盘落盘
+	//重命名后资产已挂在新包下，逐个保存确保磁盘落盘
 	for (const FAssetRenameData& RenameData : RenameDataList)
 	{
 		if (!SavePackageOfAsset(RenameData.Asset.Get()))
@@ -122,13 +123,16 @@ int32 UCleanSoftTissueBattleAssetMigrationCommandlet::Main(const FString& Params
 
 	FixupRedirectors(OldPackageNames);
 
-	//空目录不属于资产, 命令无法覆盖, 单独搬一次
+	//空目录不属于资产，命令无法覆盖，单独搬一次
 	MigrateEmptyDirectory(TEXT("Blueprints/Gameplay/Test"), TEXT("Blueprints/Gameplay/Battle"));
 
 	print(Core, Display, TEXT("UCleanSoftTissueBattleAssetMigrationCommandlet::Main finished, failCount=%d"), FailCount);
 	return FailCount == 0 ? 0 : 1;
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************迁移数据收集*******************************************************************//
 int32 UCleanSoftTissueBattleAssetMigrationCommandlet::CollectRenameData(
 	const FString& SourceDirectory,
 	const FString& TargetDirectory,
@@ -143,8 +147,8 @@ int32 UCleanSoftTissueBattleAssetMigrationCommandlet::CollectRenameData(
 		return 0;
 	}
 
-	//.umap 与 .uasset 都要收: 地图不是资产扩展名, 单独扫一遍
-	//第 6 参 bClearFileNames 必须显式传 false, 默认 true 会清掉上一轮 *.uasset 的结果
+	//.umap与 .uasset都要收：地图不是资产扩展名，单独扫一遍
+	//第6参bClearFileNames必须显式传false，默认true会清掉上一轮 *.uasset的结果
 	TArray<FString> SourceFiles;
 	IFileManager::Get().FindFilesRecursive(SourceFiles, *SourceRootFullPath, TEXT("*.uasset"), true, false, false);
 	IFileManager::Get().FindFilesRecursive(SourceFiles, *SourceRootFullPath, TEXT("*.umap"), true, false, false);
@@ -156,13 +160,13 @@ int32 UCleanSoftTissueBattleAssetMigrationCommandlet::CollectRenameData(
 		const FString OldAssetName = FPackageName::GetShortName(OldPackageName);
 		const FString TargetAssetName = ResolveTargetAssetName(OldAssetName);
 
-		//保留源目录下的子结构(如 Maps/Test/Shared/Scene)
+		//保留源目录下的子结构（如Maps/Test/Shared/Scene）
 		FString RelativeDirectory = FPackageName::GetLongPackagePath(OldPackageName);
 		RelativeDirectory.RemoveFromStart(SourceDirectory);
 		const FString TargetDirectoryOfAsset = TargetDirectory + RelativeDirectory;
 		const FString NewPackageName = TargetDirectoryOfAsset / TargetAssetName;
 
-		//幂等: 目标已存在且源已不存在, 说明上一轮已经迁移完成
+		//幂等：目标已存在且源已不存在，说明上一轮已经迁移完成
 		if (FPackageName::DoesPackageExist(NewPackageName) && !FPackageName::DoesPackageExist(OldPackageName))
 		{
 			++OutSkippedCount;
@@ -185,7 +189,10 @@ int32 UCleanSoftTissueBattleAssetMigrationCommandlet::CollectRenameData(
 
 	return FailCount;
 }
+//*******************************************************************迁移数据收集*******************************************************************//
 
+
+//*******************************************************************落盘与引用修复*******************************************************************//
 bool UCleanSoftTissueBattleAssetMigrationCommandlet::SavePackageOfAsset(UObject* Asset) const
 {
 	UPackage* Package = Asset ? Asset->GetOutermost() : nullptr;
@@ -195,7 +202,7 @@ bool UCleanSoftTissueBattleAssetMigrationCommandlet::SavePackageOfAsset(UObject*
 		return false;
 	}
 
-	//地图保存在 .umap, 其余资产在 .uasset, 扩展名必须按包内容判断
+	//地图保存在 .umap，其余资产在 .uasset，扩展名必须按包内容判断
 	const FString Extension = Package->ContainsMap() ? FPackageName::GetMapPackageExtension() : FPackageName::GetAssetPackageExtension();
 	const FString FileName = FPackageName::LongPackageNameToFilename(Package->GetName(), Extension);
 
@@ -204,7 +211,7 @@ bool UCleanSoftTissueBattleAssetMigrationCommandlet::SavePackageOfAsset(UObject*
 	SaveArgs.Error = GError;
 
 	const bool bSaved = UPackage::SavePackage(Package, nullptr, *FileName, SaveArgs);
-	//日志级别不能走三元表达式: print 宏要求 Level 是字面枚举名
+	//日志级别不能走三元表达式：print宏要求Level是字面枚举名
 	if (bSaved)
 	{
 		print(Core, Display, TEXT("UCleanSoftTissueBattleAssetMigrationCommandlet::SavePackageOfAsset %s -> OK"), *Package->GetName());
@@ -223,7 +230,7 @@ void UCleanSoftTissueBattleAssetMigrationCommandlet::FixupRedirectors(const TArr
 		return;
 	}
 
-	//重命名会在旧路径留下重定向器, 把它们收集起来交给 AssetTools 修复引用方
+	//重命名会在旧路径留下重定向器，把它们收集起来交给AssetTools修复引用方
 	TArray<UObjectRedirector*> Redirectors;
 	for (const FString& OldPackageName : OldPackageNames)
 	{
@@ -245,7 +252,7 @@ void UCleanSoftTissueBattleAssetMigrationCommandlet::FixupRedirectors(const TArr
 	print(Core, Display, TEXT("UCleanSoftTissueBattleAssetMigrationCommandlet::FixupRedirectors fixed=%d"), Redirectors.Num());
 }
 
-#else //非编辑器 target: 占位实现(类在所有 target 都声明, 满足 UHT 生成的构造调用)
+#else //非编辑器target：占位实现（类在所有target都声明，满足UHT生成的构造调用）
 
 UCleanSoftTissueBattleAssetMigrationCommandlet::UCleanSoftTissueBattleAssetMigrationCommandlet()
 {
@@ -263,3 +270,4 @@ int32 UCleanSoftTissueBattleAssetMigrationCommandlet::Main(const FString& Params
 }
 
 #endif
+//*******************************************************************落盘与引用修复*******************************************************************//

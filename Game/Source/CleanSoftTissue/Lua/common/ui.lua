@@ -1,4 +1,4 @@
--- common/ui.lua - Hallmark v2.0 宋院宣卷共享UI工具,色板与场景桥接
+--common/ui.lua - Hallmark v2.0宋院宣卷共享UI工具，色板与场景桥接
 local M = {}
 
 local function srgb(c)
@@ -11,7 +11,7 @@ function M.Col(r, g, b, a)
     return UE.FLinearColor(srgb(r), srgb(g), srgb(b), (a or 255) / 255)
 end
 
--- Hallmark v2.0 宋院宣卷 (Atelier / 千里青绿) 亮色色板
+--Hallmark v2.0宋院宣卷 （Atelier / 千里青绿） 亮色色板
 M.Theme = {
     Paper       = M.Col(0xF6, 0xF0, 0xE3),
     Paper2      = M.Col(0xED, 0xE6, 0xD5),
@@ -39,19 +39,19 @@ M.Theme = {
 
 M.Visibility = { Visible = 0, Collapsed = 1, Hidden = 2, HitTestInvisible = 3, SelfHitTestInvisible = 4 }
 
--- 运行期跨场景UI会话态(默认主页定位与布阵传参)
+--运行期跨场景UI会话态（默认主页定位与布阵传参）
 M.RequestedMainTab = nil
 M.PendingBattleSetup = nil
 
 local UITextureCache = {}
 
--- 按名查找控件(经由CommonLibrary原生FindWidgetByName)
+--按名查找控件（经由CommonLibrary原生FindWidgetByName）
 function M.W(host, name)
     if not host or not name then return nil end
     return UE.UCleanSoftTissueCommonLibrary.FindWidgetByName(host, name)
 end
 
--- 显隐开关: 按钮走Visible, 其余控件走SelfHitTestInvisible, 隐藏统一Collapsed
+--显隐开关：按钮走Visible，其余控件走SelfHitTestInvisible，隐藏统一Collapsed
 function M.Show(w, b)
     if not w then return end
     if not b then
@@ -74,7 +74,7 @@ function M.SetTextColor(w, color)
     w:SetColorAndOpacity(Slate)
 end
 
--- 加载并绑定/Game/Art/ui下的已导入UTexture2D资产
+--加载并绑定/Game/Art/ui下的已导入UTexture2D资产
 function M.GetUITexture(shortName)
     if not shortName or shortName == "" then return nil end
     local cached = UITextureCache[shortName]
@@ -97,7 +97,7 @@ function M.SetUITexture(imageWidget, shortName)
     return false
 end
 
--- 按磁盘相对路径设置PNG贴图, 找不到时回退到/Game/Art/ui内置纹理
+--按磁盘相对路径设置PNG贴图，找不到时回退到/Game/Art/ui内置纹理
 function M.SetImagePNG(imageWidget, diskPath, fallbackShortName)
     if not imageWidget then return false end
     if diskPath and diskPath ~= "" then
@@ -111,35 +111,35 @@ function M.SetImagePNG(imageWidget, diskPath, fallbackShortName)
     return false
 end
 
---开关图片控件的圆形裁剪(按控件高度自适应成圆, 圆外透明)
+--开关图片控件的圆形裁剪（按控件高度自适应成圆，圆外透明）
 function M.SetRoundClipping(imageWidget, bEnable)
     if not imageWidget then return end
-    --原生库未重编译时没有该函数, 此时跳过裁剪只保证头像仍能显示
+    --原生库未重编译时没有该函数，此时跳过裁剪只保证头像仍能显示
     local setRoundClipping = UE.UCleanSoftTissueCommonLibrary.SetImageRoundClipping
     if setRoundClipping then
         setRoundClipping(imageWidget, bEnable and true or false)
     end
 end
 
---设置圆框内的方形头像: 先裁成圆再贴图, 避免图标尖角盖住圆框描边
+--设置圆框内的方形头像：裁成圆后贴图
 function M.SetAvatarPNG(imageWidget, diskPath, fallbackShortName)
     if not imageWidget then return false end
     M.SetRoundClipping(imageWidget, true)
     return M.SetImagePNG(imageWidget, diskPath, fallbackShortName)
 end
 
---打开控件的逐帧Tick: 烤制的控件蓝图没有Tick事件节点, 引擎默认不调度脚本Tick
---必须在Construct里调用: 引擎在Construct之后立即执行UpdateCanTick, 读到该开关才会让控件逐帧Tick
+--打开控件的逐帧Tick：烤制的控件蓝图没有Tick事件节点，引擎默认不调度脚本Tick
+--在Construct里调用
 function M.EnableWidgetTick(widget)
     if not widget then return end
-    --属性不可写时不能让构造流程中断, 否则整个界面起不来
+    --属性不可写时跳过
     local ok, err = pcall(function() widget.bHasScriptImplementedTick = true end)
     if not ok then
         UE.UCleanSoftTissueLogLibrary.Log(3, 2, "Common.UI::EnableWidgetTick set tick flag failed err=" .. tostring(err))
     end
 end
 
--- 切换浅色按钮激活态(底色为纯白Brush时直接染色)
+--切换浅色按钮激活态（底色为纯白Brush时直接染色）
 function M.SetButtonActive(btn, textWidget, bActive, activeBg, activeText, idleBg, idleText)
     if not btn then return end
     if bActive then
@@ -151,14 +151,14 @@ function M.SetButtonActive(btn, textWidget, bActive, activeBg, activeText, idleB
     end
 end
 
--- 设置UImage纯色染色
+--设置UImage纯色染色
 function M.SetImageColor(imageWidget, color)
     if imageWidget and color then
         imageWidget:SetColorAndOpacity(color)
     end
 end
 
--- 千分位整数(12480 -> "12,480")
+--千分位整数（12480 -> "12,480"）
 function M.Group(v)
     local num = tonumber(v) or 0
     local n = math.floor(math.abs(num) + 0.5)
@@ -169,7 +169,7 @@ function M.Group(v)
     return out
 end
 
--- 战报与调试通知环形缓冲
+--战报与调试通知环形缓冲
 M.Notices = {}
 local MAX_NOTICES = 50
 

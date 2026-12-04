@@ -6,14 +6,18 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 
+//*******************************************************************技能激活*******************************************************************//
 //构造使用基础普攻与反击标签的通用技能
 UCleanSoftTissueBattleAttackGA::UCleanSoftTissueBattleAttackGA()
 {
 	BaseActionTag = CleanSoftTissueBattleGameplayTags::CharacterBaseNormal;
 	AdditionalBaseActionTags.Add(CleanSoftTissueBattleGameplayTags::CharacterBaseCounter);
 }
+//*******************************************************************技能激活*******************************************************************//
 
-//普攻授予后自主按宿主速度排入行动队列, 反击不入初排
+
+//*******************************************************************生命周期钩子*******************************************************************//
+//普攻授予后自主按宿主速度排入行动队列，反击不入初排
 void UCleanSoftTissueBattleAttackGA::OnDefaultBattleAbilityGranted()
 {
 	if (!CleanSoftTissueBattleGameplayTags::IsCounterTag(InstanceActionTag))
@@ -54,7 +58,7 @@ void UCleanSoftTissueBattleAttackGA::ActivateAbility(const FGameplayAbilitySpecH
 	HitIndex = 1;
 	LastResolution = FBattleHitResolution();
 
-	//眩晕跳过: 普攻重新排队等下一次出手, 反击属于插队行动直接丢弃
+	//眩晕跳过：普攻重新排队等下一次出手，反击属于插队行动直接丢弃
 	if (TrySkipByStun(!bCounterAction))
 	{
 		return;
@@ -92,8 +96,11 @@ void UCleanSoftTissueBattleAttackGA::ActivateAbility(const FGameplayAbilitySpecH
 	}
 	BeginActionAnimation(AnimationSlot);
 }
+//*******************************************************************生命周期钩子*******************************************************************//
 
-//打击帧到达: 落地一次命中判定与充能
+
+//*******************************************************************结算钩子*******************************************************************//
+//打击帧到达：落地一次命中判定与充能
 void UCleanSoftTissueBattleAttackGA::OnHitFrameReached()
 {
 	ACleanSoftTissueUnit* AttackerUnit = GetOwnerUnit();
@@ -126,7 +133,7 @@ void UCleanSoftTissueBattleAttackGA::OnHitFrameReached()
 	LastResolution = CleanSoftTissueBattleHelper::ResolveHitByTag(AttackerUnit, TargetUnit, GetBattleFlowComponent(),
 		InstanceActionTag, DamageMultiplierBps, true, false, false, 0.0, nullptr, ExtraCueFlags);
 
-	//充能按出手结算攻方, 按扣血结算受击方; 反击行动双向都不充能
+	//充能按出手结算攻方，按扣血结算受击方；反击行动双向都不充能
 	if (!bCounterAction)
 	{
 		if (HitIndex == 1)
@@ -140,20 +147,20 @@ void UCleanSoftTissueBattleAttackGA::OnHitFrameReached()
 	}
 }
 
-//动作播完: 决定连击, 反击插队与自身续排
+//动作播完：决定连击，反击插队与自身续排
 void UCleanSoftTissueBattleAttackGA::OnActionAnimationComplete()
 {
 	ACleanSoftTissueUnit* AttackerUnit = GetOwnerUnit();
 	ACleanSoftTissueUnit* TargetUnit = GetTargetUnit();
 
-	//反击行动不再参与连击与二次反击, 直接收口
+	//反击行动不再参与连击与二次反击，直接收口
 	if (bCounterAction || !AttackerUnit || !TargetUnit)
 	{
 		FinishBattleAction();
 		return;
 	}
 
-	//连击: 双方存活且未达5击上限时有概率续播下一段普攻
+	//连击：双方存活且未达5击上限时有概率续播下一段普攻
 	if (HitIndex < CleanSoftTissueBattleRule::MaxComboHitCount
 		&& CleanSoftTissueBattleHelper::IsUnitAlive(AttackerUnit)
 		&& CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit)
@@ -167,7 +174,7 @@ void UCleanSoftTissueBattleAttackGA::OnActionAnimationComplete()
 		}
 	}
 
-	//反击插队: 受击方存活, 未被眩晕且持有反击GA时委托目标单位插入立即反击
+	//反击插队：受击方存活，未被眩晕且持有反击GA时委托目标单位插入立即反击
 	if (CleanSoftTissueBattleHelper::IsUnitAlive(TargetUnit))
 	{
 		const UAbilitySystemComponent* TargetAsc = TargetUnit->GetAbilitySystemComponent();
@@ -186,3 +193,4 @@ void UCleanSoftTissueBattleAttackGA::OnActionAnimationComplete()
 	}
 	FinishBattleAction();
 }
+//*******************************************************************结算钩子*******************************************************************//

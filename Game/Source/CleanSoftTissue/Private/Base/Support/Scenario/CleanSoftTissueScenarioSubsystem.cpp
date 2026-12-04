@@ -7,15 +7,14 @@
 
 namespace
 {
-	//日志用: 空 tag 打成 None, 避免日志里出现一段空白不好 grep
+	//日志用：空tag打成None，避免日志里出现一段空白不好grep
 	FString TagToLogString(const FGameplayTag& Tag)
 	{
 		return Tag.IsValid() ? Tag.ToString() : FString(TEXT("None"));
 	}
 }
 
-
-
+//*******************************************************************子系统生命周期*******************************************************************//
 //子系统生命周期
 void UCleanSoftTissueScenarioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -40,9 +39,10 @@ void UCleanSoftTissueScenarioSubsystem::Deinitialize()
 	print(Scenario, Display, TEXT("UCleanSoftTissueScenarioSubsystem::Deinitialize dispatcher destroyed"));
 }
 //子系统生命周期
+//*******************************************************************子系统生命周期*******************************************************************//
 
 
-
+//*******************************************************************获取子系统*******************************************************************//
 //获取子系统
 UCleanSoftTissueScenarioSubsystem* UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(const UObject* WorldContextObject)
 {
@@ -86,8 +86,10 @@ UCleanSoftTissueScenarioSubsystem* UCleanSoftTissueScenarioSubsystem::GetScenari
 	return nullptr;
 }
 //获取子系统
+//*******************************************************************获取子系统*******************************************************************//
 
 
+//*******************************************************************注册玩法*******************************************************************//
 //注册玩法
 void UCleanSoftTissueScenarioSubsystem::RegisterScenario(FGameplayTag ScenarioTag, TSubclassOf<ACleanSoftTissueScenarioBase> Class)
 {
@@ -118,7 +120,6 @@ void UCleanSoftTissueScenarioSubsystem::RegisterScenario(FGameplayTag ScenarioTa
 
 void UCleanSoftTissueScenarioSubsystem::RegisterAllScenario()
 {
-	//TODO
 	print(Scenario, Display, TEXT("UCleanSoftTissueScenarioSubsystem::RegisterAllScenario total=%d"), ScenarioTable.Num());
 }
 
@@ -158,15 +159,17 @@ bool UCleanSoftTissueScenarioSubsystem::UnregisterScenario(FGameplayTag Scenario
 	ScenarioTable.Remove(ScenarioTag);
 
 	//玩法都注销了
-	//ScenarioTimeTable不需要记录 TODO
+	//ScenarioTimeTable不需要记录TODO
 
 
 	print(Scenario, Display, TEXT("UCleanSoftTissueScenarioSubsystem::UnregisterScenario ok tag=%s total=%d"), *TagToLogString(ScenarioTag), ScenarioTable.Num());
 	return true;
 }
 //注册玩法
+//*******************************************************************注册玩法*******************************************************************//
 
 
+//*******************************************************************查询*******************************************************************//
 //查询
 bool UCleanSoftTissueScenarioSubsystem::IsRegistered(FGameplayTag ScenarioTag) const
 {
@@ -178,7 +181,7 @@ TArray<FGameplayTag> UCleanSoftTissueScenarioSubsystem::GetRegisteredScenarioTag
 	TArray<FGameplayTag> ScenarioTags;
 	ScenarioTable.GetKeys(ScenarioTags);
 
-	//按 tag 字符串排序(FGameplayTag 自带 operator< 是按内部索引, 顺序不稳定且不可读)
+	//按tag字符串排序（FGameplayTag自带operator< 是按内部索引，顺序不稳定且不可读）
 	ScenarioTags.Sort([](const FGameplayTag& A, const FGameplayTag& B)
 	{
 		return A.ToString() < B.ToString();
@@ -187,9 +190,10 @@ TArray<FGameplayTag> UCleanSoftTissueScenarioSubsystem::GetRegisteredScenarioTag
 	return ScenarioTags;
 }
 //查询
+//*******************************************************************查询*******************************************************************//
 
 
-//进 退 运行 切换
+//*******************************************************************进退运行切换*******************************************************************//
 bool UCleanSoftTissueScenarioSubsystem::EnterScenario(FGameplayTag ScenarioTag, FString& OutError)
 {
 	//其他玩法还没退出
@@ -262,7 +266,7 @@ bool UCleanSoftTissueScenarioSubsystem::ExitCurrentScenario(const FString& ExitR
 {
 	if (!IsValid(ActiveScenarioInstance))
 	{
-		//玩法实例是关卡 Actor, 可能已随世界销毁; 顺手清掉陈旧状态, 避免下次 Enter 被误判为 busy.
+		//玩法实例是关卡Actor，可能已随世界销毁；顺手清掉陈旧状态，避免下次Enter被误判为busy.
 		ActiveScenarioInstance = nullptr;
 		ActiveScenarioTag = FGameplayTag();
 		print(Scenario, Warning, TEXT("UCleanSoftTissueScenarioSubsystem::ExitCurrentScenario ignored, no valid active scenario, reason=%s"), *ExitReason);
@@ -302,7 +306,7 @@ bool UCleanSoftTissueScenarioSubsystem::ExitCurrentScenario(const FString& ExitR
 
 void UCleanSoftTissueScenarioSubsystem::Tick(float DeltaSeconds)
 {
-	//只推当前激活的那个; 其余一律不动. 这里不打逐帧日志, 避免刷屏
+	//只推当前激活的那个；其余一律不动。这里不打逐帧日志，避免刷屏
 	if (!IsValid(ActiveScenarioInstance))
 	{
 		return;
@@ -310,9 +314,10 @@ void UCleanSoftTissueScenarioSubsystem::Tick(float DeltaSeconds)
 
 	ActiveScenarioInstance->OnTick(DeltaSeconds);
 }
-//进 退 运行 切换
+//*******************************************************************进退运行切换*******************************************************************//
 
 
+//*******************************************************************实例管理*******************************************************************//
 //辅助
 ACleanSoftTissueScenarioBase* UCleanSoftTissueScenarioSubsystem::CreateScenarioInstance(FGameplayTag ScenarioTag)
 {
@@ -322,14 +327,14 @@ ACleanSoftTissueScenarioBase* UCleanSoftTissueScenarioSubsystem::CreateScenarioI
 		return nullptr;
 	}
 
-	//如果还是抽象,就不能生存
+	//如果还是抽象，就不能生存
 	if (ScenarioClass->HasAnyClassFlags(CLASS_Abstract))
 	{
 		print(Scenario, Error, TEXT("UCleanSoftTissueScenarioSubsystem::CreateScenarioInstance abstract class rejected, tag=%s class=%s"), *TagToLogString(ScenarioTag), *ScenarioClass->GetName());
 		return nullptr;
 	}
 
-	//玩法实例是关卡 Actor: 必须有当前世界才能生成, 加载/旅行期间失败要报错而不是崩溃.
+	//玩法实例是关卡Actor：必须有当前世界才能生成，加载/旅行期间失败要报错而不是崩溃。
 	UGameInstance* GameInstance = GetGameInstance();
 	UWorld* World = GameInstance ? GameInstance->GetWorld() : nullptr;
 	if (!World)
@@ -363,7 +368,7 @@ void UCleanSoftTissueScenarioSubsystem::DestroyScenarioInstance(ACleanSoftTissue
 	UWorld* World = Instance->GetWorld();
 	if (!World || World->bIsTearingDown)
 	{
-		//世界拆除阶段 Actor 会由世界统一回收, 此时再 Destroy 只会产生 warning.
+		//世界拆除阶段Actor会由世界统一回收，此时再Destroy只会产生warning.
 		print(Scenario, Display, TEXT("UCleanSoftTissueScenarioSubsystem::DestroyScenarioInstance skip destroy, world tearing down, class=%s"), *Instance->GetClass()->GetName());
 		return;
 	}
@@ -379,9 +384,13 @@ void UCleanSoftTissueScenarioSubsystem::BroadcastScenarioChanged(FGameplayTag Ol
 
 	OnScenarioChanged.Broadcast(OldScenarioTag, NewScenarioTag);
 }
+//*******************************************************************实例管理*******************************************************************//
 
+
+//*******************************************************************当前玩法查询*******************************************************************//
 bool UCleanSoftTissueScenarioSubsystem::IsScenarioActive(FGameplayTag ScenarioTag) const
 {
 	return IsValid(ActiveScenarioInstance) && ActiveScenarioTag == ScenarioTag;
 }
 //辅助
+//*******************************************************************当前玩法查询*******************************************************************//

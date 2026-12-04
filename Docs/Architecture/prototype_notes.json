@@ -87,6 +87,10 @@
     "constraints": "所有参战单位(主角/怪物/灵宠)统一通过 BattleSkillTags 数组入池, 禁止恢复按普攻/大招/灵宠硬编码拆分的多个技能槽位字段.",
     "note": "单个参战单位完整开战输入(显示名, UnitTag, SpineTag, 属性, 以及统一技能标签列表 BattleSkillTags)."
   },
+  "cls_FCharacterConfigRow": {
+    "constraints": "存放主角与怪物/Boss本体属性, SpineTag与招式/秘术标签列表; 伴生灵宠独立配置到DT_Pet, 禁止把序列帧字段或宠物配置混回角色表.",
+    "note": "DT_Character数据表行结构体, 驱动我方主角(Unit.Character.Hero.Default)与敌方怪物/Boss属性, 外观骨骼及招式秘术池."
+  },
   "cls_FCleanSoftTissueScenarioTimeRecord": {
     "constraints": "仅作 ScenarioSubsystem 进出玩法时刻统计记录, 保持纯 POD 结构.",
     "note": "记录单次进入与退出某玩法的时刻戳."
@@ -107,17 +111,9 @@
     "constraints": "必须自带 ValidateRaw 校验与范围/枚举约束, 防止非法 GM 输入直接穿透到业务层.",
     "note": "GM 命令单个参数的元数据, 默认值, 区间限制与输入校验方法."
   },
-  "cls_FCharacterConfigRow": {
-    "constraints": "存放主角与怪物/Boss本体属性, SpineTag与招式/秘术标签列表; 伴生灵宠独立配置到DT_Pet, 禁止把序列帧字段或宠物配置混回角色表.",
-    "note": "DT_Character数据表行结构体, 驱动我方主角(Unit.Character.Hero.Default)与敌方怪物/Boss属性, 外观骨骼及招式秘术池."
-  },
   "cls_FOccultismConfigRow": {
     "constraints": "继承FSkillConfigRow共享原子效果底座, 存放全部被动触发秘术(RowName为Battle.Occultism.*), 触发时机限定9类标准枚举.",
     "note": "DT_Occultism秘术配置行结构体, 对应全量51个精怪/秘术被动能力."
-  },
-  "cls_FTrickConfigRow": {
-    "constraints": "继承FSkillConfigRow共享原子效果底座, 存放全部主动招式(RowName为Battle.Trick.*), 特效索引优先走EffectTag查DT_BattleEffect.",
-    "note": "DT_Trick招式配置行结构体, 涵盖基础普攻/反击/死亡, 主角可选主动大招与灵宠主动技."
   },
   "cls_FPetConfigRow": {
     "constraints": "独立于 DT_Monster, 灵宠作为不可选中伴生单位, 只描述自身 SpineTag, 技能与主人属性继承/加成.",
@@ -130,6 +126,10 @@
   "cls_FStartBattleData": {
     "constraints": "禁止用 FGameplayTag 作 TMap 键并指望蓝图/UnLua 直接反射构造; Lua 侧必须走 ScenarioBattle 的辅助组装接口填充.",
     "note": "双方阵营开战输入总包, 包含双方单位组与回合上限 MaxRound."
+  },
+  "cls_FTrickConfigRow": {
+    "constraints": "继承FSkillConfigRow共享原子效果底座, 存放全部主动招式(RowName为Battle.Trick.*), 特效索引优先走EffectTag查DT_BattleEffect.",
+    "note": "DT_Trick招式配置行结构体, 涵盖基础普攻/反击/死亡, 主角可选主动大招与灵宠主动技."
   },
   "cls_FUIListRow": {
     "constraints": "UI 资产路径与层级由 UIList 数据表统一配置, 禁止在 C++ 代码里写死具体 Widget 蓝图路径.",

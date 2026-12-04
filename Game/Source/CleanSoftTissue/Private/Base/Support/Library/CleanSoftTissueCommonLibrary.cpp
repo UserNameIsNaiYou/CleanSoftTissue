@@ -1,9 +1,3 @@
-//============================================================
-//通用工具箱(CommonLibrary): 和"游戏玩法"无关的杂活都在这-
-//读 PNG 当贴图, 读写存档 json, 查目录路径, 显示鼠标, 退出游戏,
-//执行控制台命令, 查当前地图名. 另外一个函数干一件事, 简单直接.
-//(日志系统已独立到 Base/Support/Log/CleanSoftTissueLog.h, 本文件不再持有日志职责.)
-//============================================================
 #include "Base/Support/Library/CleanSoftTissueCommonLibrary.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 
@@ -29,7 +23,7 @@
 
 namespace
 {
-	//按弱引用缓存运行时加载的磁盘PNG纹理, 避免切换列表时重复IO解码
+	//按弱引用缓存运行时加载的磁盘PNG纹理，避免切换列表时重复IO解码
 	TMap<FString, TWeakObjectPtr<UTexture2D>>& GetRuntimeTextureCache()
 	{
 		static TMap<FString, TWeakObjectPtr<UTexture2D>> TextureCache;
@@ -51,7 +45,7 @@ namespace
 		return FPaths::ConvertRelativePathToFull(Resolved);
 	}
 
-	//提取DataTable行中单个属性为字符串, 保持字符串无多余引号
+	//提取DataTable行中单个属性为字符串，保持字符串无多余引号
 	FString ExtractPropertyAsString(const FProperty* Property, const void* RowMemory)
 	{
 		if (!Property || !RowMemory)
@@ -60,7 +54,7 @@ namespace
 		}
 		const void* ValuePtr = Property->ContainerPtrToValuePtr<void>(RowMemory);
 
-		//嵌套结构体导出为 (Field=Value,...) 文本, 供Lua侧解析战斗面板
+		//嵌套结构体导出为 (Field=Value,...) 文本，供Lua侧解析战斗面板
 		if (const FStructProperty* StructProperty = CastField<FStructProperty>(Property))
 		{
 			FString StructText;
@@ -107,9 +101,10 @@ namespace
 
 //==================== 贴图加载 ====================
 
+//*******************************************************************磁盘纹理*******************************************************************//
 UTexture2D* UCleanSoftTissueCommonLibrary::LoadPNG(const FString& FilePath)
 {
-	//路径归一: /Game/... 或 Content 相对路径(如 Art/icons/x.png)都解析到 ProjectContentDir; 盘符绝对路径原样使用
+	//路径归一：/Game/... 或Content相对路径（如Art/icons/x.png）都解析到ProjectContentDir；盘符绝对路径原样使用
 	FString Resolved = FilePath;
 	if (Resolved.StartsWith(TEXT("/Game/"), ESearchCase::IgnoreCase))
 	{
@@ -163,7 +158,10 @@ UTexture2D* UCleanSoftTissueCommonLibrary::LoadPNG(const FString& FilePath)
 }
 
 //==================== 存档文件 ====================
+//*******************************************************************磁盘纹理*******************************************************************//
 
+
+//*******************************************************************存档与路径*******************************************************************//
 FString UCleanSoftTissueCommonLibrary::SaveRead()
 {
 	const FString SavePath = FPaths::ProjectSavedDir() / TEXT("CleanSoftTissue") / TEXT("save.json");
@@ -190,8 +188,8 @@ void UCleanSoftTissueCommonLibrary::SaveWrite(const FString& Content)
 
 FString UCleanSoftTissueCommonLibrary::ArtDir()
 {
-	//返回绝对路径: LoadPNG 对"不含盘符"的路径会自动再拼一次 ProjectContentDir,
-	//而 -game 下 ProjectContentDir() 本身是相对路径(.../Content/), 拼两次就成了 .../Content/.../Content/Art.
+	//返回绝对路径：LoadPNG对"不含盘符"的路径会自动再拼一次ProjectContentDir,
+	//而 -game下ProjectContentDir() 本身是相对路径（.../Content/），拼两次就成了 .../Content/.../Content/Art.
 	return FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Art"));
 }
 
@@ -208,7 +206,10 @@ int64 UCleanSoftTissueCommonLibrary::GetUnixTimestamp()
 }
 
 //==================== 系统交互 ====================
+//*******************************************************************存档与路径*******************************************************************//
 
+
+//*******************************************************************平台交互*******************************************************************//
 void UCleanSoftTissueCommonLibrary::ShowMouse(const UObject* WorldContext, bool bShow)
 {
 	if (UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::LogAndReturnNull) : nullptr)
@@ -236,7 +237,7 @@ void UCleanSoftTissueCommonLibrary::QuitGame(const UObject* WorldContext)
 
 void UCleanSoftTissueCommonLibrary::ExecCmd(const FString& Command)
 {
-	//优先走玩家控制器(带正确 World 上下文, HighResShot 等渲染命令依赖它); 无可用 PC 时回退引擎级 Exec
+	//优先走玩家控制器（带正确World上下文，HighResShot等渲染命令依赖它）；无可用PC时回退引擎级Exec
 	bool bHandled = false;
 	if (GEngine)
 	{
@@ -262,13 +263,16 @@ FString UCleanSoftTissueCommonLibrary::GetMapName(const UObject* WorldContext)
 {
 	if (UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::LogAndReturnNull) : nullptr)
 	{
-		return World->GetMapName();   //UE5.8 返回 FString 短名
+		return World->GetMapName();   //UE5.8返回FString短名
 	}
 	return FString();
 }
 
-//==================== 文本落点(战报导出/复制) ====================
+//==================== 文本落点（战报导出/复制） ====================
+//*******************************************************************平台交互*******************************************************************//
 
+
+//*******************************************************************文本落点*******************************************************************//
 void UCleanSoftTissueCommonLibrary::CopyToClipboard(const FString& Text)
 {
 	FPlatformApplicationMisc::ClipboardCopy(*Text);
@@ -276,7 +280,7 @@ void UCleanSoftTissueCommonLibrary::CopyToClipboard(const FString& Text)
 
 bool UCleanSoftTissueCommonLibrary::SaveTextToSaved(const FString& FileName, const FString& Text)
 {
-	//只认文件名(防路径穿越), 统一落 Saved 根, 和旧 logexport 行为一致
+	//只认文件名（防路径穿越），统一落Saved根，和旧logexport行为一致
 	FString Safe = FileName;
 	Safe.ReplaceInline(TEXT("\\"), TEXT("/"));
 	if (Safe.Contains(TEXT("/")) || Safe.Contains(TEXT("..")))
@@ -288,7 +292,10 @@ bool UCleanSoftTissueCommonLibrary::SaveTextToSaved(const FString& FileName, con
 	const FString Path = FPaths::ProjectSavedDir() / Safe;
 	return FFileHelper::SaveStringToFile(Text, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 }
+//*******************************************************************文本落点*******************************************************************//
 
+
+//*******************************************************************控件工具*******************************************************************//
 //按控件名查找UserWidget子控件
 UWidget* UCleanSoftTissueCommonLibrary::FindWidgetByName(UUserWidget* HostWidget, FName WidgetName)
 {
@@ -335,7 +342,7 @@ bool UCleanSoftTissueCommonLibrary::SetImageBrushFromPNG(UImage* ImageWidget, co
 	return true;
 }
 
-//开关图片控件的圆形裁剪: 画笔改为圆角盒绘制并复位轮廓设置, Slate按控件实际高度取半径, 正方形控件即得正圆
+//开关图片控件的圆形裁剪：画笔改为圆角盒绘制并复位轮廓设置，Slate按控件实际高度取半径，正方形控件即得正圆
 void UCleanSoftTissueCommonLibrary::SetImageRoundClipping(UImage* ImageWidget, bool bEnable)
 {
 	if (!ImageWidget)
@@ -343,7 +350,7 @@ void UCleanSoftTissueCommonLibrary::SetImageRoundClipping(UImage* ImageWidget, b
 		return;
 	}
 
-	//已是目标绘制类型则不重复写画笔, 避免每次刷新头像都触发一次布局失效
+	//已是目标绘制类型则不重复写画笔，避免每次刷新头像都触发一次布局失效
 	const ESlateBrushDrawType::Type TargetDrawType = bEnable ? ESlateBrushDrawType::RoundedBox : ESlateBrushDrawType::Image;
 	const FSlateBrush& CurrentBrush = ImageWidget->GetBrush();
 	if (CurrentBrush.DrawAs == TargetDrawType)
@@ -351,13 +358,16 @@ void UCleanSoftTissueCommonLibrary::SetImageRoundClipping(UImage* ImageWidget, b
 		return;
 	}
 
-	//默认轮廓设置即半高半径且无描边, 只裁形状, 不动纹理尺寸与着色
+	//默认轮廓设置即半高半径且无描边，只裁形状，不动纹理尺寸与着色
 	FSlateBrush Brush = CurrentBrush;
 	Brush.DrawAs = TargetDrawType;
 	Brush.OutlineSettings = FSlateBrushOutlineSettings();
 	ImageWidget->SetBrush(Brush);
 }
+//*******************************************************************控件工具*******************************************************************//
 
+
+//*******************************************************************数据表读取*******************************************************************//
 //读取UDataTable的全部行名
 TArray<FName> UCleanSoftTissueCommonLibrary::GetDataTableRowNames(const FString& TableAssetPath)
 {
@@ -402,3 +412,4 @@ TArray<FString> UCleanSoftTissueCommonLibrary::GetDataTableRowPairs(const FStrin
 	}
 	return ResultPairs;
 }
+//*******************************************************************数据表读取*******************************************************************//

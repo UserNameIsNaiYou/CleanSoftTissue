@@ -1,4 +1,4 @@
--- common/data.lua - 运行期读取五表(DT_Character/DT_Pet/DT_Trick/DT_Occultism)并全GameplayTag化组装战斗数据
+--common/data.lua - 运行期读取五表（DT_Character/DT_Pet/DT_Trick/DT_Occultism）并全GameplayTag化组装战斗数据
 local M = {}
 
 local DT_CHARACTER_PATH = "/Game/Data/DT_Character.DT_Character"
@@ -46,7 +46,7 @@ M.PetsByTag = {}
 M.TricksByTag = {}
 M.OccultismsByTag = {}
 
--- 玩家当前选定出战配置(全GameplayTag主键)
+--玩家当前选定出战配置（全GameplayTag主键）
 M.State = {
     SelectedPetTag = "Unit.Pet.111001",
     SelectedTrickTag = "Battle.Trick.Active.ZhanXian",
@@ -56,7 +56,7 @@ M.State = {
     RoundCap = 30,
 }
 
--- 从CommonLibrary读取DataTable键值对转换为Lua表
+--从CommonLibrary读取DataTable键值对转换为Lua表
 local function ReadTableRowMap(tablePath, rowName)
     local pairsArray = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowPairs(tablePath, rowName)
     local fields = {}
@@ -72,7 +72,7 @@ local function ReadTableRowMap(tablePath, rowName)
     return fields
 end
 
--- 解析C++导出的结构体文本(如"(Attack=1980.0,Defense=1120.0)")为Lua表
+--解析C++导出的结构体文本（如"(Attack=1980.0,Defense=1120.0)"）为Lua表
 local function ParseStructFields(text)
     local fields = {}
     if not text or text == "" then return fields end
@@ -82,7 +82,7 @@ local function ParseStructFields(text)
     return fields
 end
 
--- 解析DataTable导出的FGameplayTag文本(如"(TagName=\"Battle.Trick.Normal.Default\")")
+--解析DataTable导出的FGameplayTag文本（如"(TagName=\"Battle.Trick.Normal.Default\")"）
 local function ExtractTagName(text)
     if not text or text == "" then return "" end
     local tag = string.match(text, 'TagName%s*=%s*"([^"]+)"')
@@ -90,7 +90,7 @@ local function ExtractTagName(text)
     return string.match(text, "^%s*([%w_%.]+)%s*$") or ""
 end
 
--- 解析DataTable导出的TArray<FGameplayTag>文本为Tag字符串数组
+--解析DataTable导出的TArray<FGameplayTag>文本为Tag字符串数组
 local function ExtractTagArray(text)
     local tags = {}
     if not text or text == "" then return tags end
@@ -100,7 +100,7 @@ local function ExtractTagArray(text)
     return tags
 end
 
--- 读取DT_Character: 拆分我方主角与敌方怪物/Boss
+--读取DT_Character：拆分我方主角与敌方怪物/Boss
 local function LoadCharacters()
     local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_CHARACTER_PATH)
     if not rowNames then return end
@@ -196,7 +196,7 @@ local function LoadCharacters()
     end)
 end
 
--- 读取DT_Pet: 灵宠独立成表(全Tag主键)
+--读取DT_Pet：灵宠独立成表（全Tag主键）
 local function LoadPets()
     local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_PET_PATH)
     if not rowNames then return end
@@ -238,7 +238,7 @@ local function LoadPets()
     table.sort(M.Pets, function(a, b) return a.PetID < b.PetID end)
 end
 
--- 读取DT_Trick: 全部主动招式(拆分ActiveUlt供挑战页挑选)
+--读取DT_Trick：全部主动招式（拆分ActiveUlt供挑战页挑选）
 local function LoadTricks()
     local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_TRICK_PATH)
     if not rowNames then return end
@@ -281,7 +281,7 @@ local function LoadTricks()
     table.sort(M.ActiveTricks, function(a, b) return a.SkillID < b.SkillID end)
 end
 
--- 读取DT_Occultism: 全部51个被动秘术
+--读取DT_Occultism：全部51个被动秘术
 local function LoadOccultisms()
     local rowNames = UE.UCleanSoftTissueCommonLibrary.GetDataTableRowNames(DT_OCCULTISM_PATH)
     if not rowNames then return end
@@ -315,7 +315,7 @@ local function LoadOccultisms()
     table.sort(M.Occultisms, function(a, b) return a.SkillID < b.SkillID end)
 end
 
--- 初始化读取真实五表DataTable配置
+--初始化读取真实五表DataTable配置
 function M.EnsureLoaded()
     if bLoaded then return end
     bLoaded = true
@@ -466,7 +466,7 @@ function M.ComputePower(attrs)
     return math.floor(atk * 2.5 + def * 1.5 + hp * 0.4 + spd * 6.0 + 0.5)
 end
 
--- 返回当前可传入ScenarioBattle的完整真实对阵输入(全Tag化)
+--返回当前可传入ScenarioBattle的完整真实对阵输入（全Tag化）
 function M.BuildBattleSetup()
     M.EnsureLoaded()
     local pet = M.GetSelectedPet()
@@ -573,7 +573,7 @@ local function AddUniqueSkillTag(skillTags, tagName)
     skillTags:Add(MakeGameplayTag(tagName))
 end
 
--- 直接经C++接口写入ScenarioBattle的待开战输入(全Tag驱动)
+--直接经C++接口写入ScenarioBattle的待开战输入（全Tag驱动）
 function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     if not (battleScenario and battleScenario.ClearPendingStartBattleData and battleScenario.SetPendingBattleUnit) then
         return false
@@ -581,7 +581,7 @@ function M.ApplyStartBattleDataToScenario(battleScenario, setup)
     local battleSetup = setup or M.BuildBattleSetup()
     battleScenario:ClearPendingStartBattleData(battleSetup.roundCap or 30)
 
-    -- 1) 我方主角(含伴生灵宠基础三维加成 + 选定招式 + 任意数量选定秘术)
+    --1) 我方主角（含伴生灵宠基础三维加成 + 选定招式 + 任意数量选定秘术）
     local hasMyselfPet = (battleSetup.myselfPetTag and battleSetup.myselfPetTag ~= "")
     local myselfChar = UE.FBattleUnitData()
     myselfChar.UnitName = battleSetup.myselfName or ""
@@ -627,7 +627,7 @@ function M.ApplyStartBattleDataToScenario(battleScenario, setup)
         battleScenario:SetPendingBattleUnit(UE.EBattleTeam.Myself, "Battle.Unit.Myself.Pet", myselfPet)
     end
 
-    -- 2) 敌方主角与可选伴生灵宠
+    --2) 敌方主角与可选伴生灵宠
     local enemyChar = UE.FBattleUnitData()
     enemyChar.UnitName = battleSetup.enemyName or ""
     enemyChar.SpineTag = MakeGameplayTag(battleSetup.enemyCharSpineTag or "Unit.Spine.Character.Enemy")

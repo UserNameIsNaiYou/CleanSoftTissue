@@ -1,7 +1,6 @@
--- Battle 玩法可选扩展(C++ ACleanSoftTissueScenarioBattle 经 GameplayScenarioBase require).
--- 2026-10-30 玩法切换框架重构: 状态机/UI 作用域/战斗驱动全部收归 C++ Battle 玩法,
--- 本模块只留玩法辅助扩展点(演出参数微调, 临时数据注入等), 不再维护玩法状态.
--- 契约: Enter / Tick(Dt) / Exit(Reason) 都可选; Lua 报错只记日志, 不阻断 C++ 核心流程.
+--Battle玩法可选扩展（C++ ACleanSoftTissueScenarioBattle经GameplayScenarioBase require）.
+--本模块只留玩法辅助扩展点（演出参数微调，临时数据注入等）。
+--契约：Enter / Tick(Dt) / Exit(Reason) 都可选；Lua报错只记日志，不阻断C++核心流程。
 local M = {}
 
 local LV_INFO = 0
@@ -15,7 +14,7 @@ function M.Enter()
 end
 
 function M.Tick(Dt)
-    -- 战斗辅助逻辑放这里(当前为空实现; 战斗驱动见 C++ ACleanSoftTissueScenarioBattle::OnTick)
+    --战斗辅助逻辑放这里（当前为空实现；战斗驱动见C++ ACleanSoftTissueScenarioBattle::OnTick）
 end
 
 function M.Exit(Reason)

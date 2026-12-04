@@ -35,6 +35,7 @@ namespace
 	}
 }
 
+//*******************************************************************校验*******************************************************************//
 bool FGMParamDefinition::ValidateRaw(const FString& Raw, FString& OutNormalized, FString& OutError) const
 {
 	OutNormalized.Reset();
@@ -61,7 +62,7 @@ bool FGMParamDefinition::ValidateRaw(const FString& Raw, FString& OutNormalized,
 	case EGMParamType::Bool:
 	{
 		bool bValue = false;
-		if (!TryParseBool(Trimmed, bValue)) //是否属于 1/0/true/false/yes/no 中的一种
+		if (!TryParseBool(Trimmed, bValue)) //是否属于1/0/true/false/yes/no中的一种
 		{
 			OutError = FString::Printf(TEXT("FGMParamDefinition::ValidateRaw param %s expects bool (true/false/1/0), got '%s'"), *Name.ToString(), *Trimmed);
 			return false;
@@ -104,7 +105,7 @@ bool FGMParamDefinition::ValidateRaw(const FString& Raw, FString& OutNormalized,
 
 	case EGMParamType::Enum:
 	{
-		//列表为准,输入去找到
+		//列表为准，输入去找到
 		for (const FString& Candidate : EnumValues)
 		{
 			if (Candidate.Equals(Trimmed, ESearchCase::IgnoreCase)) //忽略大小写的方式查找
@@ -135,3 +136,4 @@ bool FGMParamDefinition::GetPrefillValue(FString& OutValue) const
 	OutValue = DefaultValue;
 	return true;
 }
+//*******************************************************************校验*******************************************************************//

@@ -4,7 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Base/Support/GM/CleanSoftTissueGMCheatManager.h"
 
-
+//*******************************************************************管理器获取*******************************************************************//
 UCleanSoftTissueGMCheatManager* UCleanSoftTissueGMLibrary::GetGMCheatManager(const UObject* WorldContext)
 {
 	if (!WorldContext)
@@ -23,7 +23,10 @@ UCleanSoftTissueGMCheatManager* UCleanSoftTissueGMLibrary::GetGMCheatManager(con
 	}
 	return Cast<UCleanSoftTissueGMCheatManager>(PC->CheatManager);
 }
+//*******************************************************************管理器获取*******************************************************************//
 
+
+//*******************************************************************命令注册*******************************************************************//
 bool UCleanSoftTissueGMLibrary::RegisterGMCommand(const UObject* WorldContext, const FGMCommandDesc& Desc, UObject* Registrar, FName HandlerFunctionName)
 {
 	UCleanSoftTissueGMCheatManager* GM = GetGMCheatManager(WorldContext);
@@ -64,3 +67,4 @@ int32 UCleanSoftTissueGMLibrary::UnregisterAllGMCommands(const UObject* WorldCon
 	}
 	return 0;
 }
+//*******************************************************************命令注册*******************************************************************//

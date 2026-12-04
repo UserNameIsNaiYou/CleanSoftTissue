@@ -2,7 +2,8 @@
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "UObject/UnrealType.h"
 
-//按属性名读取当前数值, 无效属性返回0
+//*******************************************************************属性读取与监听*******************************************************************//
+//按属性名读取当前数值，无效属性返回0
 float UCleanSoftTissueAbilitySystemComponent::GetNumericAttributeByName(FName AttributeName) const
 {
 	FGameplayAttribute TargetAttribute;
@@ -25,8 +26,11 @@ void UCleanSoftTissueAbilitySystemComponent::WatchAttributeByName(FName Attribut
 	}
 	WatchAttribute(TargetAttribute);
 }
+//*******************************************************************属性读取与监听*******************************************************************//
 
-//注册属性变化监听, 重复传入同一属性保持幂等
+
+//*******************************************************************监听实现*******************************************************************//
+//注册属性变化监听，重复传入同一属性保持幂等
 void UCleanSoftTissueAbilitySystemComponent::WatchAttribute(const FGameplayAttribute& Attribute)
 {
 	if (!Attribute.IsValid() || WatchedAttributeHandles.Contains(Attribute))
@@ -56,7 +60,10 @@ void UCleanSoftTissueAbilitySystemComponent::ClearWatchedAttributes()
 	}
 	WatchedAttributeHandles.Empty();
 }
+//*******************************************************************监听实现*******************************************************************//
 
+
+//*******************************************************************生命周期*******************************************************************//
 //组件销毁前先清除GAS监听句柄
 void UCleanSoftTissueAbilitySystemComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
@@ -91,3 +98,4 @@ bool UCleanSoftTissueAbilitySystemComponent::FindAttributeByName(
 	}
 	return false;
 }
+//*******************************************************************生命周期*******************************************************************//

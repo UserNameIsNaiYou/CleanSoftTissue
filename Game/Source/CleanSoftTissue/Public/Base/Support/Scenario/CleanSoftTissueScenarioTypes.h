@@ -10,15 +10,9 @@ struct CLEANSOFTTISSUE_API FCleanSoftTissueScenarioTimeRecord
 {
 	GENERATED_BODY()
 
-	//哪个玩法
-	UPROPERTY(BlueprintReadOnly, Category = "CleanSoftTissue|Scenario")
-	FGameplayTag ScenarioTag;
-
-	//进入时刻
-	UPROPERTY(BlueprintReadOnly, Category = "CleanSoftTissue|Scenario")
-	double EnterTimeSeconds = 0.0;
-
-	//退出时刻
-	UPROPERTY(BlueprintReadOnly, Category = "CleanSoftTissue|Scenario")
-	double ExitTimeSeconds = 0.0;
+	//进出记录
+	UPROPERTY(BlueprintReadOnly, Category = "CleanSoftTissue|Scenario") FGameplayTag ScenarioTag; //哪个玩法
+	UPROPERTY(BlueprintReadOnly, Category = "CleanSoftTissue|Scenario") double EnterTimeSeconds = 0.0; //进入时刻
+	UPROPERTY(BlueprintReadOnly, Category = "CleanSoftTissue|Scenario") double ExitTimeSeconds = 0.0; //退出时刻
+	//进出记录
 };

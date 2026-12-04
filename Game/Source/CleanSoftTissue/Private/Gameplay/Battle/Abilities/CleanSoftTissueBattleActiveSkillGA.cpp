@@ -10,13 +10,17 @@
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/CleanSoftTissueConfigRows.h"
 
+//*******************************************************************技能激活*******************************************************************//
 //构造使用基础大招标签的通用技能
 UCleanSoftTissueBattleActiveSkillGA::UCleanSoftTissueBattleActiveSkillGA()
 {
 	BaseActionTag = CleanSoftTissueBattleGameplayTags::CharacterBaseSkill;
 }
+//*******************************************************************技能激活*******************************************************************//
 
-//授予后绑定Energy属性变化与回合推进监听, 满能时自主立即插队
+
+//*******************************************************************生命周期钩子*******************************************************************//
+//授予后绑定Energy属性变化与回合推进监听，满能时自主立即插队
 void UCleanSoftTissueBattleActiveSkillGA::OnDefaultBattleAbilityGranted()
 {
 	if (ACleanSoftTissueUnit* OwnerUnit = GetOwnerUnit())
@@ -57,8 +61,11 @@ void UCleanSoftTissueBattleActiveSkillGA::OnBattleAbilityRemoved()
 			this, &UCleanSoftTissueBattleActiveSkillGA::HandleRoundChanged);
 	}
 }
+//*******************************************************************生命周期钩子*******************************************************************//
 
-//响应Energy属性变化, 满能时立即插队
+
+//*******************************************************************能量监听*******************************************************************//
+//响应Energy属性变化，满能时立即插队
 void UCleanSoftTissueBattleActiveSkillGA::HandleEnergyChanged(const FOnAttributeChangeData& ChangeData)
 {
 	if (ChangeData.NewValue >= ChangeData.OldValue)
@@ -67,7 +74,7 @@ void UCleanSoftTissueBattleActiveSkillGA::HandleEnergyChanged(const FOnAttribute
 	}
 }
 
-//响应回合推进: 兜底处理曾被眩晕跳过但仍满能量的大招再次插队
+//响应回合推进：兜底处理曾被眩晕跳过但仍满能量的大招再次插队
 void UCleanSoftTissueBattleActiveSkillGA::HandleRoundChanged(int32 NewRound, int32 MaxRound)
 {
 	TryQueueUltIfReady();
@@ -141,7 +148,7 @@ void UCleanSoftTissueBattleActiveSkillGA::ActivateAbility(const FGameplayAbility
 		return;
 	}
 
-	//眩晕跳过: 保留能量并不重排普攻(普攻独立在队列中), 下一回合兜底再次插队
+	//眩晕跳过：保留能量并不重排普攻（普攻独立在队列中），下一回合兜底再次插队
 	if (TrySkipByStun(false))
 	{
 		return;
@@ -153,7 +160,7 @@ void UCleanSoftTissueBattleActiveSkillGA::ActivateAbility(const FGameplayAbility
 		return;
 	}
 
-	//扣除能量: 清零释放大招, 本次行动不再充能
+	//扣除能量：清零释放大招，本次行动不再充能
 	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = CasterUnit->GetUnitAbilitySystemComponent())
 	{
 		const double RequiredEnergy = ResolveRequiredEnergy();
@@ -172,8 +179,11 @@ void UCleanSoftTissueBattleActiveSkillGA::ActivateAbility(const FGameplayAbility
 	}
 	BeginActionAnimation(AnimationSlot);
 }
+//*******************************************************************能量监听*******************************************************************//
 
-//打击帧到达: 按SkillTag结算大招全部原子效果
+
+//*******************************************************************结算钩子*******************************************************************//
+//打击帧到达：按SkillTag结算大招全部原子效果
 void UCleanSoftTissueBattleActiveSkillGA::OnHitFrameReached()
 {
 	ACleanSoftTissueUnit* CasterUnit = GetOwnerUnit();
@@ -187,8 +197,9 @@ void UCleanSoftTissueBattleActiveSkillGA::OnHitFrameReached()
 	ExecuteConfiguredAtomicEffects();
 }
 
-//动作播完: 直接收口, 普攻仍在速度队列中独立推进
+//动作播完：直接收口，普攻仍在速度队列中独立推进
 void UCleanSoftTissueBattleActiveSkillGA::OnActionAnimationComplete()
 {
 	FinishBattleAction();
 }
+//*******************************************************************结算钩子*******************************************************************//

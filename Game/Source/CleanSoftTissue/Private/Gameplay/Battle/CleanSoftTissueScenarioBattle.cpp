@@ -8,6 +8,7 @@ namespace
 	const FName BattleHudUIKey(TEXT("hud")); //战斗HUD在UIList中的主键
 }
 
+//*******************************************************************生命周期*******************************************************************//
 //构造战斗玩法入口与无Tick流程组件
 ACleanSoftTissueScenarioBattle::ACleanSoftTissueScenarioBattle()
 {
@@ -58,7 +59,10 @@ void ACleanSoftTissueScenarioBattle::OnExit(const FString& AbortedReason)
 	Super::OnExit(AbortedReason);
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioBattle::OnExit End"));
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************战斗流程*******************************************************************//
 //开始战斗
 void ACleanSoftTissueScenarioBattle::BeginBattle()
 {
@@ -92,7 +96,10 @@ UCleanSoftTissueBattleFlowComponent* ACleanSoftTissueScenarioBattle::GetBattleFl
 {
 	return BattleFlowComponent;
 }
+//*******************************************************************战斗流程*******************************************************************//
 
+
+//*******************************************************************数据传输*******************************************************************//
 //写入待开战输入
 void ACleanSoftTissueScenarioBattle::SetStartBattleData(const FStartBattleData& InStartBattleData)
 {
@@ -112,7 +119,7 @@ void ACleanSoftTissueScenarioBattle::ClearPendingStartBattleData(int32 InRoundCa
 	PendingStartBattleData.RoundCap = FMath::Clamp(InRoundCap, 1, CleanSoftTissueBattleRule::MaxRoundLimit);
 }
 
-//按阵营与单位标签名向待开战输入写入单个单位配置, 规避Lua动态操作TMap<FGameplayTag,...>触发反射哈希断言
+//按阵营与单位标签名向待开战输入写入单个单位配置，规避Lua动态操作TMap<FGameplayTag,...>触发反射哈希断言
 bool ACleanSoftTissueScenarioBattle::SetPendingBattleUnit(EBattleTeam BattleTeam, FName UnitTagName, const FBattleUnitData& InUnitData)
 {
 	if (BattleTeam == EBattleTeam::Invalid || UnitTagName.IsNone())
@@ -192,3 +199,4 @@ void ACleanSoftTissueScenarioBattle::ReceiveBattleResult(const FBattleResult& In
 {
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioBattle::ReceiveBattleResult reason=%d winner=%d round=%d"), static_cast<int32>(InResult.Reason), static_cast<int32>(InResult.Winner), InResult.EndRound);
 }
+//*******************************************************************数据传输*******************************************************************//

@@ -27,43 +27,24 @@ struct CLEANSOFTTISSUE_API FGMParamDefinition
 {
 	GENERATED_BODY()
 
-	//参数名
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param")
-	FName Name;
+	//参数定义
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param") FName Name; //参数名
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param") EGMParamType Type = EGMParamType::String; //参数类型
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param") bool bRequired = true; //执行时给值且非空
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param") FString DefaultValue; //可选参数的默认值
+	//参数定义
 
-	//参数类型
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param")
-	EGMParamType Type = EGMParamType::String;
+	//区间与枚举
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param") bool bHasRange = false; //是否检查区间
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param", meta = (EditCondition = "bHasRange")) double Min = 0.0; //区间最小值
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param", meta = (EditCondition = "bHasRange")) double Max = 0.0; //区间最大值
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param") TArray<FString> EnumValues; //枚举数组
+	//区间与枚举
 
-	//执行时必须给值且非空
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param")
-	bool bRequired = true;
-
-	//可选参数的默认值
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param")
-	FString DefaultValue;
-
-	//是否检查区间
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param")
-	bool bHasRange = false;
-
-	//区间最小值
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param", meta = (EditCondition = "bHasRange"))
-	double Min = 0.0;
-
-	//区间最大值
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param", meta = (EditCondition = "bHasRange"))
-	double Max = 0.0;
-
-	//枚举数组
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Param")
-	TArray<FString> EnumValues;
-
-	//检查参数是否规范 Raw原始文本 OutNormalized规范化后的参数结果 OutError错误描述
-	bool ValidateRaw(const FString& Raw, FString& OutNormalized, FString& OutError) const;
-
-	//获取默认值
-	bool GetPrefillValue(FString& OutValue) const;
+	//校验
+	bool ValidateRaw(const FString& Raw, FString& OutNormalized, FString& OutError) const; //检查参数是否规范
+	bool GetPrefillValue(FString& OutValue) const; //获取默认值
+	//校验
 };
 
 //GM命令定义
@@ -72,18 +53,11 @@ struct CLEANSOFTTISSUE_API FGMCommandDesc
 {
 	GENERATED_BODY()
 
-	//全局唯一命令标识
-	//也是GM菜单路径
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Command")
-	FGameplayTag GMGamePlayTag;
-
-	//GM显示名称
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Command")
-	FText DisplayName;
-
-	//GM参数数组
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Command")
-	TArray<FGMParamDefinition> ParamDefinitionTArray;
+	//命令描述
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Command") FGameplayTag GMGamePlayTag; //全局唯一命令标识，也是GM菜单路径
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Command") FText DisplayName; //GM显示名称
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GM|Command") TArray<FGMParamDefinition> ParamDefinitionTArray; //GM参数数组
+	//命令描述
 };
 
 //GM注册表里的一条完整记录
@@ -92,14 +66,9 @@ struct FGMCommandEntry
 {
 	GENERATED_BODY()
 
-	//GM 描述
-	UPROPERTY()
-	FGMCommandDesc Desc;
-
-	//GM注册者
-	UPROPERTY()
-	TWeakObjectPtr<UObject> OwnerObject;
-
-	//动态委托,指向实际干活的UFUNCTION
-	FGMCommandHandlerSig Handler;
+	//注册记录
+	UPROPERTY() FGMCommandDesc Desc; //GM描述
+	UPROPERTY() TWeakObjectPtr<UObject> OwnerObject; //GM注册者
+	FGMCommandHandlerSig Handler; //动态委托，指向实际干活的UFUNCTION
+	//注册记录
 };

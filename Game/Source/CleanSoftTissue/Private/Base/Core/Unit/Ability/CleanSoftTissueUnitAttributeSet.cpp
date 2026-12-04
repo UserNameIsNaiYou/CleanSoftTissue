@@ -1,5 +1,6 @@
 #include "Base/Core/Unit/Ability/CleanSoftTissueUnitAttributeSet.h"
 
+//*******************************************************************输入钳制*******************************************************************//
 //钳制基础四维防止非法的负值或零速度
 void UCleanSoftTissueUnitAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
@@ -17,3 +18,4 @@ void UCleanSoftTissueUnitAttributeSet::PreAttributeChange(const FGameplayAttribu
 		NewValue = FMath::Max(0.0f, NewValue);
 	}
 }
+//*******************************************************************输入钳制*******************************************************************//

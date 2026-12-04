@@ -44,7 +44,7 @@ namespace
 			return nullptr;
 		}
 
-		//挂接位置: 受击与状态类挂目标, 施法与弹道起手挂施法者, 全屏固定在舞台中央
+		//挂接位置：受击与状态类挂目标，施法与弹道起手挂施法者，全屏固定在舞台中央
 		FVector AnchorLocation = FVector(0.0, 50.0, 130.0);
 		if (EffectRow->AttachType != EBattleEffectAttachType::FullScreen)
 		{
@@ -82,7 +82,8 @@ namespace
 	}
 }
 
-//构造特效Actor并挂载视觉组件, Tick默认关闭, 只有弹道才开启
+//*******************************************************************生命周期*******************************************************************//
+//构造特效Actor并挂载视觉组件，Tick默认关闭，只有弹道才开启
 ACleanSoftTissueBattleEffectActor::ACleanSoftTissueBattleEffectActor()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -97,7 +98,10 @@ ACleanSoftTissueBattleEffectActor::ACleanSoftTissueBattleEffectActor()
 		VisualComponent->SetupAttachment(EffectRootComponent);
 	}
 }
+//*******************************************************************生命周期*******************************************************************//
 
+
+//*******************************************************************特效生成*******************************************************************//
 //按特效Tag按需查找数据表并生成特效Actor
 ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattleEffectByTag(
 	UObject* WorldContextObject, const FGameplayTag& EffectTag, ACleanSoftTissueUnit* CasterUnit,
@@ -166,7 +170,10 @@ ACleanSoftTissueBattleEffectActor* ACleanSoftTissueBattleEffectActor::SpawnBattl
 	}
 	return SpawnBattleEffectFromRow(World, EffectRow, CasterUnit, TargetUnit, FlowComponent);
 }
+//*******************************************************************特效生成*******************************************************************//
 
+
+//*******************************************************************流程绑定*******************************************************************//
 //绑定战斗流程以响应重开清理
 void ACleanSoftTissueBattleEffectActor::BindBattleLifecycle(UCleanSoftTissueBattleFlowComponent* FlowComponent)
 {
@@ -181,7 +188,10 @@ void ACleanSoftTissueBattleEffectActor::BindBattleLifecycle(UCleanSoftTissueBatt
 		FlowComponent->OnBattleStarted.AddDynamic(this, &ACleanSoftTissueBattleEffectActor::HandleBattleStarted);
 	}
 }
+//*******************************************************************流程绑定*******************************************************************//
 
+
+//*******************************************************************特效初始化*******************************************************************//
 //按骨骼配对初始化特效
 void ACleanSoftTissueBattleEffectActor::InitializeEffect(const FUnitSpineAssetEntry& SpineEntry,
 	float InVisualScale, bool bLoop, float LifetimeSeconds, FName RequestedAnimationName)
@@ -210,7 +220,7 @@ void ACleanSoftTissueBattleEffectActor::InitializeEffect(const FUnitSpineAssetEn
 		VisualComponent->OnAnimationFinished.AddUObject(this, &ACleanSoftTissueBattleEffectActor::HandleEffectAnimationFinished);
 	}
 
-	//优先使用数据表指定动画名, 缺失时依次回退idle与骨骼第一条可用动画
+	//优先使用数据表指定动画名，缺失时依次回退idle与骨骼第一条可用动画
 	FName ResolvedAnimationName = !RequestedAnimationName.IsNone() && VisualComponent->HasAnimationName(RequestedAnimationName)
 		? RequestedAnimationName
 		: EffectAnimationName;
@@ -225,7 +235,7 @@ void ACleanSoftTissueBattleEffectActor::InitializeEffect(const FUnitSpineAssetEn
 	}
 	VisualComponent->PlayAnimationByName(ResolvedAnimationName, bLoop);
 
-	//按配置的最大寿命兜底, 防止缺失完成事件的骨骼特效永久残留
+	//按配置的最大寿命兜底，防止缺失完成事件的骨骼特效永久残留
 	if (LifetimeSeconds > 0.0f)
 	{
 		if (UWorld* World = GetWorld())
@@ -236,7 +246,7 @@ void ACleanSoftTissueBattleEffectActor::InitializeEffect(const FUnitSpineAssetEn
 	}
 }
 
-//按弹道方式初始化: 从起点直线飞向终点, 到达即销毁
+//按弹道方式初始化：从起点直线飞向终点，到达即销毁
 void ACleanSoftTissueBattleEffectActor::InitializeProjectile(const FUnitSpineAssetEntry& SpineEntry,
 	const FVector& StartLocation, const FVector& EndLocation, float MoveSpeed, float InVisualScale,
 	FName RequestedAnimationName)
@@ -247,7 +257,7 @@ void ACleanSoftTissueBattleEffectActor::InitializeProjectile(const FUnitSpineAss
 	bProjectileActive = true;
 	SetActorTickEnabled(true);
 
-	//弹道本体按循环播放, 由到达判定收尾
+	//弹道本体按循环播放，由到达判定收尾
 	InitializeEffect(SpineEntry, InVisualScale, true, 0.0f, RequestedAnimationName);
 }
 
@@ -266,7 +276,7 @@ void ACleanSoftTissueBattleEffectActor::Tick(float DeltaSeconds)
 	const float StepDistance = ProjectileMoveSpeed * DeltaSeconds;
 	if (RemainingDistance <= StepDistance || RemainingDistance <= KINDA_SMALL_NUMBER)
 	{
-		//到达目标点后立即销毁, 命中特效由受击特效承载
+		//到达目标点后立即销毁，命中特效由受击特效承载
 		Destroy();
 		return;
 	}
@@ -288,8 +298,11 @@ void ACleanSoftTissueBattleEffectActor::EndPlay(const EEndPlayReason::Type EndPl
 	}
 	Super::EndPlay(EndPlayReason);
 }
+//*******************************************************************特效初始化*******************************************************************//
 
-//响应战斗重开, 自动清理残留特效
+
+//*******************************************************************自毁与清理*******************************************************************//
+//响应战斗重开，自动清理残留特效
 void ACleanSoftTissueBattleEffectActor::HandleBattleStarted()
 {
 	Destroy();
@@ -306,3 +319,4 @@ void ACleanSoftTissueBattleEffectActor::HandleEffectLifetimeElapsed()
 {
 	Destroy();
 }
+//*******************************************************************自毁与清理*******************************************************************//

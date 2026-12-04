@@ -1,4 +1,4 @@
--- WBP_GM.lua - 千里江山浅色卷轴版GM调试抽屉(清理失效UILibrary引用, 保留CheatManager命令通道)
+--WBP_GM.lua - 千里江山浅色卷轴版GM调试抽屉（清理失效UILibrary引用，保留CheatManager命令通道）
 local M = UnLua.Class()
 local UI = require "common.ui"
 
@@ -75,7 +75,7 @@ local function Bind(self)
     local btnHelp = UI.W(self, "Btn_GM_Help")
     if btnHelp then
         btnHelp.OnClicked:Add(self, function()
-            --GetFirstPlayerController与GetGMCheatManager都不是反射函数, UnLua调不到, 改走游戏静态库与控制器上的CheatManager属性
+            --GetFirstPlayerController与GetGMCheatManager都不是反射函数，UnLua调不到，改走游戏静态库与控制器上的CheatManager属性
             local world = S.Instance and S.Instance:GetWorld() or nil
             local controller = world and UE.UGameplayStatics.GetPlayerController(world, 0) or nil
             local gm = controller and controller.CheatManager or nil
@@ -89,7 +89,7 @@ local function Bind(self)
             local count = descs and descs:Length() or 0
             for i = 1, math.min(count, 10) do
                 local desc = descs:Get(i)
-                --FGameplayTag在UnLua下是结构体, 标签文本在TagName字段
+                --FGameplayTag在UnLua下是结构体，标签文本在TagName字段
                 lines[#lines + 1] = tostring(desc.GMGamePlayTag.TagName)
             end
             table.insert(S.GmLines, "Commands: " .. table.concat(lines, " | "))

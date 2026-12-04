@@ -12,11 +12,10 @@ struct FUIListRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI")
-	TSoftClassPtr<UUserWidget> Path;               //控件资产路径
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI")
-	int32 ZOrder = 0;           //视口层级
+	//配置项
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI") TSoftClassPtr<UUserWidget> Path; //控件资产路径
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI") int32 ZOrder = 0; //视口层级
+	//配置项
 };
 
 //UIList运行实例
@@ -25,9 +24,8 @@ struct FCurrentEnabledUI
 {
 	GENERATED_BODY()
 
-	UPROPERTY()
-	TWeakObjectPtr<UUserWidget> Widget; //控件弱引用
-
-	UPROPERTY()
-	int32 ZOrder = 0; //视口层级
+	//运行实例
+	UPROPERTY() TWeakObjectPtr<UUserWidget> Widget; //控件弱引用
+	UPROPERTY() int32 ZOrder = 0; //视口层级
+	//运行实例
 };

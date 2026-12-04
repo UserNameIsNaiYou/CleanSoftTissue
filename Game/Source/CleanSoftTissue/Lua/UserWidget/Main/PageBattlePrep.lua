@@ -1,4 +1,4 @@
--- UserWidget/Main/PageBattlePrep.lua - Hallmark v2.0 宋院宣卷双栏黄金分割演武配装台
+--UserWidget/Main/PageBattlePrep.lua - Hallmark v2.0宋院宣卷双栏黄金分割演武配装台
 local UI = require "common.ui"
 local Data = require "common.data"
 
@@ -138,7 +138,7 @@ local function RefreshSummary()
         Speed = enemySpd,
     })
 
-    -- 1. 对弈预览井
+    --1. 对弈预览井
     UI.SetText(Refs.AllyTitle, string.format("%s / %s", setup.myselfName, setup.myselfPetName))
     UI.SetText(Refs.AllySub, string.format("招式: %s / 已携秘术 %d 门", trick and trick.DisplayName or "斩仙剑诀", occCount))
     UI.SetText(Refs.AllyPower, string.format("我方综合评估 %s", UI.Group(allyPower)))
@@ -160,7 +160,7 @@ local function RefreshSummary()
     local allyFirst = allySpd >= enemySpd
     UI.SetText(Refs.SpeedHint, string.format("%s (速 %d:%d)", allyFirst and "我方先手" or "敌方先手", math.floor(allySpd), math.floor(enemySpd)))
 
-    -- 2. 4格数值对比带
+    --2. 4格数值对比带
     UI.SetText(Refs.CmpAtkAlly, UI.Group(allyAtk))
     UI.SetText(Refs.CmpAtkFoe, UI.Group(enemyAtk))
     UI.SetText(Refs.CmpDefAlly, UI.Group(allyDef))
@@ -169,7 +169,7 @@ local function RefreshSummary()
     UI.SetText(Refs.CmpHpFoe, UI.Group(enemyHp))
     UI.SetText(Refs.CmpSpdPair, string.format("%d vs %d", math.floor(allySpd), math.floor(enemySpd)))
 
-    -- 3. 三象核心出战槽 (灵宠 / 主动招式 / 挑战强敌)
+    --3. 三象核心出战槽 （灵宠 / 主动招式 / 挑战强敌）
     if pet then
         UI.SetAvatarPNG(Refs.SlotPetImg, pet.IconImage, "ui_ico_home")
         UI.SetText(Refs.SlotPetQuality, string.format("品阶 %d", pet.Quality or 1))

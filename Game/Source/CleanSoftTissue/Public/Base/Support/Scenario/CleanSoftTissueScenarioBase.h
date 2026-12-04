@@ -13,29 +13,24 @@ class CLEANSOFTTISSUE_API ACleanSoftTissueScenarioBase : public AActor
 
 public:
 
-	//构造
-	ACleanSoftTissueScenarioBase();
+	//生命周期
+	ACleanSoftTissueScenarioBase(); //构造
+	//生命周期
 
 	//玩法
-	UCleanSoftTissueScenarioSubsystem* GetScenarioSubsystem() const;
-	virtual bool CanEnter(FString& OutBlockReason);
-	virtual void OnEnter();
-	virtual void OnTick(float DeltaSeconds);
-	virtual void OnExit(const FString& Reason);
+	UCleanSoftTissueScenarioSubsystem* GetScenarioSubsystem() const; //获取玩法子系统
+	virtual bool CanEnter(FString& OutBlockReason); //判断能否进入玩法
+	virtual void OnEnter(); //进入玩法
+	virtual void OnTick(float DeltaSeconds); //推进玩法
+	virtual void OnExit(const FString& Reason); //退出玩法
 	//玩法
 
 	//设置GM命令
-	virtual void SetupGMCommands();
+	virtual void SetupGMCommands(); //注册本玩法的GM命令
 	//设置GM命令
-	
-	//UI
-	void ShowUI(FName KeyName);
-	void HideUI(FName KeyName);
-	//UI
-	
-protected:
 
-
-private:
-	
+	//UI
+	void ShowUI(FName KeyName); //显示指定UI
+	void HideUI(FName KeyName); //隐藏指定UI
+	//UI
 };

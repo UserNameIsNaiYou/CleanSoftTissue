@@ -17,8 +17,8 @@ enum class ECleanSoftTissueUnitFacing : uint8
 	Right
 };
 
-DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueUnitAnimationFinished, FName); //非循环动画播完通知, 参数为播完的动画名
-DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueUnitAnimationEvent, FName); //Spine内嵌事件通知, 只透出事件名(如show), 上层无需认识任何Spine类型
+DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueUnitAnimationFinished, FName); //非循环动画播完通知，参数为播完的动画名
+DECLARE_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueUnitAnimationEvent, FName); //Spine内嵌事件通知，只透出事件名（如show），上层无需认识任何Spine类型
 
 //2D单位视觉表现组件
 UCLASS(ClassGroup = (Unit), meta = (BlueprintSpawnableComponent))
@@ -52,9 +52,9 @@ public:
 	//动画播放
 
 	//播放速率与暂停
-	void SetPlaybackRate(float InPlaybackRate); //设置播放速率, 与战斗倍速同步
+	void SetPlaybackRate(float InPlaybackRate); //设置播放速率，与战斗倍速同步
 	float GetPlaybackRate() const; //查询当前播放速率
-	void SetAnimationPaused(bool bInPaused); //暂停或恢复骨骼动画, 战斗暂停即冻结表现时间轴
+	void SetAnimationPaused(bool bInPaused); //暂停或恢复骨骼动画，战斗暂停即冻结表现时间轴
 	//播放速率与暂停
 
 	//状态查询
@@ -81,7 +81,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UActorComponent> SpineAnimationComponent = nullptr; //不透明持有USpineSkeletonAnimationComponent
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> SpineRendererComponent = nullptr; //不透明持有USpineSkeletonRendererComponent
 	bool bHasLoadedSpine = false; //是否已成功应用骨骼与图集
-	bool bHoldActiveAnimationEndFrame = false; //当前动作播完后是否定格末帧(death)
+	bool bHoldActiveAnimationEndFrame = false; //当前动作播完后是否定格末帧（death）
 	float PlaybackRate = 1.0f; //当前播放速率
 	bool bAnimationPaused = false; //是否处于暂停冻结状态
 	UPROPERTY(EditDefaultsOnly) ECleanSoftTissueUnitFacing DefaultFacing = ECleanSoftTissueUnitFacing::Right; //默认2D朝向

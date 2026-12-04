@@ -5,7 +5,7 @@
 
 namespace
 {
-	//Buff原型GE缓存复合键, 区分同属性的不同Buff定义与不同叠加/Tag配置
+	//Buff原型GE缓存复合键，区分同属性的不同Buff定义与不同叠加/Tag配置
 	struct FBattleBuffEffectCacheKey
 	{
 		int32 BuffId = 0;
@@ -31,7 +31,7 @@ namespace
 		}
 	};
 
-	//全局缓存动态构建的Infinite Buff GE原型, 保证进程生命周期内指针稳定
+	//全局缓存动态构建的Infinite Buff GE原型，保证进程生命周期内指针稳定
 	TMap<FBattleBuffEffectCacheKey, TStrongObjectPtr<UCleanSoftTissueBattleBuffStatGE>>& GetBuffEffectCache()
 	{
 		static TMap<FBattleBuffEffectCacheKey, TStrongObjectPtr<UCleanSoftTissueBattleBuffStatGE>> Cache;
@@ -39,12 +39,16 @@ namespace
 	}
 }
 
+//*******************************************************************生命周期*******************************************************************//
 UCleanSoftTissueBattleBuffStatGE::UCleanSoftTissueBattleBuffStatGE()
 {
 	DurationPolicy = EGameplayEffectDurationType::Infinite;
 }
+//*******************************************************************生命周期*******************************************************************//
 
-//按复合键构建或复用Native Infinite Stacking GE, 寿命由ASC::TurnTrackedEffects接管
+
+//*******************************************************************GE定义获取*******************************************************************//
+//按复合键构建或复用Native Infinite Stacking GE，寿命由ASC::TurnTrackedEffects接管
 UCleanSoftTissueBattleBuffStatGE* UCleanSoftTissueBattleBuffStatGE::GetOrCreateBuffEffect(
 	int32 BuffId,
 	const FGameplayAttribute& Attribute,
@@ -78,7 +82,7 @@ UCleanSoftTissueBattleBuffStatGE* UCleanSoftTissueBattleBuffStatGE::GetOrCreateB
 
 	BuffEffect->DurationPolicy = EGameplayEffectDurationType::Infinite;
 
-	//UE5.8将StackingType标记为Deprecation预警但提供SetStackingType仅限Editor, 运行时仍需在此设置
+	//UE5.8将StackingType标记为Deprecation预警但提供SetStackingType仅限Editor，运行时仍需在此设置
 	PRAGMA_DISABLE_DEPRECATION_WARNINGS
 	BuffEffect->StackingType = EGameplayEffectStackingType::AggregateByTarget;
 	BuffEffect->StackLimitCount = NormalizedMaxStacks;
@@ -111,3 +115,4 @@ UCleanSoftTissueBattleBuffStatGE* UCleanSoftTissueBattleBuffStatGE::GetOrCreateB
 	Cache.Add(CacheKey, TStrongObjectPtr<UCleanSoftTissueBattleBuffStatGE>(BuffEffect));
 	return BuffEffect;
 }
+//*******************************************************************GE定义获取*******************************************************************//

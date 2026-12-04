@@ -8,7 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
-//构造无Tick的2D通用单位, 默认ASC, 视觉组件与XZ平面约束
+//*******************************************************************初始化*******************************************************************//
 ACleanSoftTissueUnit::ACleanSoftTissueUnit()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -44,7 +44,15 @@ ACleanSoftTissueUnit::ACleanSoftTissueUnit()
 	}
 }
 
-//应用单位GameplayTag并同步加载对应Spine骨骼
+void ACleanSoftTissueUnit::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	EnsureAbilitySystemReady();
+}
+//*******************************************************************初始化*******************************************************************//
+
+
+//*******************************************************************GamePlayTag*******************************************************************//
 void ACleanSoftTissueUnit::ApplyGamePlayTag(const FGameplayTag& InGamePlayTag)
 {
 	GamePlayTag = InGamePlayTag;
@@ -55,15 +63,49 @@ void ACleanSoftTissueUnit::ApplyGamePlayTag(const FGameplayTag& InGamePlayTag)
 	}
 	VisualComponent->FindOneSpineByTag(GamePlayTag);
 }
+//*******************************************************************GamePlayTag*******************************************************************//
 
-//组件初始化完成后立即绑定ASC宿主信息并确保面板属性集已注册
-void ACleanSoftTissueUnit::PostInitializeComponents()
+
+//*******************************************************************ASC与面板属性集*******************************************************************//
+UAbilitySystemComponent* ACleanSoftTissueUnit::GetAbilitySystemComponent() const
 {
-	Super::PostInitializeComponents();
-	EnsureAbilitySystemReady();
+	return AbilitySystemComponent;
 }
 
-//确保通用ASC宿主信息与默认面板属性集已完成注册
+UCleanSoftTissueAbilitySystemComponent* ACleanSoftTissueUnit::GetUnitAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
+}
+
+UCleanSoftTissueUnitAttributeSet* ACleanSoftTissueUnit::GetUnitAttributeSet() const
+{
+	return UnitAttributeSet;
+}
+//*******************************************************************ASC与面板属性集*******************************************************************//
+
+
+//*******************************************************************Spine*******************************************************************//
+UCleanSoftTissueUnitVisualComponent* ACleanSoftTissueUnit::GetVisualComponent() const
+{
+	return VisualComponent;
+}
+//*******************************************************************Spine*******************************************************************//
+
+
+//*******************************************************************DisplayName*******************************************************************//
+void ACleanSoftTissueUnit::SetUnitDisplayName(const FString& InDisplayName)
+{
+	UnitDisplayName = InDisplayName;
+}
+
+const FString& ACleanSoftTissueUnit::GetUnitDisplayName() const
+{
+	return UnitDisplayName;
+}
+//*******************************************************************DisplayName*******************************************************************//
+
+
+//*******************************************************************ASC就绪*******************************************************************//
 void ACleanSoftTissueUnit::EnsureAbilitySystemReady()
 {
 	if (!AbilitySystemComponent)
@@ -76,37 +118,4 @@ void ACleanSoftTissueUnit::EnsureAbilitySystemReady()
 		AbilitySystemComponent->AddAttributeSetSubobject(UnitAttributeSet.Get());
 	}
 }
-
-UAbilitySystemComponent* ACleanSoftTissueUnit::GetAbilitySystemComponent() const
-{
-	return AbilitySystemComponent;
-}
-
-UCleanSoftTissueAbilitySystemComponent* ACleanSoftTissueUnit::GetUnitAbilitySystemComponent() const
-{
-	return AbilitySystemComponent;
-}
-
-//返回通用面板属性集
-UCleanSoftTissueUnitAttributeSet* ACleanSoftTissueUnit::GetUnitAttributeSet() const
-{
-	return UnitAttributeSet;
-}
-
-//设置单位显示名
-void ACleanSoftTissueUnit::SetUnitDisplayName(const FString& InDisplayName)
-{
-	UnitDisplayName = InDisplayName;
-}
-
-//获取单位显示名
-const FString& ACleanSoftTissueUnit::GetUnitDisplayName() const
-{
-	return UnitDisplayName;
-}
-
-//获取2D视觉表现组件
-UCleanSoftTissueUnitVisualComponent* ACleanSoftTissueUnit::GetVisualComponent() const
-{
-	return VisualComponent;
-}
+//*******************************************************************ASC就绪*******************************************************************//

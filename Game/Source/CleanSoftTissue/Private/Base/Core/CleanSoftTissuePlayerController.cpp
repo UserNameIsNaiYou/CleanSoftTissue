@@ -4,6 +4,7 @@
 #include "Base/Support/UI/CleanSoftTissueUISubsystem.h"
 
 
+//*******************************************************************生命周期*******************************************************************//
 ACleanSoftTissuePlayerController::ACleanSoftTissuePlayerController(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -18,24 +19,20 @@ void ACleanSoftTissuePlayerController::BeginPlay()
 	print(Core, Display, TEXT("ACleanSoftTissuePlayerController::BeginPlay"));
 
 #if WITH_EDITOR
-	//兜底GM系统
 	if (!CheatManager)
 	{
 		EnableCheats();
 	}
 #endif
 
-	//鼠标模式
-	this->bShowMouseCursor = true;
+	bShowMouseCursor = true;
 	FInputModeGameAndUI InputMode;
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
 
-	//显示GM界面
 	if (UCleanSoftTissueUISubsystem* UISubsystem = UCleanSoftTissueUISubsystem::Get(this))
 	{
 #if WITH_EDITOR
-		//GM界面
 		UISubsystem->ShowUI("GM");
 		print_dev(GM, Display, TEXT("ACleanSoftTissuePlayerController::CreateInitializerUI GM panel created"));
 #endif
@@ -45,3 +42,4 @@ void ACleanSoftTissuePlayerController::BeginPlay()
 		print(UI, Error, TEXT("ACleanSoftTissuePlayerController::BeginPlay() UISubsystem not found"));
 	}
 }
+//*******************************************************************生命周期*******************************************************************//

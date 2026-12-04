@@ -27,6 +27,7 @@ namespace
 		} while (0)
 }
 
+//*******************************************************************格式化实现*******************************************************************//
 void UCleanSoftTissueLogLibrary::LogFormatted(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const TCHAR* Format, ...)
 {
 	//看不懂
@@ -41,7 +42,10 @@ void UCleanSoftTissueLogLibrary::LogFormatted(ECleanSoftTissueLogFlow Flow, ECle
 
 	Log(Flow, Level, FString(Buffer));
 }
+//*******************************************************************格式化实现*******************************************************************//
 
+
+//*******************************************************************日志出口*******************************************************************//
 void UCleanSoftTissueLogLibrary::Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTissueLogLevel Level, const FString& Message)
 {
 	switch (Flow)
@@ -55,4 +59,4 @@ void UCleanSoftTissueLogLibrary::Log(ECleanSoftTissueLogFlow Flow, ECleanSoftTis
 		case ECleanSoftTissueLogFlow::Animation: CSTLOGLIB_DISPATCH(LogCSTAnimation); break;
 	}
 }
-
+//*******************************************************************日志出口*******************************************************************//

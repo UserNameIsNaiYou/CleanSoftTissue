@@ -11,34 +11,38 @@
 #include "Gameplay/Battle/Framework/AbilitySystem/CleanSoftTissueBattleGameplayTags.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 
+//*******************************************************************生命周期*******************************************************************//
 //构造无Tick的战斗组件
 UCleanSoftTissueBattleComponent::UCleanSoftTissueBattleComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-//销毁前卸载本局战斗GA, 回合制GE与战中动态属性集
+//销毁前卸载本局战斗GA，回合制GE与战中动态属性集
 void UCleanSoftTissueBattleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	CleanupBattleState();
 	Super::EndPlay(EndPlayReason);
 }
 
-//组件直接销毁(含未BeginPlay的无头场景)时执行同样的幂等清理
+//组件直接销毁（含未BeginPlay的无头场景）时执行同样的幂等清理
 void UCleanSoftTissueBattleComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
 	CleanupBattleState();
 	Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
+//*******************************************************************生命周期*******************************************************************//
 
-//幂等回收本局战斗GA, 回合制GE与战中动态属性集
+
+//*******************************************************************状态回收*******************************************************************//
+//幂等回收本局战斗GA，回合制GE与战中动态属性集
 void UCleanSoftTissueBattleComponent::CleanupBattleState()
 {
 	ClearBattleAbilities();
 	ClearAllTurnEffects();
 	UnbindRemovedDelegate();
 
-	//卸载仅战中挂载的动态资源属性集并清理ASC属性监听句柄, 保持Unit离开战斗后只保留通用面板属性集
+	//卸载仅战中挂载的动态资源属性集并清理ASC属性监听句柄，保持Unit离开战斗后只保留通用面板属性集
 	if (UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent())
 	{
 		AbilitySystemComponent->ClearWatchedAttributes();
@@ -50,8 +54,11 @@ void UCleanSoftTissueBattleComponent::CleanupBattleState()
 		}
 	}
 }
+//*******************************************************************状态回收*******************************************************************//
 
-//初始化战斗阵营, 单位身份标签, 双属性集与ASC监听并按BattleSkillTags统一授技
+
+//*******************************************************************战斗初始化*******************************************************************//
+//初始化战斗阵营，单位身份标签，双属性集与ASC监听并按BattleSkillTags统一授技
 bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleTeam, const FGameplayTag& InUnitTag,
 	const FBattleUnitData& InUnitData, UCleanSoftTissueBattleFlowComponent* InBattleFlowComponent)
 {
@@ -79,7 +86,7 @@ bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleT
 		return false;
 	}
 
-	//按FBattleUnitData携带的GameplayTag数组统一授技, GA授予后自行按需入队或订阅事件
+	//按FBattleUnitData携带的GameplayTag数组统一授技，GA授予后自行按需入队或订阅事件
 	for (const FGameplayTag& SkillTag : InUnitData.BattleSkillTags)
 	{
 		if (!SkillTag.IsValid())
@@ -97,7 +104,10 @@ bool UCleanSoftTissueBattleComponent::InitializeBattleUnit(EBattleTeam InBattleT
 	}
 	return true;
 }
+//*******************************************************************战斗初始化*******************************************************************//
 
+
+//*******************************************************************属性集初始化*******************************************************************//
 //确保宿主ASC上的Unit面板属性集与Battle动态属性集就绪并写入初始数值
 bool UCleanSoftTissueBattleComponent::InitializeUnitAndBattleAttributes(const FBattleAttributeValues& Attributes)
 {
@@ -144,7 +154,7 @@ bool UCleanSoftTissueBattleComponent::InitializeUnitAndBattleAttributes(const FB
 	}
 	BattleAttributeSet->ResetDeathBroadcast();
 
-	//写入Base层Unit面板属性集(四维 + 六维六抗 + 增减伤修正)
+	//写入Base层Unit面板属性集（四维 + 六维六抗 + 增减伤修正）
 	const double SafeMaxHp = FMath::Max(1.0, Attributes.MaxHp);
 	const double SafeSpeed = FMath::Max(1.0, Attributes.Speed);
 	AbilitySystemComponent->SetNumericAttributeBase(UnitAttributeSet->GetAttackAttribute(), static_cast<float>(Attributes.Attack));
@@ -173,7 +183,7 @@ bool UCleanSoftTissueBattleComponent::InitializeUnitAndBattleAttributes(const FB
 	AbilitySystemComponent->SetNumericAttributeBase(UnitAttributeSet->GetPetDamageReductionAttribute(), static_cast<float>(Attributes.PetDamageReduction));
 	AbilitySystemComponent->SetNumericAttributeBase(UnitAttributeSet->GetHealBonusAttribute(), static_cast<float>(Attributes.HealBonus));
 
-	//写入Battle层动态资源属性集(瞬态入口必须清零防止脏值残留)
+	//写入Battle层动态资源属性集（瞬态入口必须清零防止脏值残留）
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetHPAttribute(), static_cast<float>(SafeMaxHp));
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetShieldAttribute(), 0.0f);
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetMaxEnergyAttribute(),
@@ -182,11 +192,14 @@ bool UCleanSoftTissueBattleComponent::InitializeUnitAndBattleAttributes(const FB
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetIncomingDamageAttribute(), 0.0f);
 	AbilitySystemComponent->SetNumericAttributeBase(BattleAttributeSet->GetIncomingHealAttribute(), 0.0f);
 
-	//属性与状态Tag的监听由表现层按需注册, 战斗组件不替UI决定订阅哪些属性
+	//属性与状态Tag的监听由表现层按需注册，战斗组件不替UI决定订阅哪些属性
 	return true;
 }
+//*******************************************************************属性集初始化*******************************************************************//
 
-//按SkillTag查单表DT_Skill并向宿主ASC授予对应GA, 授予后触发GA自主入队或事件订阅
+
+//*******************************************************************战斗GA管理*******************************************************************//
+//按SkillTag查单表DT_Skill并向宿主ASC授予对应GA，授予后触发GA自主入队或事件订阅
 bool UCleanSoftTissueBattleComponent::GrantBattleAbility(const FGameplayTag& SkillTag)
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
@@ -225,13 +238,13 @@ bool UCleanSoftTissueBattleComponent::GrantBattleAbility(const FGameplayTag& Ski
 		return false;
 	}
 
-	//先登记句柄表再触发GA初始化回调, 确保GA在初始化内按需入队或查表时句柄已就绪
+	//先登记句柄表再触发GA初始化回调，确保GA在初始化内按需入队或查表时句柄已就绪
 	BattleAbilityHandlesByTag.Add(SkillTag, AbilityHandle);
 	ActionAbility->OnBattleAbilityGranted(SkillTag, FlowComponent, this);
 	return true;
 }
 
-//按记录的句柄定向取消并清除本局授予的全部战斗GA, 不影响非战斗ASC状态
+//按记录的句柄定向取消并清除本局授予的全部战斗GA，不影响非战斗ASC状态
 void UCleanSoftTissueBattleComponent::ClearBattleAbilities()
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
@@ -265,7 +278,7 @@ bool UCleanSoftTissueBattleComponent::HasBattleAbility(const FGameplayTag& Skill
 	return SkillTag.IsValid() && BattleAbilityHandlesByTag.Contains(SkillTag);
 }
 
-//按SkillTag以O(1)查找句柄并通过宿主ASC激活对应战斗GA
+//按SkillTag以O（1）查找句柄并通过宿主ASC激活对应战斗GA
 bool UCleanSoftTissueBattleComponent::TryActivateBattleAbilityByTag(const FGameplayTag& ActionTag)
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
@@ -278,8 +291,11 @@ bool UCleanSoftTissueBattleComponent::TryActivateBattleAbilityByTag(const FGamep
 	}
 	return AbilitySystemComponent->TryActivateAbility(*AbilityHandle, false);
 }
+//*******************************************************************战斗GA管理*******************************************************************//
 
-//向宿主ASC应用或续期受回合控制的GE, 通过Native GAS承载属性叠加与Tag授予
+
+//*******************************************************************回合制GE*******************************************************************//
+//向宿主ASC应用或续期受回合控制的GE，通过Native GAS承载属性叠加与Tag授予
 FActiveGameplayEffectHandle UCleanSoftTissueBattleComponent::ApplyOrRefreshTurnGameplayEffect(
 	const FGameplayEffectSpecHandle& EffectSpecHandle,
 	const FTurnBasedEffectSpecOptions& Options)
@@ -303,7 +319,7 @@ FActiveGameplayEffectHandle UCleanSoftTissueBattleComponent::ApplyOrRefreshTurnG
 			return TurnTrackedEffects[ExistingIndex].ActiveHandle;
 		}
 
-		//叠层由UGameplayEffect自身的Stacking配置决定, 这里先同步Apply让GAS递增层数(限1层时保持为1层)
+		//叠层由UGameplayEffect自身的Stacking配置决定，这里先同步Apply让GAS递增层数（限1层时保持为1层）
 		AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(EffectSpec);
 
 		FTurnBasedEffectEntry& ExistingEntry = TurnTrackedEffects[ExistingIndex];
@@ -349,7 +365,7 @@ FActiveGameplayEffectHandle UCleanSoftTissueBattleComponent::ApplyOrRefreshTurnG
 	return AppliedHandle;
 }
 
-//推进指定TickPhaseTag下的所有回合制GE: 先按栈数执行周期Effect, 再统一扣减并移除到期GE
+//推进指定TickPhaseTag下的所有回合制GE：先按栈数执行周期Effect，再统一扣减并移除到期GE
 void UCleanSoftTissueBattleComponent::AdvanceTurnEffects(const FGameplayTag& TickPhaseTag)
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
@@ -358,7 +374,7 @@ void UCleanSoftTissueBattleComponent::AdvanceTurnEffects(const FGameplayTag& Tic
 		return;
 	}
 
-	//按Handle快照迭代, 防止DoT致死或驱散在遍历期间直接改写TurnTrackedEffects数组
+	//按Handle快照迭代，防止DoT致死或驱散在遍历期间直接改写TurnTrackedEffects数组
 	TArray<FActiveGameplayEffectHandle> SnapshotHandles;
 	SnapshotHandles.Reserve(TurnTrackedEffects.Num());
 	for (const FTurnBasedEffectEntry& Entry : TurnTrackedEffects)
@@ -383,7 +399,7 @@ void UCleanSoftTissueBattleComponent::AdvanceTurnEffects(const FGameplayTag& Tic
 			continue;
 		}
 
-		//复制需要用于触发周期结算的数据, 防止回调重入导致引用失效
+		//复制需要用于触发周期结算的数据，防止回调重入导致引用失效
 		const FTurnBasedEffectEntry EntryCopy = TurnTrackedEffects[EntryIndex];
 		TriggerPeriodicEffectForEntry(EntryCopy);
 
@@ -420,7 +436,7 @@ void UCleanSoftTissueBattleComponent::AdvanceTurnEffects(const FGameplayTag& Tic
 	}
 }
 
-//按GrantedTag消耗指定回合数, 到期则从GAS移除对应ActiveEffect
+//按GrantedTag消耗指定回合数，到期则从GAS移除对应ActiveEffect
 bool UCleanSoftTissueBattleComponent::ConsumeTurnEffectByTag(
 	const FGameplayTag& GrantedTag,
 	int32 TurnsToConsume)
@@ -508,7 +524,10 @@ void UCleanSoftTissueBattleComponent::ClearAllTurnEffects()
 	}
 	bClearingTurnEffects = false;
 }
+//*******************************************************************回合制GE*******************************************************************//
 
+
+//*******************************************************************行动队列*******************************************************************//
 //按宿主当前速度把指定ActionTag排入战斗流程行动队列
 bool UCleanSoftTissueBattleComponent::QueueActionBySpeed(const FGameplayTag& ActionTag)
 {
@@ -552,7 +571,10 @@ void UCleanSoftTissueBattleComponent::NotifyActionFinished(const FGameplayTag& A
 	}
 	FlowComponent->BattleActionFinished(BattleTeam, OwnerUnit, ActionTag);
 }
+//*******************************************************************行动队列*******************************************************************//
 
+
+//*******************************************************************上下文查询*******************************************************************//
 //获取宿主通用Unit实体
 ACleanSoftTissueUnit* UCleanSoftTissueBattleComponent::GetOwnerUnit() const
 {
@@ -589,7 +611,10 @@ UCleanSoftTissueBattleComponent* UCleanSoftTissueBattleComponent::FindBattleComp
 {
 	return UnitActor ? UnitActor->FindComponentByClass<UCleanSoftTissueBattleComponent>() : nullptr;
 }
+//*******************************************************************上下文查询*******************************************************************//
 
+
+//*******************************************************************表现反馈*******************************************************************//
 //判断本次反馈的来源修饰标记中是否包含指定Tag
 bool UCleanSoftTissueBattleComponent::DoesFeedbackHaveFlagByName(
 	const FGameplayTagContainer& SourceFlags, FName FlagTagName)
@@ -598,7 +623,7 @@ bool UCleanSoftTissueBattleComponent::DoesFeedbackHaveFlagByName(
 	return FlagTag.IsValid() && SourceFlags.HasTag(FlagTag);
 }
 
-//派发一次战斗瞬态表现反馈, 表现层通过OnBattleFeedback消费
+//派发一次战斗瞬态表现反馈，表现层通过OnBattleFeedback消费
 void UCleanSoftTissueBattleComponent::EmitBattleFeedback(const FGameplayTag& FeedbackTag, float Magnitude,
 	const FGameplayTagContainer& SourceFlags)
 {
@@ -608,8 +633,11 @@ void UCleanSoftTissueBattleComponent::EmitBattleFeedback(const FGameplayTag& Fee
 	}
 	OnBattleFeedback.Broadcast(FeedbackTag, Magnitude, SourceFlags);
 }
+//*******************************************************************表现反馈*******************************************************************//
 
-//保证ActiveGameplayEffect移除监听只注册一次, 若更换了ASC实例则先解绑旧监听
+
+//*******************************************************************移除监听*******************************************************************//
+//保证ActiveGameplayEffect移除监听只注册一次，若更换了ASC实例则先解绑旧监听
 void UCleanSoftTissueBattleComponent::EnsureRemovedDelegateBound(
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent)
 {
@@ -658,8 +686,11 @@ void UCleanSoftTissueBattleComponent::HandleActiveGameplayEffectRemoved(
 		TurnTrackedEffects.RemoveAt(EntryIndex);
 	}
 }
+//*******************************************************************移除监听*******************************************************************//
 
-//按当前堆叠层数执行周期性GE, 并通过属性前后差量派发战斗表现反馈
+
+//*******************************************************************回合追踪*******************************************************************//
+//按当前堆叠层数执行周期性GE，并通过属性前后差量派发战斗表现反馈
 void UCleanSoftTissueBattleComponent::TriggerPeriodicEffectForEntry(const FTurnBasedEffectEntry& Entry)
 {
 	UCleanSoftTissueAbilitySystemComponent* AbilitySystemComponent = GetAbilitySystemComponent();
@@ -754,7 +785,7 @@ FGameplayTagContainer UCleanSoftTissueBattleComponent::CollectGrantedTagsFromSpe
 	return CollectedTags;
 }
 
-//先匹配同GrantedTag(用于不同技能续期同一个Stun状态), 再回退匹配相同UGameplayEffect定义
+//先匹配同GrantedTag（用于不同技能续期同一个Stun状态），再回退匹配相同UGameplayEffect定义
 bool UCleanSoftTissueBattleComponent::DoesEntryMatchSpec(
 	const FTurnBasedEffectEntry& Entry,
 	const FGameplayEffectSpec& EffectSpec,
@@ -766,3 +797,4 @@ bool UCleanSoftTissueBattleComponent::DoesEntryMatchSpec(
 	}
 	return EffectSpec.Def && Entry.EffectDefinition == EffectSpec.Def;
 }
+//*******************************************************************回合追踪*******************************************************************//

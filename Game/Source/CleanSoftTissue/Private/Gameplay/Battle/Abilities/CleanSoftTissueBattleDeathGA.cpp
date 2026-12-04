@@ -8,12 +8,16 @@
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleHelper.h"
 #include "Gameplay/Battle/Framework/Component/CleanSoftTissueBattleComponent.h"
 
+//*******************************************************************技能激活*******************************************************************//
 //构造使用基础死亡标签的通用技能
 UCleanSoftTissueBattleDeathGA::UCleanSoftTissueBattleDeathGA()
 {
 	BaseActionTag = CleanSoftTissueBattleGameplayTags::CharacterBaseDead;
 }
+//*******************************************************************技能激活*******************************************************************//
 
+
+//*******************************************************************生命周期钩子*******************************************************************//
 //授予后绑定宿主BattleAttributeSet的死亡通知
 void UCleanSoftTissueBattleDeathGA::OnDefaultBattleAbilityGranted()
 {
@@ -51,8 +55,11 @@ void UCleanSoftTissueBattleDeathGA::OnBattleAbilityRemoved()
 	}
 	UnitDiedHandle.Reset();
 }
+//*******************************************************************生命周期钩子*******************************************************************//
 
-//响应宿主死亡通知: 自主立即插队执行死亡结算
+
+//*******************************************************************死亡监听*******************************************************************//
+//响应宿主死亡通知：自主立即插队执行死亡结算
 void UCleanSoftTissueBattleDeathGA::HandleUnitDied(UCleanSoftTissueBattleAttributeSet* DeadAttributeSet)
 {
 	if (!QueueImmediateAction())
@@ -89,13 +96,16 @@ void UCleanSoftTissueBattleDeathGA::ActivateAbility(const FGameplayAbilitySpecHa
 		return;
 	}
 
-	//缓存胜负结论并等待死亡动画完整播完定格末帧, 无骨骼环境由基类同步保底回调
+	//缓存胜负结论并等待死亡动画完整播完定格末帧，无骨骼环境由基类同步保底回调
 	PendingWinner = GetOppositeFaction(UnitBattleComponent->GetBattleTeam());
 	PendingEndReason = PendingWinner == EBattleTeam::Myself ? EBattleEndReason::Success : EBattleEndReason::Fail;
 	BeginActionAnimation(ECleanSoftTissueUnitAnimSlot::Death);
 }
+//*******************************************************************死亡监听*******************************************************************//
 
-//死亡动画播完后结束自身GA并由Flow回传终局结果(场上单位保留定格)
+
+//*******************************************************************结算钩子*******************************************************************//
+//死亡动画播完后结束自身GA并由Flow回传终局结果（场上单位保留定格）
 void UCleanSoftTissueBattleDeathGA::OnActionAnimationComplete()
 {
 	const EBattleTeam Winner = PendingWinner;
@@ -105,3 +115,4 @@ void UCleanSoftTissueBattleDeathGA::OnActionAnimationComplete()
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 	StopBattleFromAbility(TEXT("UnitDied"), EndReason, Winner);
 }
+//*******************************************************************结算钩子*******************************************************************//

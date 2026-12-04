@@ -1,6 +1,7 @@
 #include "Base/Core/Unit/Character/CleanSoftTissueEnemyCharacter.h"
 
-//构造通用敌方角色类, 视觉默认朝左
+//*******************************************************************生命周期*******************************************************************//
+//构造通用敌方角色类，视觉默认朝左
 ACleanSoftTissueEnemyCharacter::ACleanSoftTissueEnemyCharacter()
 {
 	if (VisualComponent)
@@ -8,3 +9,4 @@ ACleanSoftTissueEnemyCharacter::ACleanSoftTissueEnemyCharacter()
 		VisualComponent->SetDefaultFacing(ECleanSoftTissueUnitFacing::Left);
 	}
 }
+//*******************************************************************生命周期*******************************************************************//

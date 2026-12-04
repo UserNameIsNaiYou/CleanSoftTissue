@@ -21,7 +21,7 @@ struct FBattleDamageCapture
 	DECLARE_ATTRIBUTE_CAPTUREDEF(PetDamageReduction);
 	DECLARE_ATTRIBUTE_CAPTUREDEF(IncomingDamage);
 
-	//绑定攻击方与受击方属性来源: 面板读Base层UnitAttributeSet, 输出写Battle层IncomingDamage
+	//绑定攻击方与受击方属性来源：面板读Base层UnitAttributeSet，输出写Battle层IncomingDamage
 	FBattleDamageCapture()
 	{
 		DEFINE_ATTRIBUTE_CAPTUREDEF(UCleanSoftTissueUnitAttributeSet, Attack, Source, false);
@@ -43,6 +43,7 @@ static const FBattleDamageCapture& GetBattleDamageCapture()
 	return Capture;
 }
 
+//*******************************************************************伤害计算*******************************************************************//
 //登记伤害计算所需属性
 UCleanSoftTissueBattleDamageExec::UCleanSoftTissueBattleDamageExec()
 {
@@ -58,7 +59,7 @@ UCleanSoftTissueBattleDamageExec::UCleanSoftTissueBattleDamageExec()
 	RelevantAttributesToCapture.Add(Capture.IncomingDamageDef);
 }
 
-//按攻击, 防御, 暴击, 最终增减伤与灵兽乘区计算单段伤害
+//按攻击，防御，暴击，最终增减伤与灵兽乘区计算单段伤害
 void UCleanSoftTissueBattleDamageExec::Execute_Implementation(
 	const FGameplayEffectCustomExecutionParameters& ExecutionParams,
 	FGameplayEffectCustomExecutionOutput& OutExecutionOutput) const
@@ -79,7 +80,7 @@ void UCleanSoftTissueBattleDamageExec::Execute_Implementation(
 		return static_cast<double>(Value);
 	};
 
-	//灵宠技能以主人当前攻击为基数, 由调用方通过SetByCaller显式覆盖, 避免只吃入战快照
+	//灵宠技能以主人当前攻击为基数，由调用方通过SetByCaller显式覆盖，避免只吃入战快照
 	const double AttackOverride = static_cast<double>(
 		EffectSpec.GetSetByCallerMagnitude(DataAttackOverride, false, 0.0f));
 	const double Attack = AttackOverride > 0.0 ? AttackOverride : EvaluateAttribute(Capture.AttackDef);
@@ -89,11 +90,11 @@ void UCleanSoftTissueBattleDamageExec::Execute_Implementation(
 	const bool bCrit = EffectSpec.GetSetByCallerMagnitude(DataCritFlag, false, 0.0f) > 0.5f;
 	const bool bPetDamage = EffectSpec.GetSetByCallerMagnitude(DataPetFlag, false, 0.0f) > 0.5f;
 
-	//基础乘法防御公式, 平滑低攻高防区间的伤害曲线
+	//基础乘法防御公式，平滑低攻高防区间的伤害曲线
 	double Damage = Attack * (DamageMultiplierBps / CleanSoftTissueBattleRule::BasisPointScale)
 		* (DamageConstantK / (DamageConstantK + FMath::Max(0.0, Defense)));
 
-	//暴击乘区, 下限为1倍避免暴伤减免把暴击打成负收益
+	//暴击乘区，下限为1倍避免暴伤减免把暴击打成负收益
 	if (bCrit)
 	{
 		const double CritMultiplierBps = FMath::Max(10000.0,
@@ -121,3 +122,4 @@ void UCleanSoftTissueBattleDamageExec::Execute_Implementation(
 		TEXT("UCleanSoftTissueBattleDamageExec::Execute_Implementation damage=%d attack=%.0f defense=%.0f crit=%d pet=%d"),
 		FinalDamage, Attack, Defense, bCrit ? 1 : 0, bPetDamage ? 1 : 0);
 }
+//*******************************************************************伤害计算*******************************************************************//

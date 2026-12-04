@@ -1,4 +1,4 @@
-//无头烤UI命令: 按2560x1440(16:9)与Hallmark v2.0宋院宣卷视觉规范烤制WBP_MainShell, WBP_BattleHUD与WBP_GM
+//无头烤UI命令：按2560x1440（16:9）与Hallmark v2.0宋院宣卷视觉规范烤制WBP_MainShell, WBP_BattleHUD与WBP_GM
 #include "Z_Editor/CleanSoftTissueBakeUICommandlet.h"
 
 #if WITH_EDITOR
@@ -61,7 +61,7 @@ namespace
 		return FLinearColor::FromSRGBColor(FColor(Red, Green, Blue, Alpha));
 	}
 
-	//Hallmark v2.0 宋院宣卷 (Atelier / 千里青绿) 色板
+	//Hallmark v2.0宋院宣卷 （Atelier / 千里青绿） 色板
 	const FLinearColor ColorPaper = FromSrgb(0xF6, 0xF0, 0xE3);
 	const FLinearColor ColorPaper2 = FromSrgb(0xED, 0xE6, 0xD5);
 	const FLinearColor ColorPaper3 = FromSrgb(0xE2, 0xD9, 0xC5);
@@ -267,7 +267,7 @@ namespace
 		return CanvasSlot;
 	}
 
-	//创建静态或占位文本控件(允许可选换行)
+	//创建静态或占位文本控件（允许可选换行）
 	UTextBlock* MakeText(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
 		const FString& TextValue, int32 FontSize, const FLinearColor& TextColor,
 		FVector2D Position, FVector2D Size, int32 ZOrder,
@@ -315,7 +315,7 @@ namespace
 		return ImageWidget;
 	}
 
-	//宋刻双线装裱栏线(--rule-double)
+	//宋刻双线装裱栏线（--rule-double）
 	void MakeDoubleRule(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
 		FVector2D Position, float Width, const FLinearColor& RuleColor, int32 ZOrder)
 	{
@@ -323,7 +323,7 @@ namespace
 		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_Bot"), RuleColor, Vec2(Position.X, Position.Y + 5.0f), Vec2(Width, 1.5f), ZOrder);
 	}
 
-	//矩形1px/2px边框线框(无底色, 仅四边细线)
+	//矩形1px/2px边框线框（无底色，仅四边细线）
 	void MakeBoxHairline(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
 		FVector2D Position, FVector2D Size, const FLinearColor& LineColor, float Thickness, int32 ZOrder)
 	{
@@ -333,14 +333,14 @@ namespace
 		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_R"), LineColor, Vec2(Position.X + Size.X - Thickness, Position.Y), Vec2(Thickness, Size.Y), ZOrder);
 	}
 
-	//宋院宣卷外框与6px内嵌双线装裱细框(中心透明, 不遮挡舞台)
+	//宋院宣卷外框与6px内嵌双线装裱细框（中心透明，不遮挡舞台）
 	void MakeFramePerimeter(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix, int32 ZOrder)
 	{
 		MakeBoxHairline(Tree, Canvas, NamePrefix + TEXT("_Outer"), Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), ColorRule2, 2.0f, ZOrder);
 		MakeBoxHairline(Tree, Canvas, NamePrefix + TEXT("_Inner"), Vec2(8.0f, 8.0f), Vec2(CanvasWidth - 16.0f, CanvasHeight - 16.0f), ColorGuide, 1.0f, ZOrder);
 	}
 
-	//朱砂/石青方印标签(.seal-chop)
+	//朱砂/石青方印标签（.seal-chop）
 	UTextBlock* MakeSealChop(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
 		const FString& LabelText, FVector2D Position, FVector2D Size, int32 ZOrder,
 		bool bOutline = false, const FLinearColor& FillColor = ColorSeal, int32 FontSize = FontSizeMicro)
@@ -357,7 +357,7 @@ namespace
 			Vec2(Size.X, Size.Y), ZOrder + 2, ETextJustify::Center);
 	}
 
-	//纯色底与边框的圆角纸面井(替代厚重9-slice木轴卡片)
+	//纯色底与边框的圆角纸面井（替代厚重9-slice木轴卡片）
 	UImage* MakeOutlinedSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
 		const FLinearColor& FillColor, const FLinearColor& OutlineColor, float OutlineWidth, float Radius,
 		FVector2D Position, FVector2D Size, int32 ZOrder)
@@ -369,7 +369,7 @@ namespace
 		return ImageWidget;
 	}
 
-	//纯色扁平血条(支持枯金缓降残影与左右镜像)
+	//纯色扁平血条（支持枯金缓降残影与左右镜像）
 	UProgressBar* MakeFlatProgressBar(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
 		const FLinearColor& FillColor, const FLinearColor& TrackColor,
 		FVector2D Position, FVector2D Size, int32 ZOrder, float InitialPercent = 1.0f,
@@ -433,7 +433,7 @@ namespace
 		float OutlineWidth;
 	};
 
-	//Hallmark v2.0 宋院宣卷矩形按钮样式(Radius=0+FixedRadius, 全底色响应悬停/按下)
+	//Hallmark v2.0宋院宣卷矩形按钮样式（Radius=0+FixedRadius，全底色响应悬停/按下）
 	const FButtonSkin SkinSealSolid { ColorSeal, ColorInk, ColorInkMid, ColorSeal, ColorAccentInk, 0.0f, 2.0f };
 	const FButtonSkin SkinPillWhite { FLinearColor::White, FLinearColor(0.95f, 0.94f, 0.91f, 1.0f), FLinearColor(0.89f, 0.87f, 0.83f, 1.0f), ColorRule, ColorInkMid, 0.0f, 1.0f };
 	const FButtonSkin SkinSealLight { ColorQingluFill, ColorQingluHover, ColorQingluPress, ColorQingluBorder, ColorQingluDeep, 0.0f, 1.5f };
@@ -474,7 +474,7 @@ namespace
 		return ButtonWidget;
 	}
 
-	//创建透明矩形覆盖点击热区(全块底色改变, 无椭圆高亮)
+	//创建透明矩形覆盖点击热区（全块底色改变，无椭圆高亮）
 	UButton* MakeOverlayButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
 		FVector2D Position, FVector2D Size, int32 ZOrder)
 	{
@@ -529,7 +529,7 @@ namespace
 	}
 
 	//=====================================================================================
-	//WBP_MainShell 顶栏: 宋院宣卷双线卷首题跋(移除左侧废弃导轨与空壳分页)
+	//WBP_MainShell顶栏：宋院宣卷双线卷首题跋（移除左侧废弃导轨与空壳分页）
 	//=====================================================================================
 	void BuildMainChrome(UWidgetTree* Tree, UCanvasPanel* Root)
 	{
@@ -553,7 +553,7 @@ namespace
 	}
 
 	//=====================================================================================
-	//WBP_MainShell 主体: 双栏黄金分割(5 : 6.5)零套娃乌丝栏演武配装台
+	//WBP_MainShell主体：双栏黄金分割（5 : 6.5）零套娃乌丝栏演武配装台
 	//=====================================================================================
 	void BuildMainBattlePrepPage(UWidgetTree* Tree, UCanvasPanel* Root)
 	{
@@ -567,11 +567,11 @@ namespace
 		const float RightLeft = ShellMargin + LeftWidth + ColumnGap;
 		const float RightWidth = CanvasWidth - ShellMargin - RightLeft;
 
-		//-------------------- 左栏: 对弈预览井 + 三象出战槽 + 秘术横卷带 + 回合命令行 --------------------
+		//-------------------- 左栏：对弈预览井 + 三象出战槽 + 秘术横卷带 + 回合命令行 --------------------
 		UCanvasPanel* PrepLeft = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepLeft"));
 		AddToCanvas(PagePrep, PrepLeft, Vec2(ShellMargin, WorkspaceTop), Vec2(LeftWidth, WorkspaceHeight), 2);
 
-		//1. 对弈预览井 (Rung 3: Sheet well + 顶2px/底1px线 + 4项数值对比带)
+		//1. 对弈预览井 （Rung 3: Sheet well + 顶2px/底1px线 + 4项数值对比带）
 		UCanvasPanel* DuelBanner = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepDuel"));
 		AddToCanvas(PrepLeft, DuelBanner, Vec2(0.0f, 0.0f), Vec2(LeftWidth, 312.0f), 2);
 		MakeFlatImage(Tree, DuelBanner, TEXT("Img_PrepDuelBg"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(LeftWidth, 312.0f), 0);
@@ -656,7 +656,7 @@ namespace
 				Vec2((ColWidth - PadX - 10.0f) * 0.56f, 32.0f), 3, ETextJustify::Right);
 		}
 
-		//2. 三象核心出战槽 Section Header
+		//2. 三象核心出战槽Section Header
 		const float SectionTop = 330.0f;
 		MakeFlatImage(Tree, PrepLeft, TEXT("Line_PrepSlotsTop"), ColorInk, Vec2(0.0f, SectionTop), Vec2(LeftWidth, 2.0f), 3);
 		MakeFlatImage(Tree, PrepLeft, TEXT("Img_PrepSlotsLine"), ColorRule, Vec2(0.0f, SectionTop + 45.0f), Vec2(LeftWidth, 1.0f), 3);
@@ -664,7 +664,7 @@ namespace
 		MakeText(Tree, PrepLeft, TEXT("Txt_PrepSlotsHdr"), TEXT("出战配置 (点击下方槽位切换右侧列表)"), 17, ColorInk,
 			Vec2(74.0f, SectionTop + 8.0f), Vec2(720.0f, 32.0f), 3);
 
-		//3. 三象核心出战槽 Matrix (零卡片套娃: 乌丝栏三格直拼)
+		//3. 三象核心出战槽Matrix （零卡片套娃：乌丝栏三格直拼）
 		const float TrioTop = 376.0f;
 		const float TrioHeight = 162.0f;
 		const float CellWidth = LeftWidth / 3.0f;
@@ -730,7 +730,7 @@ namespace
 			MakeOverlayButton(Tree, Cell, FString::Printf(TEXT("Btn_PrepSlot%s"), Def.Key), Vec2(0.0f, 0.0f), Vec2(CellWidth, TrioHeight), 6);
 		}
 
-		//4. 已携被动秘术横卷带 (任意数量秘术印章网格 + 快捷操作)
+		//4. 已携被动秘术横卷带 （任意数量秘术印章网格 + 快捷操作）
 		const float RibbonTop = 538.0f;
 		const float RibbonHeight = 576.0f;
 		UCanvasPanel* DetailPanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepSelectedDetail"));
@@ -786,7 +786,7 @@ namespace
 			TEXT("招式: 斩仙剑诀 | 敌宠: 无 (敌方秘术 0 门)"),
 			13, ColorInkMid, Vec2(20.0f, 524.0f), Vec2(LeftWidth - 40.0f, 36.0f), 3);
 
-		//5. 底部命令栏 (回合上限 + 挥墨拔剑 CTA)
+		//5. 底部命令栏 （回合上限 + 挥墨拔剑CTA）
 		const float CommandTop = 1134.0f;
 		MakeFlatImage(Tree, PrepLeft, TEXT("Line_PrepCommandTop"), ColorRule, Vec2(0.0f, CommandTop), Vec2(LeftWidth, 1.0f), 3);
 		MakeText(Tree, PrepLeft, TEXT("Txt_PrepRoundLbl"), TEXT("回合上限:"), 14, ColorInkDim,
@@ -798,7 +798,7 @@ namespace
 		MakeButton(Tree, PrepLeft, TEXT("Btn_EnterCombat"), TEXT("挥墨拔剑 / 进入实战演武"),
 			Vec2(LeftWidth - 400.0f, CommandTop + 18.0f), Vec2(400.0f, 74.0f), 4, SkinSealSolid, 21);
 
-		//-------------------- 右栏: 四卷乌丝栏百宝名录谱 (双列2px/1px细线网格式) --------------------
+		//-------------------- 右栏：四卷乌丝栏百宝名录谱 （双列2px/1px细线网格式） --------------------
 		UCanvasPanel* PrepRight = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepRight"));
 		AddToCanvas(PagePrep, PrepRight, Vec2(RightLeft, WorkspaceTop), Vec2(RightWidth, WorkspaceHeight), 2);
 		MakeFlatImage(Tree, PrepRight, TEXT("Bg_PrepRightSheet"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(RightWidth, WorkspaceHeight), 0);
@@ -846,7 +846,7 @@ namespace
 		MakeText(Tree, PrepRight, TEXT("Txt_PrepCatalogCount"), TEXT("共 12 项"), 12, ColorInkDim,
 			Vec2(660.0f, ToolbarTop + 15.0f), Vec2(RightWidth - 680.0f, 28.0f), 3, ETextJustify::Right);
 
-		//双列乌丝栏名录网格(零嵌套边框, 1px内分隔线)
+		//双列乌丝栏名录网格（零嵌套边框，1px内分隔线）
 		const float GridTop = ToolbarTop + ToolbarHeight + 1.0f;
 		const float GridHeight = WorkspaceHeight - GridTop - 2.0f;
 		UScrollBox* PrepScroll = CreateTreeWidget<UScrollBox>(Tree, TEXT("Scroll_PrepPool"));
@@ -926,7 +926,7 @@ namespace
 	}
 
 	//=====================================================================================
-	//WBP_MainShell: Hallmark v2.0 宋院宣卷 + 双栏黄金分割演武配装主壳
+	//WBP_MainShell: Hallmark v2.0宋院宣卷 + 双栏黄金分割演武配装主壳
 	//=====================================================================================
 	bool BuildMainShell(UWidgetTree* Tree)
 	{
@@ -953,17 +953,17 @@ namespace
 	}
 
 	//=====================================================================================
-	//WBP_BattleHUD: Hallmark v2.0 宋院宣卷 + 顶栏三联流觞卷实战演武界面
+	//WBP_BattleHUD: Hallmark v2.0宋院宣卷 + 顶栏三联流觞卷实战演武界面
 	//=====================================================================================
 	bool BuildBattleHUD(UWidgetTree* Tree)
 	{
 		UCanvasPanel* Root = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("RootCanvas"));
 		Tree->RootWidget = Root;
 
-		//外框双线装裱细框(中心透明, 不遮挡Spine2D舞台)
+		//外框双线装裱细框（中心透明，不遮挡Spine2D舞台）
 		MakeFramePerimeter(Tree, Root, TEXT("Frame_BattleHUD"), 35);
 
-		//兼容旧PNG舞台占位控件名(运行期由WBP_BattleHUD.lua隐藏, 交由Spine2D舞台演绎)
+		//兼容旧PNG舞台占位控件名（运行期由WBP_BattleHUD.lua隐藏，交由Spine2D舞台演绎）
 		MakeTexturedImage(Tree, Root, TEXT("Img_BattleBg"), TEXT("ui_bg_qianli"), Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
 		MakeTexturedImage(Tree, Root, TEXT("Img_ArenaGround"), TEXT("ui_arena_ground"), Vec2(270.0f, 960.0f), Vec2(1980.0f, 290.0f), 1);
 
@@ -976,7 +976,7 @@ namespace
 		const float CenterLeft = HudMargin + SideCardWidth + 24.0f;
 		const float FoeLeft = CenterLeft + CenterWidth + 24.0f;
 
-		//1. 顶左: 我方宣卷气血卡(枯金缓降残影 + 石青主血条)
+		//1. 顶左：我方宣卷气血卡（枯金缓降残影 + 石青主血条）
 		UCanvasPanel* AllyPanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Ally"));
 		AddToCanvas(Root, AllyPanel, Vec2(HudMargin, HeaderTop), Vec2(SideCardWidth, SideCardHeight), 22);
 		MakeFlatImage(Tree, AllyPanel, TEXT("Bg_AllyScroll"), ColorSheetHUD, Vec2(0.0f, 0.0f), Vec2(SideCardWidth, SideCardHeight), 0);
@@ -1019,7 +1019,7 @@ namespace
 		MakeText(Tree, AllyPetBadge, TEXT("Txt_HeroPetName"), TEXT("灵狐"), 11, ColorInkMid,
 			Vec2(4.0f, 92.0f), Vec2(88.0f, 24.0f), 2, ETextJustify::Center);
 
-		//2. 顶中: 行动进度条
+		//2. 顶中：行动进度条
 		UCanvasPanel* QueuePanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("RoundPill"));
 		AddToCanvas(Root, QueuePanel, Vec2(CenterLeft, HeaderTop), Vec2(CenterWidth, SideCardHeight), 22);
 		MakeFlatImage(Tree, QueuePanel, TEXT("Bg_ActionRiver"), ColorSheetHUD, Vec2(0.0f, 0.0f), Vec2(CenterWidth, SideCardHeight), 0);
@@ -1059,7 +1059,7 @@ namespace
 		AddToCanvas(QueuePanel, QFoePet, Vec2(0.0f, 70.0f), Vec2(54.0f, 54.0f), 4);
 		QFoePet->SetVisibility(ESlateVisibility::Collapsed);
 
-		//3. 顶右: 敌方朱砂宣卷气血卡(镜像布局)
+		//3. 顶右：敌方朱砂宣卷气血卡（镜像布局）
 		UCanvasPanel* FoePanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Foe"));
 		AddToCanvas(Root, FoePanel, Vec2(FoeLeft, HeaderTop), Vec2(SideCardWidth, SideCardHeight), 22);
 		MakeFlatImage(Tree, FoePanel, TEXT("Bg_FoeScroll"), ColorSheetHUD, Vec2(0.0f, 0.0f), Vec2(SideCardWidth, SideCardHeight), 0);
@@ -1103,7 +1103,7 @@ namespace
 			Vec2(0.0f, 92.0f), Vec2(88.0f, 24.0f), 2, ETextJustify::Center);
 		FoePetBadge->SetVisibility(ESlateVisibility::Collapsed);
 
-		//中央舞台区: 书法招式横幅 + 兼容隐藏占位 + 伤害飘字
+		//中央舞台区：书法招式横幅 + 兼容隐藏占位 + 伤害飘字
 		UCanvasPanel* StagePanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_CombatStage"));
 		AddToCanvas(Root, StagePanel, Vec2(180.0f, 240.0f), Vec2(2200.0f, 1000.0f), 12);
 
@@ -1118,7 +1118,7 @@ namespace
 		MakeText(Tree, BannerPanel, TEXT("Txt_SkillBanner"), TEXT("无名剑修 / 蓄势待发"), 26, ColorInk,
 			Vec2(114.0f, 15.0f), Vec2(BannerW - 150.0f, 44.0f), 2, ETextJustify::Center);
 
-		//旧PNG舞台占位控件(仅保留命名兼容, 由Lua隐藏)
+		//旧PNG舞台占位控件（仅保留命名兼容，由Lua隐藏）
 		MakeTexturedImage(Tree, StagePanel, TEXT("Img_StageAllyPet"), TEXT("ui_circle_frame_qinglu"), Vec2(150.0f, 600.0f), Vec2(228.0f, 228.0f), 4);
 		MakeTexturedImage(Tree, StagePanel, TEXT("Img_StageHero"), TEXT("ui_circle_frame_qinglu"), Vec2(410.0f, 440.0f), Vec2(380.0f, 380.0f), 5);
 		UImage* AllyOcc = MakeTexturedImage(Tree, StagePanel, TEXT("Img_StageAllyOcc"), TEXT("ui_circle_frame_qinglu"), Vec2(40.0f, 500.0f), Vec2(200.0f, 200.0f), 3);
@@ -1223,7 +1223,7 @@ namespace
 	}
 
 	//=====================================================================================
-	//WBP_GM: 千里江山浅色卷轴版GM调试抽屉(保留指令入口, 未实装分页隐藏)
+	//WBP_GM：千里江山浅色卷轴版GM调试抽屉（保留指令入口，未实装分页隐藏）
 	//=====================================================================================
 	UCanvasPanel* MakeGMPage(UWidgetTree* Tree, UCanvasPanel* ParentPanel, int32 PageIndex, float PanelWidth)
 	{
@@ -1331,14 +1331,14 @@ namespace
 			UButton* TabBtn = MakeButton(Tree, Drawer, FString::Printf(TEXT("Btn_Page_%d"), PageIndex), PageNames[PageIndex],
 				Vec2(28.0f + PageIndex * (TabWidth + 12.0f), 118.0f), Vec2(TabWidth, 52.0f), 3,
 				PageIndex == 0 ? SkinSealLight : SkinGhostLight, FontSizeCaption);
-			//未实装阵容/进度GM页按钮保持Collapsed, 所有功能收敛至Page0命令台
+			//未实装阵容/进度GM页按钮保持Collapsed，所有功能收敛至Page0命令台
 			if (PageIndex > 0)
 			{
 				TabBtn->SetVisibility(ESlateVisibility::Collapsed);
 			}
 		}
 
-		//页0: 命令台
+		//页0：命令台
 		UCanvasPanel* Page0 = MakeGMPage(Tree, Drawer, 0, DrawerWidth);
 		static const struct { const TCHAR* Name; const TCHAR* Label; bool bHide; } CommandButtons[9] = {
 			{ TEXT("Btn_GM_Start"),  TEXT("开战"),     true },
@@ -1446,6 +1446,7 @@ namespace
 	}
 }
 
+//*******************************************************************生命周期*******************************************************************//
 UCleanSoftTissueBakeUICommandlet::UCleanSoftTissueBakeUICommandlet()
 {
 	IsClient = false;
@@ -1590,3 +1591,4 @@ int32 UCleanSoftTissueBakeUICommandlet::Main(const FString& Params)
 }
 
 #endif
+//*******************************************************************生命周期*******************************************************************//

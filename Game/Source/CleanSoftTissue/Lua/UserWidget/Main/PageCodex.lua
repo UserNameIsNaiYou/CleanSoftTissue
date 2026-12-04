@@ -1,4 +1,4 @@
--- UserWidget/Main/PageCodex.lua - 山海图谱空壳(纯战斗聚焦模式已停用)
+--UserWidget/Main/PageCodex.lua - 山海图谱空壳（纯战斗聚焦模式已停用）
 local M = {}
 
 function M.Bind(host)

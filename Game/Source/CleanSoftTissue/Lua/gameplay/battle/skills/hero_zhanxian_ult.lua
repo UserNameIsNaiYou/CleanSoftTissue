@@ -9,7 +9,7 @@ local ZHANXIAN_BURN_MULT_BPS = 3000
 local ZHANXIAN_BURN_ROUNDS = 2
 local ZHANXIAN_BURN_MAX_STACKS = 3
 
---打击帧结算: 基于已损失生命比例放大剑诀伤害, 命中时附加2回合灼烧DoT
+--打击帧结算：基于已损失生命比例放大剑诀伤害，命中时附加2回合灼烧DoT
 function M:OnHitFrame(ga)
     if not ga then
         return false

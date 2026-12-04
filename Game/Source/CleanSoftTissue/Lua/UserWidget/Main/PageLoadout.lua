@@ -1,4 +1,4 @@
--- UserWidget/Main/PageLoadout.lua - 仙途总览空壳(纯战斗聚焦模式已停用)
+--UserWidget/Main/PageLoadout.lua - 仙途总览空壳（纯战斗聚焦模式已停用）
 local M = {}
 
 function M.Bind(host, switchTabFn)

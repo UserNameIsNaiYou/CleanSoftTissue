@@ -2,35 +2,51 @@
 
 namespace CleanSoftTissueBattleGameplayTags
 {
+//*******************************************************************单位身份标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfRoot, "Battle.Unit.Myself");
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfCharacter, "Battle.Unit.Myself.Character");
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfPet, "Battle.Unit.Myself.Pet");
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyRoot, "Battle.Unit.Enemy");
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyCharacter, "Battle.Unit.Enemy.Character");
 	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemyPet, "Battle.Unit.Enemy.Pet");
+//*******************************************************************单位身份标签*******************************************************************//
 
+
+//*******************************************************************技能类型根标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(BattleSkillNormalRoot, "Battle.Trick.Normal");
 	UE_DEFINE_GAMEPLAY_TAG(BattleSkillActiveRoot, "Battle.Trick.Active");
 	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPassiveRoot, "Battle.Occultism");
 	UE_DEFINE_GAMEPLAY_TAG(BattleSkillPetRoot, "Battle.Trick.Pet");
+//*******************************************************************技能类型根标签*******************************************************************//
 
+
+//*******************************************************************默认技能与行动标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseNormal, "Battle.Trick.Normal.Default");
 	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseSkill, "Battle.Trick.Active.Default");
 	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseCounter, "Battle.Trick.Counter.Default");
 	UE_DEFINE_GAMEPLAY_TAG(CharacterBaseDead, "Battle.Trick.Death.Default");
 	UE_DEFINE_GAMEPLAY_TAG(PetBaseActive, "Battle.Trick.Pet.Default");
+//*******************************************************************默认技能与行动标签*******************************************************************//
 
+
+//*******************************************************************战斗GAS事件标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(EventBeforeAttack, "Battle.Event.BeforeAttack");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnHit, "Battle.Event.OnHit");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnCrit, "Battle.Event.OnCrit");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnDodge, "Battle.Event.OnDodge");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnDamaged, "Battle.Event.Damaged");
+//*******************************************************************战斗GAS事件标签*******************************************************************//
 
+
+//*******************************************************************状态与回合推进时机标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(BattleStateStunned, "Battle.State.Stunned");
 	UE_DEFINE_GAMEPLAY_TAG(BattleStateBurn, "Battle.State.Burn");
 	UE_DEFINE_GAMEPLAY_TAG(BattleTickRoundStart, "Battle.Tick.RoundStart");
 	UE_DEFINE_GAMEPLAY_TAG(BattleTickOwnerAction, "Battle.Tick.OwnerAction");
+//*******************************************************************状态与回合推进时机标签*******************************************************************//
 
+
+//*******************************************************************表现反馈GameplayCue与细分标记标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleDamage, "GameplayCue.Battle.Damage");
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleDodge, "GameplayCue.Battle.Dodge");
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCueBattleHeal, "GameplayCue.Battle.Heal");
@@ -42,7 +58,10 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(CueFlagPet, "Battle.CueFlag.Pet");
 	UE_DEFINE_GAMEPLAY_TAG(CueFlagDot, "Battle.CueFlag.Dot");
 	UE_DEFINE_GAMEPLAY_TAG(CueFlagStunSkipped, "Battle.CueFlag.StunSkipped");
+//*******************************************************************表现反馈GameplayCue与细分标记标签*******************************************************************//
 
+
+//*******************************************************************属性标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(StatAttack, "Battle.Stat.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(StatDefense, "Battle.Stat.Defense");
 	UE_DEFINE_GAMEPLAY_TAG(StatMaxHP, "Battle.Stat.MaxHP");
@@ -66,7 +85,10 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(StatPetDamageBonus, "Battle.Stat.PetDamageBonus");
 	UE_DEFINE_GAMEPLAY_TAG(StatPetDamageReduction, "Battle.Stat.PetDamageReduction");
 	UE_DEFINE_GAMEPLAY_TAG(StatHealBonus, "Battle.Stat.HealBonus");
+//*******************************************************************属性标签*******************************************************************//
 
+
+//*******************************************************************SetByCaller数据标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(DataDamageMultiplier, "Battle.Data.DamageMultiplier");
 	UE_DEFINE_GAMEPLAY_TAG(DataCritFlag, "Battle.Data.CritFlag");
 	UE_DEFINE_GAMEPLAY_TAG(DataPetFlag, "Battle.Data.PetFlag");
@@ -76,8 +98,10 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(DataFlatDamage, "Battle.Data.FlatDamage");
 	UE_DEFINE_GAMEPLAY_TAG(DataBuffMagnitude, "Battle.Data.BuffMagnitude");
 	UE_DEFINE_GAMEPLAY_TAG(DataAttackOverride, "Battle.Data.AttackOverride");
+//*******************************************************************SetByCaller数据标签*******************************************************************//
 
-	//获取指定阵营主角单位标签
+
+//*******************************************************************单位标签获取*******************************************************************//
 	FGameplayTag GetCharacterUnitTag(EBattleTeam BattleTeam)
 	{
 		if (BattleTeam == EBattleTeam::Myself)
@@ -91,7 +115,6 @@ namespace CleanSoftTissueBattleGameplayTags
 		return FGameplayTag();
 	}
 
-	//获取指定阵营灵宠单位标签
 	FGameplayTag GetPetUnitTag(EBattleTeam BattleTeam)
 	{
 		if (BattleTeam == EBattleTeam::Myself)
@@ -105,7 +128,6 @@ namespace CleanSoftTissueBattleGameplayTags
 		return FGameplayTag();
 	}
 
-	//获取指定阵营单位根标签
 	FGameplayTag GetTeamUnitRootTag(EBattleTeam BattleTeam)
 	{
 		if (BattleTeam == EBattleTeam::Myself)
@@ -119,14 +141,15 @@ namespace CleanSoftTissueBattleGameplayTags
 		return FGameplayTag();
 	}
 
-	//判断单位标签是否属于灵宠
 	bool IsPetUnitTag(const FGameplayTag& UnitTag)
 	{
 		return UnitTag.IsValid()
 			&& (UnitTag.MatchesTag(BattleUnitMyselfPet) || UnitTag.MatchesTag(BattleUnitEnemyPet));
 	}
+//*******************************************************************单位标签获取*******************************************************************//
 
-	//按被动触发时机映射对应的GAS GameplayEvent标签
+
+//*******************************************************************时机映射*******************************************************************//
 	FGameplayTag GetEventTagForTriggerTiming(EBattleTriggerTiming Timing)
 	{
 		switch (Timing)
@@ -145,70 +168,66 @@ namespace CleanSoftTissueBattleGameplayTags
 			return FGameplayTag();
 		}
 	}
+//*******************************************************************时机映射*******************************************************************//
 
-	//获取默认普通攻击标签
+
+//*******************************************************************默认行动标签获取*******************************************************************//
 	FGameplayTag GetAttackTag()
 	{
 		return CharacterBaseNormal;
 	}
 
-	//获取默认主动大招标签
 	FGameplayTag GetSkillTag()
 	{
 		return CharacterBaseSkill;
 	}
 
-	//获取默认反击行动标签
 	FGameplayTag GetCounterTag()
 	{
 		return CharacterBaseCounter;
 	}
 
-	//获取默认死亡行动标签
 	FGameplayTag GetDeathTag()
 	{
 		return CharacterBaseDead;
 	}
 
-	//获取默认灵宠主动标签
 	FGameplayTag GetPetActiveTag()
 	{
 		return PetBaseActive;
 	}
+//*******************************************************************默认行动标签获取*******************************************************************//
 
-	//判断标签是否属于普通攻击族
+
+//*******************************************************************行动标签归类*******************************************************************//
 	bool IsAttackTag(const FGameplayTag& ActionTag)
 	{
 		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillNormalRoot);
 	}
 
-	//判断标签是否属于主动大招族
 	bool IsSkillTag(const FGameplayTag& ActionTag)
 	{
 		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillActiveRoot);
 	}
 
-	//判断标签是否属于反击行动
 	bool IsCounterTag(const FGameplayTag& ActionTag)
 	{
 		return ActionTag.IsValid() && ActionTag.MatchesTag(CharacterBaseCounter);
 	}
 
-	//判断标签是否属于死亡行动
 	bool IsDeathTag(const FGameplayTag& ActionTag)
 	{
 		return ActionTag.IsValid() && ActionTag.MatchesTag(CharacterBaseDead);
 	}
 
-	//判断标签是否属于灵宠主动族
 	bool IsPetActiveTag(const FGameplayTag& ActionTag)
 	{
 		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillPetRoot);
 	}
 
-	//判断标签是否属于被动触发族
 	bool IsPassiveTag(const FGameplayTag& ActionTag)
 	{
 		return ActionTag.IsValid() && ActionTag.MatchesTag(BattleSkillPassiveRoot);
 	}
+//*******************************************************************行动标签归类*******************************************************************//
 }
