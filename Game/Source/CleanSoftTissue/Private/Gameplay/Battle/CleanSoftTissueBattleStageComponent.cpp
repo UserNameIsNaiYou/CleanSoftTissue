@@ -89,6 +89,8 @@ void UCleanSoftTissueBattleStageComponent::ShutdownStage()
 	}
 	StageBackdropActor = nullptr;
 
+	RestoreStageCamera();
+
 	if (IsValid(StageCamera))
 	{
 		StageCamera->Destroy();
@@ -357,9 +359,58 @@ bool UCleanSoftTissueBattleStageComponent::TryBindStageCamera()
 		return false;
 	}
 
+	if (!bSavedCameraState)
+	{
+		BoundPlayerController = PlayerController;
+		bPreviousAutoManageCamera = PlayerController->bAutoManageActiveCameraTarget;
+		AActor* CurrentTarget = PlayerController->GetViewTarget();
+		PreviousViewTarget = (CurrentTarget && CurrentTarget != StageCamera) ? CurrentTarget : nullptr;
+		bSavedCameraState = true;
+	}
+
 	PlayerController->bAutoManageActiveCameraTarget = false;
 	PlayerController->SetViewTarget(StageCamera);
 	return PlayerController->GetViewTarget() == StageCamera;
+}
+
+//退出舞台时归还原视角目标与自动相机开关
+void UCleanSoftTissueBattleStageComponent::RestoreStageCamera()
+{
+	if (!bSavedCameraState)
+	{
+		return;
+	}
+
+	APlayerController* PlayerController = BoundPlayerController.Get();
+	if (!IsValid(PlayerController))
+	{
+		if (UWorld* World = GetWorld())
+		{
+			PlayerController = World->GetFirstPlayerController();
+		}
+	}
+
+	if (IsValid(PlayerController))
+	{
+		PlayerController->bAutoManageActiveCameraTarget = bPreviousAutoManageCamera;
+		if (!IsValid(StageCamera) || PlayerController->GetViewTarget() == StageCamera)
+		{
+			AActor* TargetToRestore = PreviousViewTarget.IsValid() ? PreviousViewTarget.Get() : static_cast<AActor*>(PlayerController->GetPawn());
+			if (IsValid(TargetToRestore))
+			{
+				PlayerController->SetViewTarget(TargetToRestore);
+			}
+			else
+			{
+				PlayerController->SetViewTarget(PlayerController);
+			}
+		}
+	}
+
+	BoundPlayerController = nullptr;
+	PreviousViewTarget = nullptr;
+	bPreviousAutoManageCamera = true;
+	bSavedCameraState = false;
 }
 //*******************************************************************舞台搭建*******************************************************************//
 

@@ -19,7 +19,7 @@ import (
 const (
 	tokenTTL         = 30 * 24 * time.Hour
 	maxDisplayName   = 24
-	defaultDevSecret = "cleansofttissue-local-jwt-secret-v1"
+	MinSecretBytes   = 32
 )
 
 //ErrUnauthorized表示鉴权令牌缺失或无效
@@ -39,6 +39,7 @@ type GuestLoginResult struct {
 	DisplayName   string `json:"display_name"`
 	Token         string `json:"token"`
 	ActiveMatchID string `json:"active_match_id"`
+	EloRating     int    `json:"elo_rating"`
 }
 
 //Service负责游客账号签发，昵称修改与JWT签名校验
@@ -47,16 +48,16 @@ type Service struct {
 	secret []byte
 }
 
-//NewService构造鉴权服务，secret为空时回退本地开发密钥
-func NewService(dataStore *store.Store, secret string) *Service {
+//NewService构造鉴权服务，要求密钥非空且至少32字节，严禁回退仓库内硬编码密钥
+func NewService(dataStore *store.Store, secret string) (*Service, error) {
 	trimmed := strings.TrimSpace(secret)
-	if trimmed == "" {
-		trimmed = defaultDevSecret
+	if len(trimmed) < MinSecretBytes {
+		return nil, fmt.Errorf("jwt secret must be at least %d bytes", MinSecretBytes)
 	}
 	return &Service{
 		store:  dataStore,
 		secret: []byte(trimmed),
-	}
+	}, nil
 }
 
 //GuestLogin按设备编号查找或注册游客账号并签发JWT
@@ -97,6 +98,7 @@ func (s *Service) GuestLogin(deviceID string, optionalDisplayName string) (*Gues
 		DisplayName:   user.DisplayName,
 		Token:         token,
 		ActiveMatchID: activeMatchID,
+		EloRating:     user.EloRating,
 	}, nil
 }
 
@@ -123,6 +125,7 @@ func (s *Service) UpdateDisplayName(userID string, rawDisplayName string) (*Gues
 		DisplayName:   user.DisplayName,
 		Token:         token,
 		ActiveMatchID: activeMatchID,
+		EloRating:     user.EloRating,
 	}, nil
 }
 

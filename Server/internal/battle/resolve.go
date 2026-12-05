@@ -3,6 +3,7 @@ package battle
 import (
 	"fmt"
 	"math"
+	"sync"
 
 	"cleansofttissue/server/internal/config"
 )
@@ -440,21 +441,25 @@ func statTagName(kind config.StatKind) string {
 	return ""
 }
 
-// statTagLookup返回属性标签到下标的映射副本
+// statTagLookup线程安全懒初始化属性标签到下标的只读映射
 func statTagLookup() map[string]config.StatKind {
-	if cachedStatTagLookup == nil {
-		cachedStatTagLookup = map[string]config.StatKind{}
+	statTagLookupOnce.Do(func() {
+		lookup := make(map[string]config.StatKind)
 		for _, tag := range config.StatTagNames() {
 			if kind, ok := config.ResolveStatKind(tag); ok {
-				cachedStatTagLookup[tag] = kind
+				lookup[tag] = kind
 			}
 		}
-	}
+		cachedStatTagLookup = lookup
+	})
 	return cachedStatTagLookup
 }
 
-// cachedStatTagLookup缓存属性标签映射，避免重复构造
-var cachedStatTagLookup map[string]config.StatKind
+// cachedStatTagLookup缓存属性标签只读映射，通过sync.Once保证并发安全
+var (
+	statTagLookupOnce   sync.Once
+	cachedStatTagLookup map[string]config.StatKind
+)
 
 // advanceTurnEffects推进指定时机下的全部回合制Buff，先执行周期效果再统一扣减寿命
 func (s *sim) advanceTurnEffects(target *unit, phase tickPhase) {

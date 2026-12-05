@@ -24,7 +24,61 @@ struct CLEANSOFTTISSUE_API FCleanSoftTissueUserProfile
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Auth") FString UserId; //玩家唯一标识
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Auth") FString DisplayName; //玩家昵称
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Auth") FString ActiveMatchId; //当前未结束对局编号
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Auth") int32 EloRating = 1000; //随机匹配积分
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Auth") bool bLoggedIn = false; //是否已登录服务端
+};
+
+//玩家随机匹配战绩与幽灵池统计
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FCleanSoftTissuePlayerStats
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 EloRating = 1000; //随机匹配积分
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 TotalMatches = 0; //累计随机匹配局数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 TotalTenWins = 0; //累计十胜通关次数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 BattleWins = 0; //累计小局胜场
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 BattleLosses = 0; //累计小局败场
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") double WinRatePct = 0.0; //小局胜率百分比
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 CurrentWinStreak = 0; //当前连胜
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 BestWinStreak = 0; //历史最高连胜
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") int32 GhostPoolCount = 0; //幽灵池当前快照总数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Stats") bool bLoaded = false; //是否已从服务端拉取过统计
+};
+
+//历史单场战报摘要
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FCleanSoftTissueBattleHistoryItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString BattleId; //战报编号
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 Turn = 1; //所在回合
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString WinnerSide; //胜方（Myself/Enemy）
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString OpponentName; //对手名称
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") bool bOpponentIsGhost = false; //对手是否为真人幽灵
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int64 CreatedAt = 0; //生成时间戳
+};
+
+//历史对局摘要
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FCleanSoftTissueMatchHistoryItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString MatchId; //对局编号
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString Mode; //玩法模式（solo/match/duo）
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString State; //对局状态
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") FString Outcome; //终局结论
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 CurrentTurn = 1; //最终回合
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 Lives = 5; //剩余心数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 MaxLives = 5; //最大心数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 Victories = 0; //胜场
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 TargetVictories = 10; //目标胜场
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int32 Losses = 0; //败场
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") TArray<FString> BattleIds; //战报编号列表
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") TArray<FCleanSoftTissueBattleHistoryItem> Battles; //战报明细列表
+	UPROPERTY(BlueprintReadOnly, Category = "Match|History") int64 UpdatedAt = 0; //更新时间戳
 };
 
 //单个商店货架槽位
@@ -79,6 +133,8 @@ struct CLEANSOFTTISSUE_API FCleanSoftTissueNextOpponentInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") FString CharacterTag; //角色标签
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") FString IconPath; //头像路径
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") bool bIsBoss = false; //是否妖王关
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") bool bIsGhost = false; //是否为幽灵池对手
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") FString SourceLabel; //对手来源标签
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") double Attack = 0.0; //攻击力
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") double Defense = 0.0; //防御力
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") double MaxHP = 0.0; //最大气血
@@ -119,6 +175,26 @@ struct CLEANSOFTTISSUE_API FCleanSoftTissueBuildModel
 	UPROPERTY(BlueprintReadOnly, Category = "Match|Build") FCleanSoftTissueNextOpponentInfo NextOpponent; //下回合对手情报
 };
 
+//双人好友房间模型
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FCleanSoftTissueRoomInfo
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString RoomCode; //4位房间码
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString Status; //房间状态（waiting/in_match/closed）
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString HostUserId; //房主用户编号
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString HostDisplayName; //房主昵称
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString GuestUserId; //客方用户编号
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString GuestDisplayName; //客方昵称
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") FString MatchId; //开局后的对局编号
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") int32 MaxLives = 6; //本房初始道心数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") int32 TurnDurationSec = 60; //单回合备战倒计时秒数
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") bool bIsHost = false; //当前玩家是否为房主
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") bool bCanStart = false; //是否满足房主开局条件
+	UPROPERTY(BlueprintReadOnly, Category = "Match|Room") bool bInRoom = false; //当前是否处于有效等待房间中
+};
+
 //当前对局元数据快照
 USTRUCT(BlueprintType)
 struct CLEANSOFTTISSUE_API FCleanSoftTissueMatchModel
@@ -137,5 +213,15 @@ struct CLEANSOFTTISSUE_API FCleanSoftTissueMatchModel
 	UPROPERTY(BlueprintReadOnly, Category = "Match") int32 Version = 0; //乐观锁版本号
 	UPROPERTY(BlueprintReadOnly, Category = "Match") FString LastBattleId; //最近一场战报编号
 	UPROPERTY(BlueprintReadOnly, Category = "Match") FString Outcome; //终局结论（victory/defeat/abandoned）
+	UPROPERTY(BlueprintReadOnly, Category = "Match") int32 TurnDurationSec = 0; //双人模式单回合倒计时秒数
+	UPROPERTY(BlueprintReadOnly, Category = "Match") int64 TurnEndUnixMs = 0; //当前阶段截止服务端毫秒时间戳
+	UPROPERTY(BlueprintReadOnly, Category = "Match") int64 ServerUnixMs = 0; //响应下发时服务端毫秒时间戳
+	UPROPERTY(BlueprintReadOnly, Category = "Match") FString OpponentName; //双人模式对手昵称
+	UPROPERTY(BlueprintReadOnly, Category = "Match") int32 OpponentLives = 0; //双人模式对手剩余心数
+	UPROPERTY(BlueprintReadOnly, Category = "Match") int32 OpponentMaxLives = 0; //双人模式对手最大心数
+	UPROPERTY(BlueprintReadOnly, Category = "Match") int32 OpponentVictories = 0; //双人模式对手累计胜场
+	UPROPERTY(BlueprintReadOnly, Category = "Match") bool bOpponentReady = false; //双人模式对手是否已就绪
+	UPROPERTY(BlueprintReadOnly, Category = "Match") FString OpponentState; //双人模式对手当前阶段
+	UPROPERTY(BlueprintReadOnly, Category = "Match") FString RoomCode; //双人模式所属房间码
 	UPROPERTY(BlueprintReadOnly, Category = "Match") bool bHasActiveMatch = false; //是否已加载有效对局
 };

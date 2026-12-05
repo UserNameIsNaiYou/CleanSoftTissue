@@ -625,7 +625,15 @@ namespace
 
 		Table->RowStruct = RowStruct;
 		Table->EmptyTable();
-		Table->CreateTableFromCSVString(CsvText);
+		const TArray<FString> Problems = Table->CreateTableFromCSVString(CsvText);
+		if (!Problems.IsEmpty())
+		{
+			for (const FString& Problem : Problems)
+			{
+				LogSetupMessage(FString::Printf(TEXT("error: datatable csv problem %s -> %s"), *ObjectPath, *Problem));
+			}
+			return false;
+		}
 		const int32 RowCount = Table->GetRowMap().Num();
 		if (RowCount == 0)
 		{

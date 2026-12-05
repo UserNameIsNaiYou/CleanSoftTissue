@@ -15,7 +15,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 
-namespace
+namespace CleanSoftTissueMatchSubsystemPrivate
 {
 	const TCHAR* GuestDeviceIdFileName = TEXT("guest_device_id.txt"); //持久化游客设备号文件名
 
@@ -94,6 +94,8 @@ namespace
 		OppJson->TryGetStringField(TEXT("character_tag"), Info.CharacterTag);
 		OppJson->TryGetStringField(TEXT("icon_path"), Info.IconPath);
 		OppJson->TryGetBoolField(TEXT("is_boss"), Info.bIsBoss);
+		OppJson->TryGetBoolField(TEXT("is_ghost"), Info.bIsGhost);
+		OppJson->TryGetStringField(TEXT("source_label"), Info.SourceLabel);
 		OppJson->TryGetNumberField(TEXT("attack"), Info.Attack);
 		OppJson->TryGetNumberField(TEXT("defense"), Info.Defense);
 		OppJson->TryGetNumberField(TEXT("max_hp"), Info.MaxHP);
@@ -103,6 +105,111 @@ namespace
 		OppJson->TryGetNumberField(TEXT("occultism_count"), Info.OccultismCount);
 		return Info;
 	}
+
+	FCleanSoftTissuePlayerStats ParsePlayerStats(const TSharedPtr<FJsonObject>& StatsJson)
+	{
+		FCleanSoftTissuePlayerStats Stats;
+		if (!StatsJson.IsValid())
+		{
+			return Stats;
+		}
+		Stats.bLoaded = true;
+		StatsJson->TryGetNumberField(TEXT("elo_rating"), Stats.EloRating);
+		StatsJson->TryGetNumberField(TEXT("total_matches"), Stats.TotalMatches);
+		StatsJson->TryGetNumberField(TEXT("total_ten_wins"), Stats.TotalTenWins);
+		StatsJson->TryGetNumberField(TEXT("battle_wins"), Stats.BattleWins);
+		StatsJson->TryGetNumberField(TEXT("battle_losses"), Stats.BattleLosses);
+		StatsJson->TryGetNumberField(TEXT("win_rate_pct"), Stats.WinRatePct);
+		StatsJson->TryGetNumberField(TEXT("current_win_streak"), Stats.CurrentWinStreak);
+		StatsJson->TryGetNumberField(TEXT("best_win_streak"), Stats.BestWinStreak);
+		StatsJson->TryGetNumberField(TEXT("ghost_pool_count"), Stats.GhostPoolCount);
+		return Stats;
+	}
+
+	FCleanSoftTissueMatchHistoryItem ParseMatchHistoryItem(const TSharedPtr<FJsonObject>& ItemJson)
+	{
+		FCleanSoftTissueMatchHistoryItem Item;
+		if (!ItemJson.IsValid())
+		{
+			return Item;
+		}
+		ItemJson->TryGetStringField(TEXT("match_id"), Item.MatchId);
+		ItemJson->TryGetStringField(TEXT("mode"), Item.Mode);
+		ItemJson->TryGetStringField(TEXT("state"), Item.State);
+		ItemJson->TryGetStringField(TEXT("outcome"), Item.Outcome);
+		ItemJson->TryGetNumberField(TEXT("current_turn"), Item.CurrentTurn);
+		ItemJson->TryGetNumberField(TEXT("lives"), Item.Lives);
+		ItemJson->TryGetNumberField(TEXT("max_lives"), Item.MaxLives);
+		ItemJson->TryGetNumberField(TEXT("victories"), Item.Victories);
+		ItemJson->TryGetNumberField(TEXT("target_victories"), Item.TargetVictories);
+		ItemJson->TryGetNumberField(TEXT("losses"), Item.Losses);
+		double UpdatedAtNum = 0.0;
+		if (ItemJson->TryGetNumberField(TEXT("updated_at"), UpdatedAtNum))
+		{
+			Item.UpdatedAt = static_cast<int64>(UpdatedAtNum);
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>* BattleIdArray = nullptr;
+		if (ItemJson->TryGetArrayField(TEXT("battle_ids"), BattleIdArray) && BattleIdArray)
+		{
+			for (const TSharedPtr<FJsonValue>& Val : *BattleIdArray)
+			{
+				if (Val.IsValid() && Val->Type == EJson::String)
+				{
+					Item.BattleIds.Add(Val->AsString());
+				}
+			}
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>* BattlesArray = nullptr;
+		if (ItemJson->TryGetArrayField(TEXT("battles"), BattlesArray) && BattlesArray)
+		{
+			for (const TSharedPtr<FJsonValue>& Val : *BattlesArray)
+			{
+				if (Val.IsValid() && Val->Type == EJson::Object)
+				{
+					const TSharedPtr<FJsonObject> BattleObj = Val->AsObject();
+					FCleanSoftTissueBattleHistoryItem Entry;
+					BattleObj->TryGetStringField(TEXT("battle_id"), Entry.BattleId);
+					BattleObj->TryGetNumberField(TEXT("turn"), Entry.Turn);
+					BattleObj->TryGetStringField(TEXT("winner_side"), Entry.WinnerSide);
+					BattleObj->TryGetStringField(TEXT("opponent_name"), Entry.OpponentName);
+					BattleObj->TryGetBoolField(TEXT("opponent_is_ghost"), Entry.bOpponentIsGhost);
+					double CreatedAtNum = 0.0;
+					if (BattleObj->TryGetNumberField(TEXT("created_at"), CreatedAtNum))
+					{
+						Entry.CreatedAt = static_cast<int64>(CreatedAtNum);
+					}
+					Item.Battles.Add(MoveTemp(Entry));
+				}
+			}
+		}
+		return Item;
+	}
+
+	FCleanSoftTissueRoomInfo ParseRoomInfo(const TSharedPtr<FJsonObject>& RoomJson)
+	{
+		FCleanSoftTissueRoomInfo Room;
+		if (!RoomJson.IsValid())
+		{
+			return Room;
+		}
+		RoomJson->TryGetStringField(TEXT("room_code"), Room.RoomCode);
+		RoomJson->TryGetStringField(TEXT("status"), Room.Status);
+		RoomJson->TryGetStringField(TEXT("host_user_id"), Room.HostUserId);
+		RoomJson->TryGetStringField(TEXT("host_display_name"), Room.HostDisplayName);
+		RoomJson->TryGetStringField(TEXT("guest_user_id"), Room.GuestUserId);
+		RoomJson->TryGetStringField(TEXT("guest_display_name"), Room.GuestDisplayName);
+		RoomJson->TryGetStringField(TEXT("match_id"), Room.MatchId);
+		RoomJson->TryGetNumberField(TEXT("max_lives"), Room.MaxLives);
+		RoomJson->TryGetNumberField(TEXT("turn_duration_sec"), Room.TurnDurationSec);
+		RoomJson->TryGetBoolField(TEXT("is_host"), Room.bIsHost);
+		RoomJson->TryGetBoolField(TEXT("can_start"), Room.bCanStart);
+		Room.bInRoom = !Room.RoomCode.IsEmpty() && Room.Status == TEXT("waiting");
+		return Room;
+	}
+
+	constexpr float FallbackPollIntervalSeconds = 3.0f; //WebSocket兜底轮询周期秒数
 }
 
 //*******************************************************************子系统获取*******************************************************************//
@@ -127,13 +234,44 @@ void UCleanSoftTissueMatchSubsystem::Initialize(FSubsystemCollectionBase& Collec
 	Super::Initialize(Collection);
 	Collection.InitializeDependency<UCleanSoftTissueNetworkSubsystem>();
 	GuestDeviceId = LoadOrCreateGuestDeviceId();
+
+	if (UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr)
+	{
+		Network->OnWebSocketEvent.RemoveAll(this);
+		Network->OnWebSocketStateChanged.RemoveAll(this);
+		Network->OnWebSocketEvent.AddDynamic(this, &UCleanSoftTissueMatchSubsystem::HandleWebSocketEvent);
+		Network->OnWebSocketStateChanged.AddDynamic(this, &UCleanSoftTissueMatchSubsystem::HandleWebSocketStateChanged);
+	}
+
+	FallbackPollTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &UCleanSoftTissueMatchSubsystem::HandleFallbackPollTick),
+		CleanSoftTissueMatchSubsystemPrivate::FallbackPollIntervalSeconds);
+
 	print(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::Initialize deviceId=%s"), *GuestDeviceId);
 }
 
 //清理运行时状态
 void UCleanSoftTissueMatchSubsystem::Deinitialize()
 {
+	if (FallbackPollTickerHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(FallbackPollTickerHandle);
+		FallbackPollTickerHandle.Reset();
+	}
+	if (DeferredSyncTickerHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(DeferredSyncTickerHandle);
+		DeferredSyncTickerHandle.Reset();
+	}
+	if (UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr)
+	{
+		Network->OnWebSocketEvent.RemoveAll(this);
+		Network->OnWebSocketStateChanged.RemoveAll(this);
+	}
 	bRequestInFlight = false;
+	bPendingRoomSync = false;
+	PendingSyncMatchId.Empty();
+	PendingFetchReplayBattleId.Empty();
 	PendingActionName.Empty();
 	PendingBattleId.Empty();
 	Super::Deinitialize();
@@ -167,7 +305,7 @@ void UCleanSoftTissueMatchSubsystem::LoginGuest(const FString& OptionalDisplayNa
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleAuthResponse")));
-	Network->PostJson(TEXT("/api/auth/guest"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/auth/guest"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //修改玩家昵称
@@ -195,7 +333,7 @@ void UCleanSoftTissueMatchSubsystem::UpdateDisplayName(const FString& NewDisplay
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleAuthResponse")));
-	Network->PostJson(TEXT("/api/user/profile"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/user/profile"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //读取当前玩家档案
@@ -244,7 +382,7 @@ void UCleanSoftTissueMatchSubsystem::StartMatch(const FString& Mode)
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/match/start"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/match/start"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //拉取并恢复指定对局
@@ -302,7 +440,7 @@ void UCleanSoftTissueMatchSubsystem::RollShop()
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/build/roll"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/build/roll"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //切换指定货架槽位冻结状态
@@ -327,7 +465,7 @@ void UCleanSoftTissueMatchSubsystem::ToggleFreezeSlot(int32 SlotIndex)
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/build/freeze"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/build/freeze"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //购买指定商店槽位
@@ -352,7 +490,7 @@ void UCleanSoftTissueMatchSubsystem::BuyShopSlot(int32 SlotIndex)
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/build/buy"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/build/buy"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //卖出已持有灵宠，招式或秘术
@@ -378,7 +516,7 @@ void UCleanSoftTissueMatchSubsystem::SellOwnedItem(const FString& ItemKind, cons
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/build/sell"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/build/sell"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //锁定阵容并触发本回合战斗
@@ -402,15 +540,26 @@ void UCleanSoftTissueMatchSubsystem::EndTurn()
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/build/end_turn"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/build/end_turn"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //按战报编号下载权威战报
 void UCleanSoftTissueMatchSubsystem::FetchBattleReplay(const FString& BattleId)
 {
-	if (BattleId.IsEmpty() || !BeginRequest(TEXT("FetchBattleReplay")))
+	if (BattleId.IsEmpty())
 	{
 		return;
+	}
+	if (!BeginRequest(TEXT("FetchBattleReplay")))
+	{
+		PendingFetchReplayBattleId = BattleId;
+		ScheduleDeferredSync();
+		print_dev(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::FetchBattleReplay queued busy battle=%s"), *BattleId);
+		return;
+	}
+	if (PendingFetchReplayBattleId == BattleId)
+	{
+		PendingFetchReplayBattleId.Empty();
 	}
 	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
 	if (!Network)
@@ -445,7 +594,7 @@ void UCleanSoftTissueMatchSubsystem::CompleteWatch()
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/match/watch_done"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/match/watch_done"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
 //中途放弃当前对局
@@ -467,7 +616,43 @@ void UCleanSoftTissueMatchSubsystem::AbandonMatch()
 
 	FCleanSoftTissueNetworkJsonResponse Callback;
 	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
-	Network->PostJson(TEXT("/api/match/abandon"), SerializeJson(Body), Callback);
+	Network->PostJson(TEXT("/api/match/abandon"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
+}
+
+//拉取近期历史对局，战报列表与战绩统计
+void UCleanSoftTissueMatchSubsystem::FetchMatchHistory()
+{
+	if (!UserProfile.bLoggedIn)
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("FetchMatchHistory"), TEXT("Please login first"));
+		return;
+	}
+	if (!BeginRequest(TEXT("FetchMatchHistory")))
+	{
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		return;
+	}
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleMatchHistoryResponse")));
+	Network->GetJson(TEXT("/api/history/matches"), Callback);
+}
+
+//设置待播放的历史战报编号并标记回放模式
+void UCleanSoftTissueMatchSubsystem::BeginHistoryReplay(const FString& BattleId)
+{
+	PendingHistoryReplayBattleId = BattleId;
+}
+
+//清除历史战报回放上下文
+void UCleanSoftTissueMatchSubsystem::ClearHistoryReplay()
+{
+	PendingHistoryReplayBattleId.Empty();
 }
 
 //清空本地缓存对局态
@@ -476,8 +661,155 @@ void UCleanSoftTissueMatchSubsystem::ClearLocalMatchState()
 	CurrentMatch = FCleanSoftTissueMatchModel();
 	CurrentBuild = FCleanSoftTissueBuildModel();
 	LastReplayPacket = FBattleReplayPacket();
+	LastServerSyncPlatformSeconds = 0.0;
+	PendingFetchReplayBattleId.Empty();
+	PendingSyncMatchId.Empty();
 }
 //*******************************************************************对局与商店请求*******************************************************************//
+
+
+//*******************************************************************双人房间请求*******************************************************************//
+//创建4位房间码好友双人房
+void UCleanSoftTissueMatchSubsystem::CreateDuoRoom(int32 MaxLives, int32 TurnDurationSec)
+{
+	if (!UserProfile.bLoggedIn)
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("CreateDuoRoom"), TEXT("Please login first"));
+		return;
+	}
+	if (!BeginRequest(TEXT("CreateDuoRoom")))
+	{
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		return;
+	}
+
+	TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetNumberField(TEXT("max_lives"), MaxLives);
+	Body->SetNumberField(TEXT("turn_duration_sec"), TurnDurationSec);
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleRoomResponse")));
+	Network->PostJson(TEXT("/api/room/create"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
+}
+
+//按4位房间码加入好友双人房
+void UCleanSoftTissueMatchSubsystem::JoinDuoRoom(const FString& RoomCode)
+{
+	if (!UserProfile.bLoggedIn)
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("JoinDuoRoom"), TEXT("Please login first"));
+		return;
+	}
+	const FString Trimmed = RoomCode.TrimStartAndEnd().ToUpper();
+	if (Trimmed.IsEmpty())
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("JoinDuoRoom"), TEXT("Room code is required"));
+		return;
+	}
+	if (!BeginRequest(TEXT("JoinDuoRoom")))
+	{
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		return;
+	}
+
+	TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("room_code"), Trimmed);
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleRoomResponse")));
+	Network->PostJson(TEXT("/api/room/join"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
+}
+
+//由房主正式开始双人1v1实时对局
+void UCleanSoftTissueMatchSubsystem::StartDuoRoom()
+{
+	if (!UserProfile.bLoggedIn || !CurrentRoom.bInRoom)
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("StartDuoRoom"), TEXT("Not in a waiting room"));
+		return;
+	}
+	if (!BeginRequest(TEXT("StartDuoRoom")))
+	{
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		return;
+	}
+
+	TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("room_code"), CurrentRoom.RoomCode);
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
+	Network->PostJson(TEXT("/api/room/start"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
+}
+
+//退出当前等待中的双人房间
+void UCleanSoftTissueMatchSubsystem::LeaveDuoRoom()
+{
+	if (!UserProfile.bLoggedIn)
+	{
+		CurrentRoom = FCleanSoftTissueRoomInfo();
+		OnRoomUpdated.Broadcast(CurrentRoom);
+		return;
+	}
+	if (!BeginRequest(TEXT("LeaveDuoRoom")))
+	{
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		return;
+	}
+
+	TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("room_code"), CurrentRoom.RoomCode);
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleRoomResponse")));
+	Network->PostJson(TEXT("/api/room/leave"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
+}
+
+//拉取当前所在等待房（轮询兜底）
+void UCleanSoftTissueMatchSubsystem::FetchCurrentRoom()
+{
+	if (!UserProfile.bLoggedIn)
+	{
+		return;
+	}
+	if (!BeginRequest(TEXT("FetchCurrentRoom")))
+	{
+		bPendingRoomSync = true;
+		ScheduleDeferredSync();
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		return;
+	}
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleRoomResponse")));
+	Network->GetJson(TEXT("/api/room/current"), Callback);
+}
+//*******************************************************************双人房间请求*******************************************************************//
 
 
 //*******************************************************************状态查询*******************************************************************//
@@ -503,6 +835,64 @@ bool UCleanSoftTissueMatchSubsystem::HasActiveMatch() const
 const FBattleReplayPacket& UCleanSoftTissueMatchSubsystem::GetLastReplayPacket() const
 {
 	return LastReplayPacket;
+}
+
+//读取玩家随机匹配战绩统计
+const FCleanSoftTissuePlayerStats& UCleanSoftTissueMatchSubsystem::GetPlayerStats() const
+{
+	return PlayerStats;
+}
+
+//读取最近拉取的历史对局列表
+const TArray<FCleanSoftTissueMatchHistoryItem>& UCleanSoftTissueMatchSubsystem::GetMatchHistory() const
+{
+	return CachedMatchHistory;
+}
+
+//查询是否处于历史战报重播模式
+bool UCleanSoftTissueMatchSubsystem::HasPendingHistoryReplay() const
+{
+	return !PendingHistoryReplayBattleId.IsEmpty();
+}
+
+//读取待重播的历史战报编号
+const FString& UCleanSoftTissueMatchSubsystem::GetPendingHistoryReplayBattleId() const
+{
+	return PendingHistoryReplayBattleId;
+}
+
+//读取当前双人房间状态
+const FCleanSoftTissueRoomInfo& UCleanSoftTissueMatchSubsystem::GetCurrentRoom() const
+{
+	return CurrentRoom;
+}
+
+//查询是否处于等待中的双人房间
+bool UCleanSoftTissueMatchSubsystem::IsInWaitingRoom() const
+{
+	return CurrentRoom.bInRoom;
+}
+
+//计算当前回合剩余倒计时秒数（无倒计时返回-1）
+float UCleanSoftTissueMatchSubsystem::GetRemainingTurnSeconds() const
+{
+	if (!CurrentMatch.bHasActiveMatch || CurrentMatch.TurnEndUnixMs <= 0 || LastServerSyncPlatformSeconds <= 0.0)
+	{
+		return -1.0f;
+	}
+	const double InitialRemainingSec = static_cast<double>(CurrentMatch.TurnEndUnixMs - CurrentMatch.ServerUnixMs) / 1000.0;
+	const double ElapsedSec = FPlatformTime::Seconds() - LastServerSyncPlatformSeconds;
+	return static_cast<float>(FMath::Max(0.0, InitialRemainingSec - ElapsedSec));
+}
+
+//查询WebSocket长连接当前是否在线
+bool UCleanSoftTissueMatchSubsystem::IsWebSocketConnected() const
+{
+	if (UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr)
+	{
+		return Network->IsWebSocketConnected();
+	}
+	return false;
 }
 //*******************************************************************状态查询*******************************************************************//
 
@@ -535,11 +925,21 @@ void UCleanSoftTissueMatchSubsystem::HandleAuthResponse(ECleanSoftTissueNetworkR
 	Root->TryGetStringField(TEXT("display_name"), UserProfile.DisplayName);
 	Root->TryGetStringField(TEXT("token"), Token);
 	Root->TryGetStringField(TEXT("active_match_id"), UserProfile.ActiveMatchId);
+	int32 EloValue = 0;
+	if (Root->TryGetNumberField(TEXT("elo_rating"), EloValue) && EloValue > 0)
+	{
+		UserProfile.EloRating = EloValue;
+		PlayerStats.EloRating = EloValue;
+	}
 	UserProfile.bLoggedIn = !UserProfile.UserId.IsEmpty() && !Token.IsEmpty();
 
 	if (UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr)
 	{
 		Network->SetAuthToken(Token);
+		if (UserProfile.bLoggedIn)
+		{
+			Network->ConnectWebSocket();
+		}
 	}
 
 	print(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::HandleAuthResponse ok user=%s activeMatch=%s"),
@@ -601,6 +1001,15 @@ void UCleanSoftTissueMatchSubsystem::HandleMatchPayloadResponse(ECleanSoftTissue
 		UserProfile.ActiveMatchId = CurrentMatch.MatchId;
 	}
 
+	//开局成功后清理旧的等待房间显示态
+	if (CurrentMatch.bHasActiveMatch && CurrentMatch.Mode == TEXT("duo") && CurrentRoom.bInRoom)
+	{
+		CurrentRoom.bInRoom = false;
+		CurrentRoom.Status = TEXT("in_match");
+		CurrentRoom.MatchId = CurrentMatch.MatchId;
+		OnRoomUpdated.Broadcast(CurrentRoom);
+	}
+
 	print_dev(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::HandleMatchPayloadResponse action=%s match=%s phase=%d turn=%d ver=%d"),
 		*ActionName, *CurrentMatch.MatchId, static_cast<int32>(CurrentMatch.Phase), CurrentMatch.CurrentTurn, CurrentMatch.Version);
 	OnMatchStateUpdated.Broadcast(CurrentMatch, CurrentBuild);
@@ -635,11 +1044,193 @@ void UCleanSoftTissueMatchSubsystem::HandleBattleReplayResponse(ECleanSoftTissue
 	LastReplayPacket = Packet;
 	OnBattleReplayReady.Broadcast(Packet.BattleID.IsEmpty() ? RequestedBattleId : Packet.BattleID, LastReplayPacket);
 }
+
+//处理历史对局与战绩统计响应
+void UCleanSoftTissueMatchSubsystem::HandleMatchHistoryResponse(ECleanSoftTissueNetworkResult Result, int32 StatusCode, const FString& ResponseBody)
+{
+	using namespace CleanSoftTissueMatchSubsystemPrivate;
+	const FString ActionName = PendingActionName;
+	EndRequest();
+
+	if (Result != ECleanSoftTissueNetworkResult::Success)
+	{
+		const FString ErrorMsg = ExtractErrorMessage(ResponseBody, StatusCode, Result);
+		print(Core, Warning, TEXT("UCleanSoftTissueMatchSubsystem::HandleMatchHistoryResponse failed status=%d err=%s"), StatusCode, *ErrorMsg);
+		OnMatchRequestFailed.Broadcast(ActionName, ErrorMsg);
+		return;
+	}
+
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(ResponseBody);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		OnMatchRequestFailed.Broadcast(ActionName, TEXT("Invalid history json response"));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject>* StatsJsonPtr = nullptr;
+	if (Root->TryGetObjectField(TEXT("stats"), StatsJsonPtr) && StatsJsonPtr && StatsJsonPtr->IsValid())
+	{
+		PlayerStats = ParsePlayerStats(*StatsJsonPtr);
+		UserProfile.EloRating = PlayerStats.EloRating;
+	}
+
+	CachedMatchHistory.Reset();
+	const TArray<TSharedPtr<FJsonValue>>* MatchArray = nullptr;
+	if (Root->TryGetArrayField(TEXT("matches"), MatchArray) && MatchArray)
+	{
+		CachedMatchHistory.Reserve(MatchArray->Num());
+		for (const TSharedPtr<FJsonValue>& Val : *MatchArray)
+		{
+			if (Val.IsValid() && Val->Type == EJson::Object)
+			{
+				CachedMatchHistory.Add(ParseMatchHistoryItem(Val->AsObject()));
+			}
+		}
+	}
+
+	print_dev(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::HandleMatchHistoryResponse loaded matches=%d elo=%d ghosts=%d"),
+		CachedMatchHistory.Num(), PlayerStats.EloRating, PlayerStats.GhostPoolCount);
+	OnMatchHistoryUpdated.Broadcast(PlayerStats, CachedMatchHistory);
+}
+
+//处理双人房间建房进房退房查询响应
+void UCleanSoftTissueMatchSubsystem::HandleRoomResponse(ECleanSoftTissueNetworkResult Result, int32 StatusCode, const FString& ResponseBody)
+{
+	using namespace CleanSoftTissueMatchSubsystemPrivate;
+	const FString ActionName = PendingActionName;
+	EndRequest();
+
+	if (Result != ECleanSoftTissueNetworkResult::Success)
+	{
+		TSharedPtr<FJsonObject> ErrRoot;
+		const TSharedRef<TJsonReader<>> ErrReader = TJsonReaderFactory<>::Create(ResponseBody);
+		if (FJsonSerializer::Deserialize(ErrReader, ErrRoot) && ErrRoot.IsValid())
+		{
+			FString ExistingActiveId;
+			if (ErrRoot->TryGetStringField(TEXT("active_match_id"), ExistingActiveId) && !ExistingActiveId.IsEmpty())
+			{
+				UserProfile.ActiveMatchId = ExistingActiveId;
+			}
+		}
+		const FString ErrorMsg = ExtractErrorMessage(ResponseBody, StatusCode, Result);
+		print(Core, Warning, TEXT("UCleanSoftTissueMatchSubsystem::HandleRoomResponse action=%s failed status=%d err=%s"),
+			*ActionName, StatusCode, *ErrorMsg);
+		OnMatchRequestFailed.Broadcast(ActionName, ErrorMsg);
+		return;
+	}
+
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(ResponseBody);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		OnMatchRequestFailed.Broadcast(ActionName, TEXT("Invalid room json response"));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject>* RoomJsonPtr = nullptr;
+	if (Root->TryGetObjectField(TEXT("room"), RoomJsonPtr) && RoomJsonPtr && RoomJsonPtr->IsValid())
+	{
+		CurrentRoom = ParseRoomInfo(*RoomJsonPtr);
+	}
+	else
+	{
+		CurrentRoom = FCleanSoftTissueRoomInfo();
+	}
+
+	if (ActionName == TEXT("LeaveDuoRoom"))
+	{
+		CurrentRoom = FCleanSoftTissueRoomInfo();
+	}
+
+	print_dev(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::HandleRoomResponse action=%s code=%s status=%s canStart=%d"),
+		*ActionName, *CurrentRoom.RoomCode, *CurrentRoom.Status, CurrentRoom.bCanStart ? 1 : 0);
+	OnRoomUpdated.Broadcast(CurrentRoom);
+
+	if (CurrentRoom.Status == TEXT("in_match") && !CurrentRoom.MatchId.IsEmpty())
+	{
+		UserProfile.ActiveMatchId = CurrentRoom.MatchId;
+		RequestMatchSync(CurrentRoom.MatchId);
+	}
+}
+
+//处理服务端WebSocket推送的room_updated与match_changed事件
+void UCleanSoftTissueMatchSubsystem::HandleWebSocketEvent(const FString& EventType, const FString& RawJson)
+{
+	using namespace CleanSoftTissueMatchSubsystemPrivate;
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(RawJson);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		return;
+	}
+
+	const TSharedPtr<FJsonObject>* PayloadPtr = nullptr;
+	if (!Root->TryGetObjectField(TEXT("payload"), PayloadPtr) || !PayloadPtr || !PayloadPtr->IsValid())
+	{
+		return;
+	}
+	const TSharedPtr<FJsonObject>& Payload = *PayloadPtr;
+
+	if (EventType == TEXT("room_updated"))
+	{
+		const FCleanSoftTissueRoomInfo UpdatedRoom = ParseRoomInfo(Payload);
+		CurrentRoom = UpdatedRoom;
+		if (CurrentRoom.Status == TEXT("closed"))
+		{
+			CurrentRoom.bInRoom = false;
+		}
+		print(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::HandleWebSocketEvent room_updated code=%s status=%s match=%s"),
+			*CurrentRoom.RoomCode, *CurrentRoom.Status, *CurrentRoom.MatchId);
+		OnRoomUpdated.Broadcast(CurrentRoom);
+
+		if (CurrentRoom.Status == TEXT("in_match") && !CurrentRoom.MatchId.IsEmpty())
+		{
+			UserProfile.ActiveMatchId = CurrentRoom.MatchId;
+			RequestMatchSync(CurrentRoom.MatchId);
+		}
+		return;
+	}
+
+	if (EventType == TEXT("match_changed"))
+	{
+		FString EventMatchId;
+		Payload->TryGetStringField(TEXT("match_id"), EventMatchId);
+		if (EventMatchId.IsEmpty())
+		{
+			return;
+		}
+		if (EventMatchId == CurrentMatch.MatchId || EventMatchId == UserProfile.ActiveMatchId || EventMatchId == CurrentRoom.MatchId)
+		{
+			print_dev(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::HandleWebSocketEvent match_changed match=%s"), *EventMatchId);
+			RequestMatchSync(EventMatchId);
+		}
+	}
+}
+
+//断线重连成功后主动校准当前对局或房间状态
+void UCleanSoftTissueMatchSubsystem::HandleWebSocketStateChanged(bool bConnected)
+{
+	if (!bConnected || !UserProfile.bLoggedIn)
+	{
+		return;
+	}
+	if (CurrentMatch.bHasActiveMatch && CurrentMatch.Mode == TEXT("duo") &&
+		CurrentMatch.Phase != ECleanSoftTissueMatchPhase::Finished &&
+		CurrentMatch.Phase != ECleanSoftTissueMatchPhase::Abandoned)
+	{
+		RequestMatchSync(CurrentMatch.MatchId);
+	}
+	else if (CurrentRoom.bInRoom)
+	{
+		FetchCurrentRoom();
+	}
+}
 //*******************************************************************响应回调*******************************************************************//
 
 
 //*******************************************************************工具函数*******************************************************************//
-//读取或生成持久化游客设备编号，支持-GuestDeviceId命令行覆写
+//读取或生成持久化游客设备编号，支持-GuestDeviceId命令行覆写与多PIE实例自动区分账号
 FString UCleanSoftTissueMatchSubsystem::LoadOrCreateGuestDeviceId() const
 {
 	FString OverrideId;
@@ -652,7 +1243,19 @@ FString UCleanSoftTissueMatchSubsystem::LoadOrCreateGuestDeviceId() const
 		}
 	}
 
-	const FString FilePath = FPaths::ProjectSavedDir() / GuestDeviceIdFileName;
+	FString FileName = CleanSoftTissueMatchSubsystemPrivate::GuestDeviceIdFileName;
+	if (const UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (const FWorldContext* WorldContext = GameInstance->GetWorldContext())
+		{
+			if (WorldContext->PIEInstance > 0)
+			{
+				FileName = FString::Printf(TEXT("guest_device_id_pie%d.txt"), WorldContext->PIEInstance);
+			}
+		}
+	}
+
+	const FString FilePath = FPaths::ProjectSavedDir() / FileName;
 	FString ExistingId;
 	if (FFileHelper::LoadFileToString(ExistingId, *FilePath))
 	{
@@ -688,16 +1291,103 @@ bool UCleanSoftTissueMatchSubsystem::BeginRequest(const FString& ActionName)
 	return true;
 }
 
-//释放进行中标记
+//释放进行中标记并排期下一帧消费排队同步任务
 void UCleanSoftTissueMatchSubsystem::EndRequest()
 {
 	bRequestInFlight = false;
 	PendingActionName.Empty();
+
+	if (!PendingFetchReplayBattleId.IsEmpty() || !PendingSyncMatchId.IsEmpty() || bPendingRoomSync)
+	{
+		ScheduleDeferredSync();
+	}
+}
+
+//排期在下一帧消费排队的战报或状态同步请求
+void UCleanSoftTissueMatchSubsystem::ScheduleDeferredSync()
+{
+	if (DeferredSyncTickerHandle.IsValid())
+	{
+		return;
+	}
+	DeferredSyncTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &UCleanSoftTissueMatchSubsystem::HandleDeferredSyncTick),
+		0.0f);
+}
+
+//下一帧消费排队中的战报或状态同步任务
+bool UCleanSoftTissueMatchSubsystem::HandleDeferredSyncTick(float DeltaTime)
+{
+	DeferredSyncTickerHandle.Reset();
+	if (bRequestInFlight || !UserProfile.bLoggedIn)
+	{
+		return false;
+	}
+	if (!PendingFetchReplayBattleId.IsEmpty())
+	{
+		const FString BattleIdToFetch = PendingFetchReplayBattleId;
+		PendingFetchReplayBattleId.Empty();
+		FetchBattleReplay(BattleIdToFetch);
+		return false;
+	}
+	if (!PendingSyncMatchId.IsEmpty())
+	{
+		const FString MatchIdToSync = PendingSyncMatchId;
+		PendingSyncMatchId.Empty();
+		ResumeMatch(MatchIdToSync);
+		return false;
+	}
+	if (bPendingRoomSync)
+	{
+		bPendingRoomSync = false;
+		FetchCurrentRoom();
+		return false;
+	}
+	return false;
+}
+
+//立即或排队向服务端拉取最新对局状态
+void UCleanSoftTissueMatchSubsystem::RequestMatchSync(const FString& MatchId)
+{
+	if (MatchId.IsEmpty() || !UserProfile.bLoggedIn)
+	{
+		return;
+	}
+	if (bRequestInFlight)
+	{
+		PendingSyncMatchId = MatchId;
+		ScheduleDeferredSync();
+		return;
+	}
+	ResumeMatch(MatchId);
+}
+
+//等待房与双人等待阶段的低频轮询兜底
+bool UCleanSoftTissueMatchSubsystem::HandleFallbackPollTick(float DeltaTime)
+{
+	if (!UserProfile.bLoggedIn || bRequestInFlight)
+	{
+		return true;
+	}
+	if (CurrentRoom.bInRoom)
+	{
+		FetchCurrentRoom();
+		return true;
+	}
+	if (CurrentMatch.bHasActiveMatch && CurrentMatch.Mode == TEXT("duo") &&
+		CurrentMatch.Phase != ECleanSoftTissueMatchPhase::Finished &&
+		CurrentMatch.Phase != ECleanSoftTissueMatchPhase::Abandoned &&
+		(CurrentMatch.Phase == ECleanSoftTissueMatchPhase::WaitingOpponent || !IsWebSocketConnected()))
+	{
+		RequestMatchSync(CurrentMatch.MatchId);
+	}
+	return true;
 }
 
 //解析对局与构筑联合JSON
 bool UCleanSoftTissueMatchSubsystem::ParseMatchPayload(const FString& JsonBody, FString& OutError)
 {
+	using namespace CleanSoftTissueMatchSubsystemPrivate;
 	TSharedPtr<FJsonObject> Root;
 	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonBody);
 	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
@@ -729,7 +1419,30 @@ bool UCleanSoftTissueMatchSubsystem::ParseMatchPayload(const FString& JsonBody, 
 	MatchJson->TryGetNumberField(TEXT("version"), ParsedMatch.Version);
 	MatchJson->TryGetStringField(TEXT("last_battle_id"), ParsedMatch.LastBattleId);
 	MatchJson->TryGetStringField(TEXT("outcome"), ParsedMatch.Outcome);
+	MatchJson->TryGetNumberField(TEXT("turn_duration_sec"), ParsedMatch.TurnDurationSec);
+	double TurnEndNum = 0.0;
+	if (MatchJson->TryGetNumberField(TEXT("turn_end_unix_ms"), TurnEndNum))
+	{
+		ParsedMatch.TurnEndUnixMs = static_cast<int64>(TurnEndNum);
+	}
+	double ServerUnixNum = 0.0;
+	if (MatchJson->TryGetNumberField(TEXT("server_unix_ms"), ServerUnixNum))
+	{
+		ParsedMatch.ServerUnixMs = static_cast<int64>(ServerUnixNum);
+	}
+	MatchJson->TryGetStringField(TEXT("opponent_name"), ParsedMatch.OpponentName);
+	MatchJson->TryGetNumberField(TEXT("opponent_lives"), ParsedMatch.OpponentLives);
+	MatchJson->TryGetNumberField(TEXT("opponent_max_lives"), ParsedMatch.OpponentMaxLives);
+	MatchJson->TryGetNumberField(TEXT("opponent_victories"), ParsedMatch.OpponentVictories);
+	MatchJson->TryGetBoolField(TEXT("opponent_ready"), ParsedMatch.bOpponentReady);
+	MatchJson->TryGetStringField(TEXT("opponent_state"), ParsedMatch.OpponentState);
+	MatchJson->TryGetStringField(TEXT("room_code"), ParsedMatch.RoomCode);
 	ParsedMatch.bHasActiveMatch = !ParsedMatch.MatchId.IsEmpty();
+
+	if (ParsedMatch.ServerUnixMs > 0)
+	{
+		LastServerSyncPlatformSeconds = FPlatformTime::Seconds();
+	}
 
 	FCleanSoftTissueBuildModel ParsedBuild;
 	const TSharedPtr<FJsonObject>* BuildJsonPtr = nullptr;

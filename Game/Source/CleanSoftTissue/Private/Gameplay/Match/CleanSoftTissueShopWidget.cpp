@@ -16,7 +16,7 @@
 #include "Gameplay/Match/CleanSoftTissueMatchSubsystem.h"
 #include "GameplayTagContainer.h"
 
-namespace
+namespace CleanSoftTissueShopWidgetPrivate
 {
 	constexpr float DesignWidth = 1920.0f;
 	constexpr float DesignHeight = 1080.0f;
@@ -207,6 +207,8 @@ void UCleanSoftTissueShopWidget::NativeConstruct()
 		if (BtnRoll) BtnRoll->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickRoll);
 		if (BtnEndTurn) BtnEndTurn->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickEndTurn);
 		if (BtnAbandon) BtnAbandon->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickAbandon);
+		if (BtnWaitingRefresh) BtnWaitingRefresh->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickRefreshSync);
+		if (BtnWaitingAbandon) BtnWaitingAbandon->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickAbandon);
 		if (BtnBackLobby) BtnBackLobby->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickBackLobby);
 		if (BtnPlayAgain) BtnPlayAgain->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickPlayAgain);
 		if (BtnSettleBackLobby) BtnSettleBackLobby->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickBackLobby);
@@ -244,6 +246,59 @@ void UCleanSoftTissueShopWidget::NativeConstruct()
 	RefreshFromSubsystem();
 }
 
+//双人模式实时刷新倒计时与等待提示
+void UCleanSoftTissueShopWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	using namespace CleanSoftTissueShopWidgetPrivate;
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
+	if (!MatchSub || !MatchSub->HasActiveMatch())
+	{
+		return;
+	}
+	const FCleanSoftTissueMatchModel& Match = MatchSub->GetCurrentMatch();
+	if (Match.Mode != TEXT("duo"))
+	{
+		return;
+	}
+	const float RemainingSec = MatchSub->GetRemainingTurnSeconds();
+	const int32 CeilSec = (RemainingSec >= 0.0f) ? FMath::CeilToInt(RemainingSec) : 0;
+
+	if (TxtCountdown)
+	{
+		if (Match.Phase == ECleanSoftTissueMatchPhase::Build || Match.Phase == ECleanSoftTissueMatchPhase::WaitingOpponent)
+		{
+			TxtCountdown->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			if (RemainingSec <= 0.0f && Match.TurnEndUnixMs > 0)
+			{
+				TxtCountdown->SetText(FText::FromString(TEXT("宽限锁阵中...")));
+				TxtCountdown->SetColorAndOpacity(FSlateColor(ColSeal));
+			}
+			else
+			{
+				TxtCountdown->SetText(FText::FromString(FString::Printf(TEXT("倒计时 %d 秒"), CeilSec)));
+				TxtCountdown->SetColorAndOpacity(FSlateColor(CeilSec <= 10 ? ColSeal : ColQinglu));
+			}
+		}
+		else
+		{
+			TxtCountdown->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	if (Match.Phase == ECleanSoftTissueMatchPhase::WaitingOpponent && TxtWaitingDetail)
+	{
+		const FString OppName = Match.OpponentName.IsEmpty() ? TEXT("好友对手") : Match.OpponentName;
+		const FString TimerText = (RemainingSec <= 0.0f && Match.TurnEndUnixMs > 0)
+			? TEXT("倒计时已到，宽限3秒内自动推进...")
+			: FString::Printf(TEXT("剩余倒计时 %d 秒（超时+3秒自动锁阵）"), CeilSec);
+		TxtWaitingDetail->SetText(FText::FromString(FString::Printf(
+			TEXT("对手：%s   |   对手道心 %d / %d\n%s"),
+			*OppName, Match.OpponentLives, FMath::Max(1, Match.OpponentMaxLives), *TimerText)));
+	}
+}
+
 //解绑子系统事件
 void UCleanSoftTissueShopWidget::NativeDestruct()
 {
@@ -261,6 +316,7 @@ void UCleanSoftTissueShopWidget::NativeDestruct()
 //构建1920x1080自适应缩放画布与商店布局
 void UCleanSoftTissueShopWidget::BuildWidgetTree()
 {
+	using namespace CleanSoftTissueShopWidgetPrivate;
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	WidgetTree->RootWidget = RootCanvas;
 
@@ -293,13 +349,15 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 
 	//1. 顶部信息栏
 	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, 92.0f), 1, 0.0f, ColRule, 1.5f);
-	AddPanelBg(WidgetTree, Canvas, ColSeal, FVector2D(48.0f, 20.0f), FVector2D(82.0f, 52.0f), 2, 6.0f);
-	AddLabel(WidgetTree, Canvas, TEXT("爬塔"), 20, ColSheet, FVector2D(48.0f, 30.0f), FVector2D(82.0f, 32.0f), 3, ETextJustify::Center);
+	ImgModeBadgeBg = AddPanelBg(WidgetTree, Canvas, ColSeal, FVector2D(48.0f, 20.0f), FVector2D(82.0f, 52.0f), 2, 6.0f);
+	TxtModeBadge = AddLabel(WidgetTree, Canvas, TEXT("爬塔"), 20, ColSheet, FVector2D(48.0f, 30.0f), FVector2D(82.0f, 32.0f), 3, ETextJustify::Center);
 
-	TxtTurnTier = AddLabel(WidgetTree, Canvas, TEXT("第 1 回合  |  商店 1 阶"), 24, ColInk, FVector2D(150.0f, 28.0f), FVector2D(360.0f, 38.0f), 3);
-	TxtLives = AddLabel(WidgetTree, Canvas, TEXT("道心 5 / 5"), 22, ColSeal, FVector2D(530.0f, 29.0f), FVector2D(200.0f, 36.0f), 3);
-	TxtVictories = AddLabel(WidgetTree, Canvas, TEXT("胜场 0 / 10"), 22, ColQinglu, FVector2D(750.0f, 29.0f), FVector2D(220.0f, 36.0f), 3);
-	TxtGold = AddLabel(WidgetTree, Canvas, TEXT("灵石 10  |  免费刷新 1"), 22, ColGoldText, FVector2D(990.0f, 29.0f), FVector2D(440.0f, 36.0f), 3);
+	TxtTurnTier = AddLabel(WidgetTree, Canvas, TEXT("第 1 回合  |  商店 1 阶"), 24, ColInk, FVector2D(150.0f, 28.0f), FVector2D(340.0f, 38.0f), 3);
+	TxtLives = AddLabel(WidgetTree, Canvas, TEXT("道心 5 / 5"), 22, ColSeal, FVector2D(506.0f, 29.0f), FVector2D(180.0f, 36.0f), 3);
+	TxtVictories = AddLabel(WidgetTree, Canvas, TEXT("胜场 0 / 10"), 22, ColQinglu, FVector2D(700.0f, 29.0f), FVector2D(250.0f, 36.0f), 3);
+	TxtGold = AddLabel(WidgetTree, Canvas, TEXT("灵石 10  |  免费刷新 1"), 22, ColGoldText, FVector2D(964.0f, 29.0f), FVector2D(360.0f, 36.0f), 3);
+	TxtCountdown = AddLabel(WidgetTree, Canvas, TEXT("倒计时 60 秒"), 22, ColSeal, FVector2D(1338.0f, 29.0f), FVector2D(196.0f, 36.0f), 3, ETextJustify::Right);
+	TxtCountdown->SetVisibility(ESlateVisibility::Collapsed);
 
 	UTextBlock* DummyTxt = nullptr;
 	BtnAbandon = AddButtonWithText(WidgetTree, Canvas, TEXT("放弃本局"), 16, ColSheet, ColSealSoft, ColSeal,
@@ -433,6 +491,27 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 	BtnEndTurn = AddButtonWithText(WidgetTree, Canvas, TEXT("锁定阵容 · 开战"), 24, ColSeal, ColSealHover, ColSheet,
 		FVector2D(RightX + RightW - 424.0f, 936.0f), FVector2D(400.0f, 74.0f), 4, DummyTxt);
 
+	//3d. 双人模式等待对手同步遮罩（仅WaitingOpponent显示）
+	UCanvasPanel* WaitOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+	Place(Canvas, WaitOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 45);
+	PanelWaitingOverlay = WaitOverlay;
+	AddPanelBg(WidgetTree, WaitOverlay, ColScrim, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+
+	const float WaitX = (DesignWidth - 760.0f) * 0.5f;
+	const float WaitY = (DesignHeight - 360.0f) * 0.5f;
+	AddPanelBg(WidgetTree, WaitOverlay, ColSheet, FVector2D(WaitX, WaitY), FVector2D(760.0f, 360.0f), 2, 12.0f, ColQinglu, 3.0f);
+	AddPanelBg(WidgetTree, WaitOverlay, ColQinglu, FVector2D(WaitX + 310.0f, WaitY + 32.0f), FVector2D(140.0f, 44.0f), 3, 6.0f);
+	AddLabel(WidgetTree, WaitOverlay, TEXT("等待同步"), 20, ColSheet, FVector2D(WaitX + 310.0f, WaitY + 40.0f), FVector2D(140.0f, 30.0f), 4, ETextJustify::Center);
+	TxtWaitingTitle = AddLabel(WidgetTree, WaitOverlay, TEXT("已锁定阵容，等待对手确认..."), 28, ColInk,
+		FVector2D(WaitX + 40.0f, WaitY + 102.0f), FVector2D(680.0f, 42.0f), 3, ETextJustify::Center);
+	TxtWaitingDetail = AddLabel(WidgetTree, WaitOverlay, TEXT("双方锁阵或倒计时结束后自动同步播放战报"), 18, ColInkMid,
+		FVector2D(WaitX + 40.0f, WaitY + 162.0f), FVector2D(680.0f, 76.0f), 3, ETextJustify::Center, true);
+	BtnWaitingRefresh = AddButtonWithText(WidgetTree, WaitOverlay, TEXT("刷新同步"), 18, ColQinglu, ColQingluHover, ColSheet,
+		FVector2D(WaitX + 140.0f, WaitY + 262.0f), FVector2D(210.0f, 56.0f), 4, DummyTxt);
+	BtnWaitingAbandon = AddButtonWithText(WidgetTree, WaitOverlay, TEXT("认输退出"), 18, ColSheet, ColSealSoft, ColSeal,
+		FVector2D(WaitX + 410.0f, WaitY + 262.0f), FVector2D(210.0f, 56.0f), 4, DummyTxt, ColSeal, 1.5f);
+	WaitOverlay->SetVisibility(ESlateVisibility::Collapsed);
+
 	//4. 终局结算遮罩（仅Finished/Abandoned显示）
 	UCanvasPanel* SettleOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	Place(Canvas, SettleOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 50);
@@ -468,6 +547,18 @@ void UCleanSoftTissueShopWidget::RefreshFromSubsystem()
 //按最新状态刷新顶栏，阵容，对手与商店货架
 void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& Match, const FCleanSoftTissueBuildModel& Build)
 {
+	using namespace CleanSoftTissueShopWidgetPrivate;
+	const bool bIsDuoMatch = (Match.Mode == TEXT("duo"));
+	const bool bIsRandomMatch = (Match.Mode == TEXT("match"));
+	if (ImgModeBadgeBg)
+	{
+		const FLinearColor BadgeCol = bIsDuoMatch ? ColGoldBorder : (bIsRandomMatch ? ColQinglu : ColSeal);
+		ImgModeBadgeBg->SetBrush(MakeBoxBrush(BadgeCol, 6.0f));
+	}
+	if (TxtModeBadge)
+	{
+		TxtModeBadge->SetText(FText::FromString(bIsDuoMatch ? TEXT("双人") : (bIsRandomMatch ? TEXT("匹配") : TEXT("爬塔"))));
+	}
 	if (TxtTurnTier)
 	{
 		TxtTurnTier->SetText(FText::FromString(FString::Printf(TEXT("第 %d 回合  |  商店 %d 阶"), Match.CurrentTurn, Build.ShopTier)));
@@ -478,11 +569,23 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	}
 	if (TxtVictories)
 	{
-		TxtVictories->SetText(FText::FromString(FString::Printf(TEXT("胜场 %d / %d"), Match.Victories, Match.TargetVictories)));
+		if (bIsDuoMatch)
+		{
+			TxtVictories->SetText(FText::FromString(FString::Printf(TEXT("对手心 %d/%d | 胜 %d"),
+				Match.OpponentLives, FMath::Max(1, Match.OpponentMaxLives), Match.Victories)));
+		}
+		else
+		{
+			TxtVictories->SetText(FText::FromString(FString::Printf(TEXT("胜场 %d / %d"), Match.Victories, Match.TargetVictories)));
+		}
 	}
 	if (TxtGold)
 	{
 		TxtGold->SetText(FText::FromString(FString::Printf(TEXT("灵石 %d  |  免费刷新 %d"), Build.Gold, Build.FreeRolls)));
+	}
+	if (TxtCountdown && !bIsDuoMatch)
+	{
+		TxtCountdown->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
 	//主角面板
@@ -581,20 +684,53 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	if (Build.NextOpponent.bValid)
 	{
 		ApplyItemIcon(ImgOppIcon, Build.NextOpponent.IconPath, TEXT("ui_ico_battle"));
-		if (TxtOppTitle)
+		if (bIsDuoMatch)
 		{
-			const FString BossTag = Build.NextOpponent.bIsBoss ? TEXT("[妖王关] ") : TEXT("[关卡] ");
-			TxtOppTitle->SetText(FText::FromString(FString::Printf(TEXT("第 %d 关强敌：%s%s"),
-				Match.CurrentTurn, *BossTag, *Build.NextOpponent.DisplayName)));
+			if (TxtOppTitle)
+			{
+				const FString RoomSuffix = Match.RoomCode.IsEmpty() ? FString() : FString::Printf(TEXT("  [房码 %s]"), *Match.RoomCode);
+				TxtOppTitle->SetText(FText::FromString(FString::Printf(TEXT("双人1v1对手：%s%s"),
+					*Build.NextOpponent.DisplayName, *RoomSuffix)));
+			}
+			if (TxtOppStats)
+			{
+				TxtOppStats->SetText(FText::FromString(FString::Printf(
+					TEXT("%s\n状态：%s"),
+					*Build.NextOpponent.PetName, *Build.NextOpponent.ActiveTrickName)));
+			}
 		}
-		if (TxtOppStats)
+		else if (Build.NextOpponent.bIsGhost)
 		{
-			const FString PetStr = Build.NextOpponent.PetName.IsEmpty() ? TEXT("无") : Build.NextOpponent.PetName;
-			const FString TrickStr = Build.NextOpponent.ActiveTrickName.IsEmpty() ? TEXT("普攻") : Build.NextOpponent.ActiveTrickName;
-			TxtOppStats->SetText(FText::FromString(FString::Printf(
-				TEXT("攻 %.0f  |  防 %.0f  |  血 %.0f  |  速 %.0f\n敌宠：%s  |  绝技：%s  |  秘术 %d 门"),
-				Build.NextOpponent.Attack, Build.NextOpponent.Defense, Build.NextOpponent.MaxHP, Build.NextOpponent.Speed,
-				*PetStr, *TrickStr, Build.NextOpponent.OccultismCount)));
+			if (TxtOppTitle)
+			{
+				const FString SourceStr = Build.NextOpponent.SourceLabel.IsEmpty() ? TEXT("幽灵池") : Build.NextOpponent.SourceLabel;
+				TxtOppTitle->SetText(FText::FromString(FString::Printf(TEXT("第 %d 回合随机匹配：[%s] %s"),
+					Match.CurrentTurn, *SourceStr, *Build.NextOpponent.DisplayName)));
+			}
+			if (TxtOppStats)
+			{
+				TxtOppStats->SetText(FText::FromString(FString::Printf(
+					TEXT("匹配策略：%s   |   %s\n锁阵开战后即时抽取同回合接近胜场真人镜像，并将你的本回合阵容沉淀入池"),
+					*Build.NextOpponent.PetName, *Build.NextOpponent.ActiveTrickName)));
+			}
+		}
+		else
+		{
+			if (TxtOppTitle)
+			{
+				const FString BossTag = Build.NextOpponent.bIsBoss ? TEXT("[妖王关] ") : TEXT("[关卡] ");
+				TxtOppTitle->SetText(FText::FromString(FString::Printf(TEXT("第 %d 关强敌：%s%s"),
+					Match.CurrentTurn, *BossTag, *Build.NextOpponent.DisplayName)));
+			}
+			if (TxtOppStats)
+			{
+				const FString PetStr = Build.NextOpponent.PetName.IsEmpty() ? TEXT("无") : Build.NextOpponent.PetName;
+				const FString TrickStr = Build.NextOpponent.ActiveTrickName.IsEmpty() ? TEXT("普攻") : Build.NextOpponent.ActiveTrickName;
+				TxtOppStats->SetText(FText::FromString(FString::Printf(
+					TEXT("攻 %.0f  |  防 %.0f  |  血 %.0f  |  速 %.0f\n敌宠：%s  |  绝技：%s  |  秘术 %d 门"),
+					Build.NextOpponent.Attack, Build.NextOpponent.Defense, Build.NextOpponent.MaxHP, Build.NextOpponent.Speed,
+					*PetStr, *TrickStr, Build.NextOpponent.OccultismCount)));
+			}
 		}
 	}
 
@@ -716,6 +852,23 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	}
 	if (BtnEndTurn) BtnEndTurn->SetIsEnabled(Match.Phase == ECleanSoftTissueMatchPhase::Build);
 
+	//双人模式等待同步遮罩
+	const bool bShowWaiting = (Match.Phase == ECleanSoftTissueMatchPhase::WaitingOpponent);
+	if (PanelWaitingOverlay)
+	{
+		PanelWaitingOverlay->SetVisibility(bShowWaiting ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (bShowWaiting)
+	{
+		if (TxtWaitingTitle)
+		{
+			const bool bWaitingWatch = (Match.OpponentState == TEXT("watch"));
+			TxtWaitingTitle->SetText(FText::FromString(bWaitingWatch
+				? TEXT("已结束观战，等待对手进入下一回合...")
+				: TEXT("已锁定阵容，等待对手确认开战...")));
+		}
+	}
+
 	//终局结算弹窗
 	const bool bShowSettlement = (Match.Phase == ECleanSoftTissueMatchPhase::Finished || Match.Phase == ECleanSoftTissueMatchPhase::Abandoned);
 	if (PanelSettlement)
@@ -724,27 +877,39 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	}
 	if (bShowSettlement)
 	{
+		const FString ModeTitle = bIsDuoMatch ? TEXT("双人1v1对战") : (bIsRandomMatch ? TEXT("随机匹配") : TEXT("单机爬塔"));
 		if (Match.Outcome == TEXT("victory"))
 		{
-			if (TxtSettleBadge) TxtSettleBadge->SetText(FText::FromString(TEXT("十胜通关")));
-			if (TxtSettleTitle) TxtSettleTitle->SetText(FText::FromString(TEXT("登顶青云 · 单机爬塔大捷！")));
+			if (TxtSettleBadge) TxtSettleBadge->SetText(FText::FromString(bIsDuoMatch ? TEXT("对决胜出") : TEXT("十胜通关")));
+			if (TxtSettleTitle) TxtSettleTitle->SetText(FText::FromString(FString::Printf(TEXT("登顶青云 · %s大捷！"), *ModeTitle)));
 		}
 		else if (Match.Outcome == TEXT("abandoned"))
 		{
 			if (TxtSettleBadge) TxtSettleBadge->SetText(FText::FromString(TEXT("归隐收剑")));
-			if (TxtSettleTitle) TxtSettleTitle->SetText(FText::FromString(TEXT("已中途结束本局单机爬塔")));
+			if (TxtSettleTitle) TxtSettleTitle->SetText(FText::FromString(FString::Printf(TEXT("已中途结束本局%s"), *ModeTitle)));
 		}
 		else
 		{
 			if (TxtSettleBadge) TxtSettleBadge->SetText(FText::FromString(TEXT("道心耗尽")));
-			if (TxtSettleTitle) TxtSettleTitle->SetText(FText::FromString(TEXT("止步山门 · 整顿阵容再战！")));
+			if (TxtSettleTitle) TxtSettleTitle->SetText(FText::FromString(FString::Printf(TEXT("止步山门 · %s整顿再战！"), *ModeTitle)));
 		}
 		if (TxtSettleDetail)
 		{
-			TxtSettleDetail->SetText(FText::FromString(FString::Printf(
-				TEXT("最终胜场：%d / %d   |   剩余道心：%d / %d\n历战回合：%d   |   败场：%d   |   服丹：%d 枚"),
-				Match.Victories, Match.TargetVictories, Match.Lives, Match.MaxLives,
-				Match.CurrentTurn, Match.Losses, Build.PillsConsumed)));
+			if (bIsDuoMatch)
+			{
+				TxtSettleDetail->SetText(FText::FromString(FString::Printf(
+					TEXT("对手：%s   |   我方剩余道心 %d/%d   |   对手剩余道心 %d/%d\n历战回合：%d   |   胜 %d 负 %d   |   服丹：%d 枚"),
+					Match.OpponentName.IsEmpty() ? TEXT("好友对手") : *Match.OpponentName,
+					Match.Lives, Match.MaxLives, Match.OpponentLives, FMath::Max(1, Match.OpponentMaxLives),
+					Match.CurrentTurn, Match.Victories, Match.Losses, Build.PillsConsumed)));
+			}
+			else
+			{
+				TxtSettleDetail->SetText(FText::FromString(FString::Printf(
+					TEXT("最终胜场：%d / %d   |   剩余道心：%d / %d\n历战回合：%d   |   败场：%d   |   服丹：%d 枚"),
+					Match.Victories, Match.TargetVictories, Match.Lives, Match.MaxLives,
+					Match.CurrentTurn, Match.Losses, Build.PillsConsumed)));
+			}
 		}
 	}
 }
@@ -752,6 +917,7 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 //更新底部状态提示
 void UCleanSoftTissueShopWidget::SetToast(const FString& Message, bool bIsError)
 {
+	using namespace CleanSoftTissueShopWidgetPrivate;
 	if (!TxtToast)
 	{
 		return;
@@ -812,6 +978,15 @@ void UCleanSoftTissueShopWidget::OnClickAbandon()
 	}
 }
 
+void UCleanSoftTissueShopWidget::OnClickRefreshSync()
+{
+	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
+	{
+		SetToast(TEXT("正在向服务端刷新同步最新对局状态..."));
+		MatchSub->RefreshCurrentMatch();
+	}
+}
+
 void UCleanSoftTissueShopWidget::OnClickBackLobby()
 {
 	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
@@ -833,9 +1008,19 @@ void UCleanSoftTissueShopWidget::OnClickPlayAgain()
 {
 	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
 	{
+		const FString ModeToStart = MatchSub->GetCurrentMatch().Mode.IsEmpty() ? TEXT("solo") : MatchSub->GetCurrentMatch().Mode;
 		MatchSub->ClearLocalMatchState();
-		SetToast(TEXT("正在开启新一局单机爬塔..."));
-		MatchSub->StartMatch(TEXT("solo"));
+		if (ModeToStart == TEXT("duo"))
+		{
+			if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
+			{
+				FString Err;
+				ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false), Err);
+			}
+			return;
+		}
+		SetToast(ModeToStart == TEXT("match") ? TEXT("正在开启新一局随机匹配...") : TEXT("正在开启新一局单机爬塔..."));
+		MatchSub->StartMatch(ModeToStart);
 	}
 }
 

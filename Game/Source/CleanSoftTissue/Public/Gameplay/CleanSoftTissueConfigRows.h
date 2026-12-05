@@ -133,6 +133,7 @@ struct CLEANSOFTTISSUE_API FPetConfigRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pet|Battle") FGameplayTag ActiveTrickTag; //主动招式标签（DT_Trick行键）
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pet|Battle") int32 ActionIntervalRounds = 1; //出手间隔回合数
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pet|Battle") TArray<FGameplayTag> OccultismTags; //协作秘术标签列表
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pet|Battle") int32 ActiveSkillID = 0; //对应灵宠主动技能数值ID
 	//战斗装配
 
 	//表现

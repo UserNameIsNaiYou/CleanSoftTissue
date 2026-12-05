@@ -1,6 +1,8 @@
 package battle
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"sort"
@@ -8,6 +10,12 @@ import (
 	"time"
 
 	"cleansofttissue/server/internal/config"
+)
+
+const (
+	MaxUnitsPerTeam    = 4
+	MaxSkillsPerUnit   = 16
+	MaxAttributeAbsVal = 1e9
 )
 
 // sim表示一次权威战斗演算的全部运行时状态
@@ -80,6 +88,9 @@ func newSim(cfg *config.Config, req *Request) (*sim, error) {
 		if !ok || len(inputs) == 0 {
 			return nil, fmt.Errorf("team %s is missing or empty", team)
 		}
+		if len(inputs) > MaxUnitsPerTeam {
+			return nil, fmt.Errorf("team %s exceeds max unit count (%d)", team, MaxUnitsPerTeam)
+		}
 		sorted := make([]UnitInput, len(inputs))
 		copy(sorted, inputs)
 		sort.SliceStable(sorted, func(left int, right int) bool {
@@ -115,6 +126,12 @@ func newSim(cfg *config.Config, req *Request) (*sim, error) {
 func (s *sim) createUnit(team Team, input UnitInput) (*unit, error) {
 	if input.UnitTag == "" {
 		return nil, fmt.Errorf("team %s has a unit with empty tag", team)
+	}
+	if len(input.SkillTags) > MaxSkillsPerUnit {
+		return nil, fmt.Errorf("unit %s exceeds max skill count (%d)", input.UnitTag, MaxSkillsPerUnit)
+	}
+	if err := validateAttributeInput(input.Attributes); err != nil {
+		return nil, fmt.Errorf("unit %s invalid attributes: %w", input.UnitTag, err)
 	}
 	if _, exists := s.unitByTag[input.UnitTag]; exists {
 		return nil, fmt.Errorf("duplicate unit tag %s", input.UnitTag)
@@ -665,8 +682,32 @@ func (s *sim) buildSides(snapshots map[string]*UnitSnapshot) Sides {
 	return sides
 }
 
-// makeBattleID生成唯一战报编号
+// validateAttributeInput校验面板属性无NaN/Inf与越界极端值
+func validateAttributeInput(attr *AttributeInput) error {
+	if attr == nil {
+		return nil
+	}
+	values := []float64{
+		attr.Attack, attr.Defense, attr.MaxHP, attr.Speed, attr.MaxEnergy,
+		attr.Crit, attr.Combo, attr.Dodge, attr.Counter, attr.Stun, attr.LifeSteal,
+		attr.AntiCrit, attr.AntiCombo, attr.AntiDodge, attr.AntiCounter, attr.AntiStun, attr.AntiLifeSteal,
+		attr.CritDamageBonus, attr.CritDamageReduction, attr.FinalBonus, attr.FinalReduction,
+		attr.PetDamageBonus, attr.PetDamageReduction, attr.HealBonus,
+	}
+	for _, v := range values {
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) > MaxAttributeAbsVal {
+			return fmt.Errorf("attribute out of allowed range")
+		}
+	}
+	return nil
+}
+
+// makeBattleID生成不可预测的唯一战报编号
 func makeBattleID() string {
+	randomBytes := make([]byte, 12)
+	if _, err := rand.Read(randomBytes); err == nil {
+		return fmt.Sprintf("btl_%d_%s", time.Now().UnixMilli(), hex.EncodeToString(randomBytes))
+	}
 	index := atomic.AddUint64(&battleCounter, 1)
 	return fmt.Sprintf("btl_%d_%04d", time.Now().UnixMilli(), index%10000)
 }

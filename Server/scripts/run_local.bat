@@ -13,7 +13,7 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr "127.0.0.1:18080" ^| findstr 
 )
 
 pushd "%SERVER_DIR%"
-echo [INFO] Starting CleanSoftTissue M2 Go server on 127.0.0.1:18080...
+echo [INFO] Starting CleanSoftTissue M4 Go server (HTTP + WebSocket) on 127.0.0.1:18080...
 go run ./cmd/server -addr 127.0.0.1:18080 -csv "%REPO_ROOT%\Game\Config\Csv" -db "%SERVER_DIR%\data\cleansofttissue.db"
 set "EXIT_CODE=%ERRORLEVEL%"
 popd

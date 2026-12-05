@@ -7,6 +7,7 @@
 
 class ACameraActor;
 class ACleanSoftTissueUnit;
+class APlayerController;
 
 //默认展示玩法：负责在主场景生成通用2D单位，绑定正交展示相机并驱动Spine动作验证
 UCLASS(Blueprintable, BlueprintType)
@@ -43,6 +44,7 @@ private:
 	//舞台搭建
 	void SpawnStageCamera(); //生成2D正交舞台相机
 	bool TryBindStageCamera(); //将本地PlayerController视角绑定到舞台相机
+	void RestoreStageCamera(); //退出默认玩法时归还原视角目标与自动相机开关
 	void SpawnShowcaseUnit(); //生成展示角色并按Spine标签应用骨骼与默认待机动画
 	//舞台搭建
 
@@ -58,6 +60,10 @@ private:
 	//运行时状态
 	UPROPERTY(Transient) TObjectPtr<ACleanSoftTissueUnit> ShowcaseUnit = nullptr; //当前展示角色
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> StageCamera = nullptr; //当前舞台正交相机
+	TWeakObjectPtr<APlayerController> BoundPlayerController = nullptr; //已接管视角的本地玩家控制器
+	TWeakObjectPtr<AActor> PreviousViewTarget = nullptr; //接管前的原始视角目标
+	bool bPreviousAutoManageCamera = true; //接管前的自动相机管理开关
+	bool bSavedCameraState = false; //是否已保存原始相机状态
 	bool bCameraBound = false; //是否已把PlayerController视角锁定到舞台相机
 	bool bGMCommandsRegistered = false; //是否已注册本玩法GM命令
 	//运行时状态

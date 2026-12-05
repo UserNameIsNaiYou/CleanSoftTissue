@@ -101,12 +101,14 @@ type OwnedItemView struct {
 	BonusMaxHP   float64 `json:"bonus_max_hp,omitempty"`
 }
 
-//OpponentPreviewView表示下回合单机对手情报预览
+//OpponentPreviewView表示下回合对手情报预览
 type OpponentPreviewView struct {
 	DisplayName     string  `json:"display_name"`
 	CharacterTag    string  `json:"character_tag"`
 	IconPath        string  `json:"icon_path"`
 	IsBoss          bool    `json:"is_boss"`
+	IsGhost         bool    `json:"is_ghost"`
+	SourceLabel     string  `json:"source_label"`
 	Attack          float64 `json:"attack"`
 	Defense         float64 `json:"defense"`
 	MaxHP           float64 `json:"max_hp"`
@@ -492,13 +494,25 @@ func (e *Engine) BuildView(state *BuildState, heroDisplayName string, opponent *
 	return view
 }
 
-//ToBattleTeamUnits把玩家当前构筑组装为battle.Simulate所需的参战单位列表
+//ToBattleTeamUnits把玩家当前构筑组装为我方参战单位列表
 func (e *Engine) ToBattleTeamUnits(state *BuildState, displayName string) []battle.UnitInput {
+	return e.ToBattleTeamUnitsForSide(state, displayName, battle.TeamMyself)
+}
+
+//ToBattleTeamUnitsForSide把指定构筑按阵营组装为battle.Simulate所需的参战单位列表
+func (e *Engine) ToBattleTeamUnitsForSide(state *BuildState, displayName string, team battle.Team) []battle.UnitInput {
 	heroRow := e.heroRow(state.HeroTag)
 	effAttrs, _, _, _ := e.computeHeroAttributes(state)
 	heroName := displayName
 	if heroName == "" && heroRow != nil {
 		heroName = heroRow.DisplayName
+	}
+
+	charUnitTag := battle.TagUnitMyselfChar
+	petUnitTag := battle.TagUnitMyselfPet
+	if team == battle.TeamEnemy {
+		charUnitTag = battle.TagUnitEnemyChar
+		petUnitTag = battle.TagUnitEnemyPet
 	}
 
 	spineTag := "Unit.Spine.Character.Friendly"
@@ -533,7 +547,7 @@ func (e *Engine) ToBattleTeamUnits(state *BuildState, displayName string) []batt
 	skillTags = append(skillTags, battle.TagCounterDefault, battle.TagDeathDefault)
 
 	heroUnit := battle.UnitInput{
-		UnitTag:       battle.TagUnitMyselfChar,
+		UnitTag:       charUnitTag,
 		DisplayName:   heroName,
 		SpineTag:      spineTag,
 		VisualScale:   visualScale,
@@ -554,7 +568,7 @@ func (e *Engine) ToBattleTeamUnits(state *BuildState, displayName string) []batt
 				petScale = 1
 			}
 			petUnit := battle.UnitInput{
-				UnitTag:     battle.TagUnitMyselfPet,
+				UnitTag:     petUnitTag,
 				DisplayName: petRow.DisplayName,
 				SpineTag:    petRow.SpineTag,
 				VisualScale: petScale,
@@ -571,6 +585,25 @@ func (e *Engine) ToBattleTeamUnits(state *BuildState, displayName string) []batt
 		}
 	}
 	return units
+}
+
+//ComputePowerScore计算当前构筑的综合战力分，用于幽灵快照归档与观察
+func (e *Engine) ComputePowerScore(state *BuildState) int {
+	if state == nil {
+		return 0
+	}
+	effAttrs, _, _, _ := e.computeHeroAttributes(state)
+	score := effAttrs[config.StatAttack]*1.2 + effAttrs[config.StatDefense]*1.6 + effAttrs[config.StatMaxHP]*0.15 + effAttrs[config.StatSpeed]*2.0
+	if state.Pet != nil {
+		score += float64(state.Pet.Star) * 350.0
+	}
+	if state.ActiveTrick != nil {
+		score += float64(state.ActiveTrick.Star) * 400.0
+	}
+	for _, occ := range state.Occultisms {
+		score += float64(occ.Star) * 280.0
+	}
+	return int(math.Round(score))
 }
 
 //computeHeroAttributes汇总主角基础属性，丹药永久加成与星级灵宠三维加成

@@ -21,6 +21,7 @@ protected:
 	//生命周期
 	virtual TSharedRef<SWidget> RebuildWidget() override; //按宋院宣卷视觉规范构建商店与阵容控件树
 	virtual void NativeConstruct() override; //绑定子系统事件与按钮回调并刷新界面
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override; //双人模式实时刷新倒计时与等待提示
 	virtual void NativeDestruct() override; //解绑子系统事件
 	//生命周期
 
@@ -67,6 +68,7 @@ private:
 	UFUNCTION() void OnClickRoll(); //刷新商店
 	UFUNCTION() void OnClickEndTurn(); //锁定阵容并开战
 	UFUNCTION() void OnClickAbandon(); //放弃本局
+	UFUNCTION() void OnClickRefreshSync(); //手动刷新对局同步状态
 	UFUNCTION() void OnClickBackLobby(); //返回大厅
 	UFUNCTION() void OnClickPlayAgain(); //结算后再开一局单机爬塔
 	UFUNCTION() void OnClickSellPet(); //卖出灵宠
@@ -98,10 +100,13 @@ private:
 	//子系统回调
 
 	//顶栏控件
+	UPROPERTY() TObjectPtr<UImage> ImgModeBadgeBg = nullptr; //玩法印章底板
+	UPROPERTY() TObjectPtr<UTextBlock> TxtModeBadge = nullptr; //玩法印章文字
 	UPROPERTY() TObjectPtr<UTextBlock> TxtTurnTier = nullptr; //回合与商店等级
 	UPROPERTY() TObjectPtr<UTextBlock> TxtLives = nullptr; //剩余心数
 	UPROPERTY() TObjectPtr<UTextBlock> TxtVictories = nullptr; //胜场进度
 	UPROPERTY() TObjectPtr<UTextBlock> TxtGold = nullptr; //当前金币与免费刷新
+	UPROPERTY() TObjectPtr<UTextBlock> TxtCountdown = nullptr; //双人模式实时倒计时
 	UPROPERTY() TObjectPtr<UButton> BtnAbandon = nullptr; //放弃本局按钮
 	UPROPERTY() TObjectPtr<UButton> BtnBackLobby = nullptr; //返回大厅按钮
 	//顶栏控件
@@ -136,6 +141,11 @@ private:
 	//对手与商店控件
 
 	//终局结算遮罩
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelWaitingOverlay = nullptr; //双人模式等待对手同步遮罩
+	UPROPERTY() TObjectPtr<UTextBlock> TxtWaitingTitle = nullptr; //等待遮罩标题
+	UPROPERTY() TObjectPtr<UTextBlock> TxtWaitingDetail = nullptr; //等待遮罩明细与倒计时
+	UPROPERTY() TObjectPtr<UButton> BtnWaitingRefresh = nullptr; //手动刷新同步按钮
+	UPROPERTY() TObjectPtr<UButton> BtnWaitingAbandon = nullptr; //等待中认输退出按钮
 	UPROPERTY() TObjectPtr<UPanelWidget> PanelSettlement = nullptr; //终局结算层
 	UPROPERTY() TObjectPtr<UTextBlock> TxtSettleBadge = nullptr; //印章文字
 	UPROPERTY() TObjectPtr<UTextBlock> TxtSettleTitle = nullptr; //结算大标题

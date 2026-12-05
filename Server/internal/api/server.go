@@ -7,6 +7,8 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"cleansofttissue/server/internal/auth"
 	"cleansofttissue/server/internal/battle"
@@ -14,27 +16,44 @@ import (
 	"cleansofttissue/server/internal/match"
 	"cleansofttissue/server/internal/shop"
 	"cleansofttissue/server/internal/store"
+	"cleansofttissue/server/internal/ws"
 )
 
-const maxRequestBytes = 1 << 20
+const (
+	maxRequestBytes        = 1 << 20
+	maxSimulateRequestBytes = 256 * 1024
+	maxRequestIDLen        = 128
+	maxConcurrentSimulates = 4
+	roomJoinMaxAttempts    = 10
+	roomJoinWindow         = 60 * time.Second
+)
 
-//Server封装全部HTTP业务路由，JWT鉴权与请求幂等处理
+//Server封装全部HTTP业务路由，JWT鉴权，WebSocket长连接与请求幂等处理
 type Server struct {
-	cfg          *config.Config
-	store        *store.Store
-	authService  *auth.Service
-	matchService *match.Service
-	mux          *http.ServeMux
+	cfg                 *config.Config
+	store               *store.Store
+	authService         *auth.Service
+	matchService        *match.Service
+	wsHub               *ws.Hub
+	mux                 *http.ServeMux
+	enableDebugSimulate bool
+	simSem              chan struct{}
+	joinRateMu          sync.Mutex
+	joinAttempts        map[string][]time.Time
 }
 
-//NewServer装配全部REST端点并返回HTTP处理器
-func NewServer(cfg *config.Config, dataStore *store.Store, authService *auth.Service, matchService *match.Service) *Server {
+//NewServer装配全部REST端点与WebSocket入口并返回HTTP处理器
+func NewServer(cfg *config.Config, dataStore *store.Store, authService *auth.Service, matchService *match.Service, wsHub *ws.Hub, enableDebugSimulate bool) *Server {
 	s := &Server{
-		cfg:          cfg,
-		store:        dataStore,
-		authService:  authService,
-		matchService: matchService,
-		mux:          http.NewServeMux(),
+		cfg:                 cfg,
+		store:               dataStore,
+		authService:         authService,
+		matchService:        matchService,
+		wsHub:               wsHub,
+		mux:                 http.NewServeMux(),
+		enableDebugSimulate: enableDebugSimulate,
+		simSem:              make(chan struct{}, maxConcurrentSimulates),
+		joinAttempts:        map[string][]time.Time{},
 	}
 	s.registerRoutes()
 	return s
@@ -45,14 +64,24 @@ func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	s.mux.ServeHTTP(writer, request)
 }
 
-//registerRoutes注册全部M0至M2 HTTP端点
+//registerRoutes注册全部M0至M4 HTTP与WebSocket端点
 func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/health", s.handleHealth)
-	s.mux.HandleFunc("/api/debug/simulate", s.handleSimulate)
+	s.mux.HandleFunc("/ws", s.handleWebSocket)
+	if s.enableDebugSimulate {
+		s.mux.HandleFunc("/api/debug/simulate", s.handleSimulate)
+	}
 
 	s.mux.HandleFunc("/api/auth/guest", s.handleGuestLogin)
 	s.mux.HandleFunc("/api/auth/steam", s.handleSteamStub)
 	s.mux.HandleFunc("/api/user/profile", s.withAuth(s.handleUpdateProfile))
+	s.mux.HandleFunc("/api/user/stats", s.withAuth(s.handleUserStats))
+
+	s.mux.HandleFunc("/api/room/create", s.withAuth(s.handleRoomCreate))
+	s.mux.HandleFunc("/api/room/join", s.withAuth(s.handleRoomJoin))
+	s.mux.HandleFunc("/api/room/start", s.withAuth(s.handleRoomStart))
+	s.mux.HandleFunc("/api/room/leave", s.withAuth(s.handleRoomLeave))
+	s.mux.HandleFunc("/api/room/current", s.withAuth(s.handleRoomCurrent))
 
 	s.mux.HandleFunc("/api/match/start", s.withAuth(s.handleMatchStart))
 	s.mux.HandleFunc("/api/match/watch_done", s.withAuth(s.handleWatchDone))
@@ -112,14 +141,22 @@ func (s *Server) handleHealth(writer http.ResponseWriter, request *http.Request)
 	})
 }
 
-//handleSimulate按演武测试请求执行一次权威战斗演算并返回战报剧本
+//handleSimulate按演武测试请求执行一次权威战斗演算并返回战报剧本（仅限开发开启且受并发与输入上限保护）
 func (s *Server) handleSimulate(writer http.ResponseWriter, request *http.Request) {
 	if request.Method != http.MethodPost {
 		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 		return
 	}
+	select {
+	case s.simSem <- struct{}{}:
+		defer func() { <-s.simSem }()
+	default:
+		writeJSON(writer, http.StatusTooManyRequests, map[string]string{"error": "simulate concurrency limit reached"})
+		return
+	}
+
 	simulateRequest := &battle.Request{}
-	if !decodeJSONBody(writer, request, simulateRequest) {
+	if !decodeJSONBodyWithLimit(writer, request, simulateRequest, maxSimulateRequestBytes) {
 		return
 	}
 	packet, err := battle.Simulate(s.cfg, simulateRequest)
@@ -366,7 +403,7 @@ func (s *Server) handleGetBattle(writer http.ResponseWriter, request *http.Reque
 		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "invalid battle id"})
 		return
 	}
-	replayJSON, err := s.matchService.GetBattleReplay(battleID)
+	replayJSON, err := s.matchService.GetBattleReplayForUser(claims.UserID, battleID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(writer, http.StatusNotFound, map[string]string{"error": "battle not found"})
 		return
@@ -423,7 +460,164 @@ func (s *Server) handleAbandon(writer http.ResponseWriter, request *http.Request
 	writeJSON(writer, http.StatusOK, payload)
 }
 
-//handleHistoryMatches查询近期对局与战报列表
+//handleUserStats查询当前玩家随机匹配战绩，连胜与幽灵池规模
+func (s *Server) handleUserStats(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodGet {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	stats, err := s.matchService.GetUserStats(claims.UserID)
+	if err != nil {
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusOK, stats)
+}
+
+//handleWebSocket校验查询参数token后建立WebSocket长连接推送事件
+func (s *Server) handleWebSocket(writer http.ResponseWriter, request *http.Request) {
+	token := strings.TrimSpace(request.URL.Query().Get("token"))
+	if token == "" {
+		authHeader := strings.TrimSpace(request.Header.Get("Authorization"))
+		if strings.HasPrefix(authHeader, "Bearer ") {
+			token = strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+		}
+	}
+	claims, err := s.authService.VerifyToken(token)
+	if err != nil {
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": err.Error()})
+		return
+	}
+	if s.wsHub == nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]string{"error": "websocket hub unavailable"})
+		return
+	}
+	s.wsHub.ServeClient(writer, request, claims.UserID)
+}
+
+//handleRoomCreate创建4位房间码好友双人房
+func (s *Server) handleRoomCreate(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodPost {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	var body struct {
+		MaxLives        int `json:"max_lives"`
+		TurnDurationSec int `json:"turn_duration_sec"`
+	}
+	if !decodeJSONBody(writer, request, &body) {
+		return
+	}
+	roomView, activeMatchID, err := s.matchService.CreateRoom(claims.UserID, body.MaxLives, body.TurnDurationSec)
+	if errors.Is(err, match.ErrActiveMatchExists) {
+		writeJSON(writer, http.StatusConflict, map[string]string{
+			"error":           err.Error(),
+			"active_match_id": activeMatchID,
+		})
+		return
+	}
+	if err != nil {
+		writeJSON(writer, mapMatchErrorStatus(err), map[string]string{"error": err.Error()})
+		return
+	}
+	log.Printf("room created code=%s host=%s lives=%d turnSec=%d", roomView.RoomCode, claims.UserID, roomView.MaxLives, roomView.TurnDurationSec)
+	writeJSON(writer, http.StatusOK, map[string]interface{}{
+		"room_code": roomView.RoomCode,
+		"room":      roomView,
+	})
+}
+
+//handleRoomJoin输入4位房间码加入好友双人房（按用户限流防止房间码暴力枚举）
+func (s *Server) handleRoomJoin(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodPost {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	if !s.allowRoomJoinAttempt(claims.UserID) {
+		writeJSON(writer, http.StatusTooManyRequests, map[string]string{"error": "too many room join attempts, try again later"})
+		return
+	}
+	var body struct {
+		RoomCode string `json:"room_code"`
+	}
+	if !decodeJSONBody(writer, request, &body) {
+		return
+	}
+	roomView, activeMatchID, err := s.matchService.JoinRoom(claims.UserID, body.RoomCode)
+	if errors.Is(err, match.ErrActiveMatchExists) {
+		writeJSON(writer, http.StatusConflict, map[string]string{
+			"error":           err.Error(),
+			"active_match_id": activeMatchID,
+		})
+		return
+	}
+	if err != nil {
+		writeJSON(writer, mapMatchErrorStatus(err), map[string]string{"error": err.Error()})
+		return
+	}
+	log.Printf("room joined code=%s guest=%s", roomView.RoomCode, claims.UserID)
+	writeJSON(writer, http.StatusOK, map[string]interface{}{
+		"room_code": roomView.RoomCode,
+		"room":      roomView,
+	})
+}
+
+//handleRoomStart由房主开始双人1v1实时对局
+func (s *Server) handleRoomStart(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodPost {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	var body struct {
+		RoomCode string `json:"room_code"`
+	}
+	if !decodeJSONBody(writer, request, &body) {
+		return
+	}
+	payload, err := s.matchService.StartRoomMatch(claims.UserID, body.RoomCode)
+	if err != nil {
+		writeJSON(writer, mapMatchErrorStatus(err), map[string]string{"error": err.Error()})
+		return
+	}
+	log.Printf("duo match started code=%s match=%s host=%s", body.RoomCode, payload.Match.MatchID, claims.UserID)
+	writeJSON(writer, http.StatusOK, payload)
+}
+
+//handleRoomLeave离开当前等待中的双人房间
+func (s *Server) handleRoomLeave(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodPost {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	var body struct {
+		RoomCode string `json:"room_code"`
+	}
+	if !decodeJSONBody(writer, request, &body) {
+		return
+	}
+	roomView, err := s.matchService.LeaveRoom(claims.UserID, body.RoomCode)
+	if err != nil {
+		writeJSON(writer, mapMatchErrorStatus(err), map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusOK, map[string]interface{}{"room": roomView})
+}
+
+//handleRoomCurrent查询当前所在的等待房间（断线重连与轮询兜底）
+func (s *Server) handleRoomCurrent(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodGet {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	roomView, err := s.matchService.GetCurrentRoom(claims.UserID)
+	if err != nil {
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusOK, map[string]interface{}{"room": roomView})
+}
+
+//handleHistoryMatches查询近期对局，战绩统计与战报列表
 func (s *Server) handleHistoryMatches(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
 	if request.Method != http.MethodGet {
 		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
@@ -434,15 +628,24 @@ func (s *Server) handleHistoryMatches(writer http.ResponseWriter, request *http.
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(writer, http.StatusOK, map[string]interface{}{"matches": items})
+	stats, err := s.matchService.GetUserStats(claims.UserID)
+	if err != nil {
+		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(writer, http.StatusOK, map[string]interface{}{
+		"stats":   stats,
+		"matches": items,
+	})
 }
 
 //tryServeIdempotent检查幂等表并重放历史响应
 func (s *Server) tryServeIdempotent(writer http.ResponseWriter, userID string, requestID string, endpoint string) bool {
-	if strings.TrimSpace(requestID) == "" {
+	trimmed := strings.TrimSpace(requestID)
+	if trimmed == "" || len(trimmed) > maxRequestIDLen {
 		return false
 	}
-	record, found, err := s.store.GetIdempotency(userID, requestID, endpoint)
+	record, found, err := s.store.GetIdempotency(userID, trimmed, endpoint)
 	if err != nil || !found {
 		return false
 	}
@@ -470,43 +673,80 @@ func (s *Server) writeMatchMutationResult(writer http.ResponseWriter, userID str
 	s.writeAndCacheJSON(writer, userID, requestID, endpoint, http.StatusOK, payload)
 }
 
-//writeAndCacheJSON写出JSON响应并在存在request_id时缓存幂等快照
+//writeAndCacheJSON写出JSON响应并在存在合法request_id时缓存幂等快照
 func (s *Server) writeAndCacheJSON(writer http.ResponseWriter, userID string, requestID string, endpoint string, statusCode int, payload interface{}) {
 	rawBytes, err := json.Marshal(payload)
 	if err != nil {
 		writeJSON(writer, http.StatusInternalServerError, map[string]string{"error": "encode response failed"})
 		return
 	}
-	if strings.TrimSpace(requestID) != "" {
-		_ = s.store.SaveIdempotency(userID, requestID, endpoint, statusCode, string(rawBytes))
+	trimmed := strings.TrimSpace(requestID)
+	if trimmed != "" && len(trimmed) <= maxRequestIDLen {
+		_ = s.store.SaveIdempotency(userID, trimmed, endpoint, statusCode, string(rawBytes))
 	}
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.WriteHeader(statusCode)
 	_, _ = writer.Write(rawBytes)
 }
 
+//allowRoomJoinAttempt滑动窗口限制单用户60秒内加入房间尝试次数
+func (s *Server) allowRoomJoinAttempt(userID string) bool {
+	s.joinRateMu.Lock()
+	defer s.joinRateMu.Unlock()
+
+	now := time.Now()
+	cutoff := now.Add(-roomJoinWindow)
+	prev := s.joinAttempts[userID]
+	kept := prev[:0]
+	for _, ts := range prev {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) >= roomJoinMaxAttempts {
+		s.joinAttempts[userID] = kept
+		return false
+	}
+	kept = append(kept, now)
+	s.joinAttempts[userID] = kept
+	return true
+}
+
 //mapMatchErrorStatus把业务错误映射为标准HTTP状态码
 func mapMatchErrorStatus(err error) int {
 	switch {
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, match.ErrRoomNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, match.ErrVersionConflict), errors.Is(err, match.ErrInvalidPhase), errors.Is(err, match.ErrActiveMatchExists):
+	case errors.Is(err, match.ErrVersionConflict), errors.Is(err, match.ErrInvalidPhase),
+		errors.Is(err, match.ErrActiveMatchExists), errors.Is(err, match.ErrRoomNotWaiting),
+		errors.Is(err, match.ErrRoomFull):
 		return http.StatusConflict
 	case errors.Is(err, shop.ErrInvalidSlot), errors.Is(err, shop.ErrSlotAlreadySold),
 		errors.Is(err, shop.ErrNotEnoughGold), errors.Is(err, shop.ErrAlreadyMaxStar),
 		errors.Is(err, shop.ErrOccultismFull), errors.Is(err, shop.ErrItemNotOwned),
-		errors.Is(err, shop.ErrInvalidItemKind), errors.Is(err, match.ErrUnsupportedMode):
+		errors.Is(err, shop.ErrInvalidItemKind), errors.Is(err, match.ErrUnsupportedMode),
+		errors.Is(err, match.ErrRoomNotHost), errors.Is(err, match.ErrRoomNeedsGuest),
+		errors.Is(err, match.ErrRoomSelfJoin):
 		return http.StatusBadRequest
 	default:
 		return http.StatusInternalServerError
 	}
 }
 
-//decodeJSONBody按大小上限读取并解析请求体JSON
+//decodeJSONBody按默认大小上限读取并解析请求体JSON
 func decodeJSONBody(writer http.ResponseWriter, request *http.Request, target interface{}) bool {
-	body, err := io.ReadAll(io.LimitReader(request.Body, maxRequestBytes))
+	return decodeJSONBodyWithLimit(writer, request, target, maxRequestBytes)
+}
+
+//decodeJSONBodyWithLimit按指定大小上限读取并解析请求体JSON
+func decodeJSONBodyWithLimit(writer http.ResponseWriter, request *http.Request, target interface{}, limit int64) bool {
+	body, err := io.ReadAll(io.LimitReader(request.Body, limit+1))
 	if err != nil {
 		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "read body failed"})
+		return false
+	}
+	if int64(len(body)) > limit {
+		writeJSON(writer, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
 		return false
 	}
 	if len(strings.TrimSpace(string(body))) == 0 {

@@ -24,3 +24,9 @@ struct CLEANSOFTTISSUE_API FCleanSoftTissueNetworkConfig
 
 //JSON请求完成通知
 DECLARE_DYNAMIC_DELEGATE_ThreeParams(FCleanSoftTissueNetworkJsonResponse, ECleanSoftTissueNetworkResult, Result, int32, StatusCode, const FString&, ResponseBody);
+
+//WebSocket推送事件通知
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FCleanSoftTissueWebSocketEventSig, const FString&, EventType, const FString&, RawJson);
+
+//WebSocket连接状态变更通知
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCleanSoftTissueWebSocketStateSig, bool, bConnected);

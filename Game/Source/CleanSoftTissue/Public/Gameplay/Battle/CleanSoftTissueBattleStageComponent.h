@@ -7,6 +7,7 @@
 
 class ACameraActor;
 class ACleanSoftTissueUnit;
+class APlayerController;
 
 //舞台重置通知
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCleanSoftTissueBattleStageReset);
@@ -49,6 +50,7 @@ private:
 	void UpdateStageBackdropScale(); //按当前视口宽高比等比铺满水墨背景板
 	void HideDefaultStagePawns(); //隐藏GameMode默认生成的DefaultPawn球体
 	bool TryBindStageCamera(); //锁定本地玩家视角到舞台相机
+	void RestoreStageCamera(); //退出舞台时归还原视角目标与自动相机开关
 	//舞台搭建
 
 	//单位生成
@@ -61,5 +63,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> StageCamera = nullptr; //当前相机
 	UPROPERTY(Transient) TObjectPtr<AActor> StageBackdropActor = nullptr; //当前舞台水墨背景板
 	FDelegateHandle ViewportResizedHandle = FDelegateHandle(); //视口尺寸变更委托句柄
+	TWeakObjectPtr<APlayerController> BoundPlayerController = nullptr; //已接管视角的本地玩家控制器
+	TWeakObjectPtr<AActor> PreviousViewTarget = nullptr; //接管前的原始视角目标
+	bool bPreviousAutoManageCamera = true; //接管前的自动相机管理开关
+	bool bSavedCameraState = false; //是否已保存原始相机状态
 	//运行时状态
 };

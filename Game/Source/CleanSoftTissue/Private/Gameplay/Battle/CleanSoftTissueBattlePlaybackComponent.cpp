@@ -7,7 +7,7 @@
 #include "Gameplay/Battle/Framework/Visual/CleanSoftTissueBattleEffectActor.h"
 #include "GameplayTagContainer.h"
 
-namespace
+namespace CleanSoftTissueBattlePlaybackComponentPrivate
 {
 	const FName HitFrameEventName(TEXT("show")); //Spine内嵌打击帧事件名
 	constexpr float RoundStartDelaySeconds = 0.25f; //回合开始演出停留
@@ -104,6 +104,7 @@ bool UCleanSoftTissueBattlePlaybackComponent::PlayReplay(const FBattleReplayPack
 	UnitSnapshots.Reset();
 	bPlaying = true;
 	bPaused = false;
+	PlaybackSpeed = 1.0f;
 	bHitFrameApplied = false;
 	Phase = EPlaybackPhase::Idle;
 	DelayRemaining = 0.0f;
@@ -251,6 +252,7 @@ void UCleanSoftTissueBattlePlaybackComponent::BeginCurrentStep()
 		OnRoundChanged.Broadcast(CurrentRound, MaxRound);
 	}
 
+	using namespace CleanSoftTissueBattlePlaybackComponentPrivate;
 	if (Step.Type == CleanSoftTissueBattleReplayStepType::RoundStart)
 	{
 		ApplyStepSnapshots(Step);
@@ -622,6 +624,7 @@ void UCleanSoftTissueBattlePlaybackComponent::ApplySpeedAndPauseToStage()
 //承接Spine内嵌事件
 void UCleanSoftTissueBattlePlaybackComponent::HandleAnimationEvent(FName EventName)
 {
+	using namespace CleanSoftTissueBattlePlaybackComponentPrivate;
 	if (!bPlaying || Phase != EPlaybackPhase::WaitHitFrame || bHitFrameApplied || EventName != HitFrameEventName)
 	{
 		return;
@@ -637,6 +640,7 @@ void UCleanSoftTissueBattlePlaybackComponent::HandleAnimationEvent(FName EventNa
 //承接动作播完通知
 void UCleanSoftTissueBattlePlaybackComponent::HandleAnimationFinished(FName AnimationName)
 {
+	using namespace CleanSoftTissueBattlePlaybackComponentPrivate;
 	if (!bPlaying || Phase != EPlaybackPhase::WaitHitFrame)
 	{
 		return;

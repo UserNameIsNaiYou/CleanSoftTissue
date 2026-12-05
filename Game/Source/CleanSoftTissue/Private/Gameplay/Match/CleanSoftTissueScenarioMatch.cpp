@@ -10,7 +10,7 @@
 #include "Gameplay/Match/CleanSoftTissueShopWidget.h"
 #include "GameplayTagContainer.h"
 
-namespace
+namespace CleanSoftTissueScenarioMatchPrivate
 {
 	const FName ShopUIKey(TEXT("MatchShop")); //商店与结算原生UI主键
 	const FName BattleHudUIKey(TEXT("hud")); //复用现有战斗HUD主键
@@ -36,8 +36,15 @@ void ACleanSoftTissueScenarioMatch::OnEnter()
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioMatch::OnEnter Begin"));
 	Super::OnEnter();
 
+	RequestedBattleId.Empty();
 	PlayingBattleId.Empty();
 	bHasCachedReplay = false;
+	bHistoryReplayMode = false;
+	if (DeferredLobbyReturnTickerHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(DeferredLobbyReturnTickerHandle);
+		DeferredLobbyReturnTickerHandle.Reset();
+	}
 	UCleanSoftTissueCommonLibrary::ShowMouse(this, true);
 
 	if (BattleStageComponent)
@@ -55,13 +62,20 @@ void ACleanSoftTissueScenarioMatch::OnEnter()
 		MatchSub->OnBattleReplayReady.AddDynamic(this, &ACleanSoftTissueScenarioMatch::HandleBattleReplayReady);
 		MatchSub->OnMatchRequestFailed.AddDynamic(this, &ACleanSoftTissueScenarioMatch::HandleMatchRequestFailed);
 
+		if (MatchSub->HasPendingHistoryReplay())
+		{
+			bHistoryReplayMode = true;
+			EnterWatchPhase(MatchSub->GetPendingHistoryReplayBattleId());
+			print(Scenario, Display, TEXT("ACleanSoftTissueScenarioMatch::OnEnter End historyReplay=true"));
+			return;
+		}
+
 		if (!MatchSub->HasActiveMatch())
 		{
-			if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
-			{
-				FString Err;
-				ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false), Err);
-			}
+			DeferredLobbyReturnTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+				FTickerDelegate::CreateUObject(this, &ACleanSoftTissueScenarioMatch::HandleDeferredReturnToLobby),
+				0.0f);
+			print(Scenario, Warning, TEXT("ACleanSoftTissueScenarioMatch::OnEnter no active match, deferred switch to lobby"));
 			return;
 		}
 		SyncPhaseView();
@@ -73,16 +87,25 @@ void ACleanSoftTissueScenarioMatch::OnEnter()
 void ACleanSoftTissueScenarioMatch::OnExit(const FString& AbortedReason)
 {
 	print(Scenario, Display, TEXT("ACleanSoftTissueScenarioMatch::OnExit reason=%s"), *AbortedReason);
+	if (DeferredLobbyReturnTickerHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(DeferredLobbyReturnTickerHandle);
+		DeferredLobbyReturnTickerHandle.Reset();
+	}
 	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
 	{
 		MatchSub->OnMatchStateUpdated.RemoveAll(this);
 		MatchSub->OnBattleReplayReady.RemoveAll(this);
 		MatchSub->OnMatchRequestFailed.RemoveAll(this);
+		if (bHistoryReplayMode)
+		{
+			MatchSub->ClearHistoryReplay();
+		}
 	}
 	if (UCleanSoftTissueUISubsystem* UISub = UCleanSoftTissueUISubsystem::Get(this))
 	{
-		UISub->HideUI(ShopUIKey);
-		UISub->HideUI(BattleHudUIKey);
+		UISub->HideUI(CleanSoftTissueScenarioMatchPrivate::ShopUIKey);
+		UISub->HideUI(CleanSoftTissueScenarioMatchPrivate::BattleHudUIKey);
 	}
 	if (BattlePlaybackComponent)
 	{
@@ -92,8 +115,10 @@ void ACleanSoftTissueScenarioMatch::OnExit(const FString& AbortedReason)
 	{
 		BattleStageComponent->ClearStage();
 	}
+	RequestedBattleId.Empty();
 	PlayingBattleId.Empty();
 	bHasCachedReplay = false;
+	bHistoryReplayMode = false;
 	Super::OnExit(AbortedReason);
 }
 //*******************************************************************生命周期*******************************************************************//
@@ -104,6 +129,12 @@ void ACleanSoftTissueScenarioMatch::OnExit(const FString& AbortedReason)
 bool ACleanSoftTissueScenarioMatch::IsMatchScenario() const
 {
 	return true;
+}
+
+//向WBP_BattleHUD标识当前是否为历史战报回放
+bool ACleanSoftTissueScenarioMatch::IsHistoryReplayMode() const
+{
+	return bHistoryReplayMode;
 }
 
 //获取舞台组件
@@ -136,6 +167,19 @@ void ACleanSoftTissueScenarioMatch::CompleteCurrentWatch()
 	{
 		BattlePlaybackComponent->StopPlayback();
 	}
+	if (bHistoryReplayMode)
+	{
+		if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
+		{
+			MatchSub->ClearHistoryReplay();
+		}
+		if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
+		{
+			FString Err;
+			ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false), Err);
+		}
+		return;
+	}
 	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
 	{
 		MatchSub->CompleteWatch();
@@ -167,7 +211,9 @@ void ACleanSoftTissueScenarioMatch::SyncPhaseView()
 //隐藏战斗舞台与HUD并显示商店或结算界面
 void ACleanSoftTissueScenarioMatch::ShowShopPhase()
 {
+	RequestedBattleId.Empty();
 	PlayingBattleId.Empty();
+	bHasCachedReplay = false;
 	if (BattlePlaybackComponent)
 	{
 		BattlePlaybackComponent->StopPlayback();
@@ -178,22 +224,24 @@ void ACleanSoftTissueScenarioMatch::ShowShopPhase()
 	}
 	if (UCleanSoftTissueUISubsystem* UISub = UCleanSoftTissueUISubsystem::Get(this))
 	{
-		UISub->HideUI(BattleHudUIKey);
-		UISub->ShowNativeUI(ShopUIKey, UCleanSoftTissueShopWidget::StaticClass(), 10);
+		UISub->HideUI(CleanSoftTissueScenarioMatchPrivate::BattleHudUIKey);
+		UISub->ShowNativeUI(CleanSoftTissueScenarioMatchPrivate::ShopUIKey, UCleanSoftTissueShopWidget::StaticClass(), 10);
 	}
 }
 
 //隐藏商店界面并请求指定战报
 void ACleanSoftTissueScenarioMatch::EnterWatchPhase(const FString& BattleId)
 {
-	if (BattleId.IsEmpty() || PlayingBattleId == BattleId)
+	if (BattleId.IsEmpty() || PlayingBattleId == BattleId || RequestedBattleId == BattleId)
 	{
 		return;
 	}
-	PlayingBattleId = BattleId;
+	RequestedBattleId = BattleId;
+	PlayingBattleId.Empty();
+	bHasCachedReplay = false;
 	if (UCleanSoftTissueUISubsystem* UISub = UCleanSoftTissueUISubsystem::Get(this))
 	{
-		UISub->HideUI(ShopUIKey);
+		UISub->HideUI(CleanSoftTissueScenarioMatchPrivate::ShopUIKey);
 	}
 	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
 	{
@@ -221,10 +269,22 @@ void ACleanSoftTissueScenarioMatch::StartReplayPlayback(const FBattleReplayPacke
 	//先ShowUI确保WBP_BattleHUD在Construct里绑好Playback委托，再开始PlayReplay
 	if (UCleanSoftTissueUISubsystem* UISub = UCleanSoftTissueUISubsystem::Get(this))
 	{
-		UISub->HideUI(ShopUIKey);
-		UISub->ShowUI(BattleHudUIKey);
+		UISub->HideUI(CleanSoftTissueScenarioMatchPrivate::ShopUIKey);
+		UISub->ShowUI(CleanSoftTissueScenarioMatchPrivate::BattleHudUIKey);
 	}
 	BattlePlaybackComponent->PlayReplay(Packet);
+}
+
+//下一帧安全切回大厅场景
+bool ACleanSoftTissueScenarioMatch::HandleDeferredReturnToLobby(float DeltaTime)
+{
+	DeferredLobbyReturnTickerHandle.Reset();
+	if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
+	{
+		FString Err;
+		ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false), Err);
+	}
+	return false;
 }
 //*******************************************************************阶段切换*******************************************************************//
 
@@ -233,12 +293,24 @@ void ACleanSoftTissueScenarioMatch::StartReplayPlayback(const FBattleReplayPacke
 //响应阶段切换
 void ACleanSoftTissueScenarioMatch::HandleMatchStateUpdated(const FCleanSoftTissueMatchModel& MatchModel, const FCleanSoftTissueBuildModel& BuildModel)
 {
+	if (bHistoryReplayMode)
+	{
+		return;
+	}
 	SyncPhaseView();
 }
 
 //收到战报剧本后驱动舞台演出
 void ACleanSoftTissueScenarioMatch::HandleBattleReplayReady(const FString& BattleId, const FBattleReplayPacket& Packet)
 {
+	if (!RequestedBattleId.IsEmpty() && !BattleId.IsEmpty() && RequestedBattleId != BattleId)
+	{
+		print_dev(Scenario, Warning, TEXT("ACleanSoftTissueScenarioMatch::HandleBattleReplayReady ignored stale battle=%s expected=%s"),
+			*BattleId, *RequestedBattleId);
+		return;
+	}
+	RequestedBattleId.Empty();
+	PlayingBattleId = BattleId;
 	CachedReplayPacket = Packet;
 	bHasCachedReplay = true;
 	StartReplayPlayback(CachedReplayPacket);
@@ -249,8 +321,15 @@ void ACleanSoftTissueScenarioMatch::HandleMatchRequestFailed(const FString& Acti
 {
 	if (ActionName == TEXT("FetchBattleReplay"))
 	{
+		RequestedBattleId.Empty();
 		PlayingBattleId.Empty();
+		bHasCachedReplay = false;
 		print(Scenario, Warning, TEXT("ACleanSoftTissueScenarioMatch::HandleMatchRequestFailed fetch replay failed err=%s"), *ErrorMessage);
+		if (bHistoryReplayMode)
+		{
+			CompleteCurrentWatch();
+			return;
+		}
 		ShowShopPhase();
 	}
 }

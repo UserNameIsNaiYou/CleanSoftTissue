@@ -18,13 +18,27 @@ import (
 
 const (
 	ModeSolo            = "solo"
+	ModeMatch           = "match"
 	StateBuild          = "build"
 	StateWatch          = "watch"
 	StateFinished       = "finished"
 	StateAbandoned      = "abandoned"
 	SoloMaxLives        = 5
 	SoloTargetVictories = 10
+	EloWinDelta         = 12
+	EloLossDelta        = -8
+	EloTenWinBonus      = 20
 )
+
+//GhostSnapshotPayload表示写入ghost_snapshots.snapshot_json的异步真人阵容快照
+type GhostSnapshotPayload struct {
+	MatchID     string          `json:"match_id"`
+	UserID      string          `json:"user_id"`
+	DisplayName string          `json:"display_name"`
+	Turn        int             `json:"turn"`
+	Victories   int             `json:"victories"`
+	Build       shop.BuildState `json:"build"`
+}
 
 //对局业务错误
 var (
@@ -34,20 +48,35 @@ var (
 	ErrInvalidPhase      = errors.New("action not allowed in current match phase")
 )
 
+//EventNotifier抽象WebSocket单用户事件推送能力，解耦match与ws层
+type EventNotifier interface {
+	SendToUser(userID string, eventType string, payload interface{})
+}
+
 //MatchView表示下发给客户端的对局元数据模型
 type MatchView struct {
-	MatchID         string `json:"match_id"`
-	Mode            string `json:"mode"`
-	State           string `json:"state"`
-	CurrentTurn     int    `json:"current_turn"`
-	MaxLives        int    `json:"max_lives"`
-	TargetVictories int    `json:"target_victories"`
-	Lives           int    `json:"lives"`
-	Victories       int    `json:"victories"`
-	Losses          int    `json:"losses"`
-	Version         int    `json:"version"`
-	LastBattleID    string `json:"last_battle_id"`
-	Outcome         string `json:"outcome"`
+	MatchID           string `json:"match_id"`
+	Mode              string `json:"mode"`
+	State             string `json:"state"`
+	CurrentTurn       int    `json:"current_turn"`
+	MaxLives          int    `json:"max_lives"`
+	TargetVictories   int    `json:"target_victories"`
+	Lives             int    `json:"lives"`
+	Victories         int    `json:"victories"`
+	Losses            int    `json:"losses"`
+	Version           int    `json:"version"`
+	LastBattleID      string `json:"last_battle_id"`
+	Outcome           string `json:"outcome"`
+	TurnDurationSec   int    `json:"turn_duration_sec"`
+	TurnEndUnixMs     int64  `json:"turn_end_unix_ms"`
+	ServerUnixMs      int64  `json:"server_unix_ms"`
+	OpponentName      string `json:"opponent_name,omitempty"`
+	OpponentLives     int    `json:"opponent_lives,omitempty"`
+	OpponentMaxLives  int    `json:"opponent_max_lives,omitempty"`
+	OpponentVictories int    `json:"opponent_victories,omitempty"`
+	OpponentReady     bool   `json:"opponent_ready,omitempty"`
+	OpponentState     string `json:"opponent_state,omitempty"`
+	RoomCode          string `json:"room_code,omitempty"`
 }
 
 //MatchPayload表示对局状态与当前商店构筑的联合响应
@@ -66,24 +95,26 @@ type EndTurnResponse struct {
 	Version  int            `json:"version"`
 }
 
-//Service管理单机爬塔对局状态机，商店写入，战斗触发与战报归档
+//Service管理单机，随机匹配与双人对战状态机，商店写入，战斗触发与战报归档
 type Service struct {
 	cfg        *config.Config
 	store      *store.Store
 	shopEngine *shop.Engine
+	notifier   EventNotifier
 	mu         sync.Mutex
 }
 
 //NewService构造对局服务
-func NewService(cfg *config.Config, dataStore *store.Store, shopEngine *shop.Engine) *Service {
+func NewService(cfg *config.Config, dataStore *store.Store, shopEngine *shop.Engine, notifier EventNotifier) *Service {
 	return &Service{
 		cfg:        cfg,
 		store:      dataStore,
 		shopEngine: shopEngine,
+		notifier:   notifier,
 	}
 }
 
-//StartMatch开启一场新的单机游玩对局
+//StartMatch开启一场新的单机游玩或随机匹配对局
 func (s *Service) StartMatch(userID string, mode string) (*MatchPayload, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -91,7 +122,7 @@ func (s *Service) StartMatch(userID string, mode string) (*MatchPayload, string,
 	if mode == "" {
 		mode = ModeSolo
 	}
-	if mode != ModeSolo {
+	if mode != ModeSolo && mode != ModeMatch {
 		return nil, "", ErrUnsupportedMode
 	}
 
@@ -252,10 +283,25 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 		}, ErrVersionConflict
 	}
 
+	if matchRecord.Mode == ModeDuo {
+		return s.endTurnDuoLocked(userID, matchRecord, participation, buildState, userName)
+	}
+
 	myselfUnits := s.shopEngine.ToBattleTeamUnits(buildState, userName)
-	enemyUnits, err := s.buildSoloStageEnemyUnits(matchRecord.CurrentTurn)
-	if err != nil {
-		return nil, err
+	var enemyUnits []battle.UnitInput
+	defenderUserID := "ai_solo"
+	if matchRecord.Mode == ModeMatch {
+		enemyUnits, defenderUserID, err = s.sampleGhostOpponentUnits(userID, matchRecord.ID, matchRecord.CurrentTurn, participation.Victories)
+		if err != nil {
+			return nil, err
+		}
+		//先抽样再沉淀本回合阵容，避免匹配到自己本场刚提交的快照
+		s.recordGhostSnapshot(userID, userName, matchRecord.ID, matchRecord.CurrentTurn, participation.Victories, buildState)
+	} else {
+		enemyUnits, err = s.buildSoloStageEnemyUnits(matchRecord.CurrentTurn)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	battleSeed := int64(randomUint64() & 0x001fffffffffffff)
@@ -277,10 +323,14 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 		return nil, fmt.Errorf("simulate match battle failed: %w", err)
 	}
 
+	eloDelta := 0
 	if packet.Result.Winner == battle.TeamMyself {
 		participation.Victories++
 		packet.Result.MyselfVictoriesDelta = 1
 		packet.Result.MyselfLivesDelta = 0
+		if matchRecord.Mode == ModeMatch {
+			eloDelta = EloWinDelta
+		}
 	} else {
 		participation.Losses++
 		if participation.Lives > 0 {
@@ -288,6 +338,9 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 		}
 		packet.Result.MyselfVictoriesDelta = 0
 		packet.Result.MyselfLivesDelta = -1
+		if matchRecord.Mode == ModeMatch {
+			eloDelta = EloLossDelta
+		}
 	}
 
 	replayBytes, err := json.Marshal(packet)
@@ -301,7 +354,7 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 		MatchID:        matchRecord.ID,
 		Turn:           matchRecord.CurrentTurn,
 		AttackerUserID: userID,
-		DefenderUserID: "ai_solo",
+		DefenderUserID: defenderUserID,
 		Seed:           packet.Seed,
 		WinnerSide:     string(packet.Result.Winner),
 		ReplayJSON:     string(replayBytes),
@@ -317,6 +370,9 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 
 	if err := s.store.SaveMatchAndParticipation(matchRecord, participation, battleRecord); err != nil {
 		return nil, err
+	}
+	if eloDelta != 0 {
+		s.applyUserEloDelta(userID, eloDelta)
 	}
 
 	payload := s.makePayload(matchRecord, participation, buildState, userName)
@@ -339,6 +395,10 @@ func (s *Service) WatchDone(userID string, matchID string, watchedTurn int) (*Ma
 		return nil, err
 	}
 
+	if matchRecord.Mode == ModeDuo {
+		return s.watchDoneDuoLocked(userID, matchRecord, participation, buildState, userName)
+	}
+
 	//幂等防重：客户端重复调用watch_done时直接返回最新状态
 	if matchRecord.State != StateWatch {
 		return s.makePayload(matchRecord, participation, buildState, userName), nil
@@ -348,10 +408,14 @@ func (s *Service) WatchDone(userID string, matchID string, watchedTurn int) (*Ma
 	}
 
 	now := time.Now().UnixMilli()
+	awardTenWinBonus := false
 	if participation.Victories >= matchRecord.TargetVictories {
 		matchRecord.State = StateFinished
 		matchRecord.WinnerUserID = userID
 		participation.State = StateFinished
+		if matchRecord.Mode == ModeMatch {
+			awardTenWinBonus = true
+		}
 	} else if participation.Lives <= 0 {
 		matchRecord.State = StateFinished
 		matchRecord.WinnerUserID = ""
@@ -375,6 +439,9 @@ func (s *Service) WatchDone(userID string, matchID string, watchedTurn int) (*Ma
 	if err := s.store.SaveMatchAndParticipation(matchRecord, participation, nil); err != nil {
 		return nil, err
 	}
+	if awardTenWinBonus {
+		s.applyUserEloDelta(userID, EloTenWinBonus)
+	}
 	return s.makePayload(matchRecord, participation, buildState, userName), nil
 }
 
@@ -390,6 +457,9 @@ func (s *Service) Abandon(userID string, matchID string) (*MatchPayload, error) 
 	if matchRecord.State == StateFinished || matchRecord.State == StateAbandoned {
 		return s.makePayload(matchRecord, participation, buildState, userName), nil
 	}
+	if matchRecord.Mode == ModeDuo {
+		return s.abandonDuoLocked(userID, matchRecord, participation, buildState, userName)
+	}
 
 	now := time.Now().UnixMilli()
 	matchRecord.State = StateAbandoned
@@ -404,11 +474,20 @@ func (s *Service) Abandon(userID string, matchID string) (*MatchPayload, error) 
 	return s.makePayload(matchRecord, participation, buildState, userName), nil
 }
 
-//GetBattleReplay读取指定战报编号的原始JSON剧本
-func (s *Service) GetBattleReplay(battleID string) (string, error) {
+//GetBattleReplayForUser校验访问归属后按观看者视角读取指定战报JSON，双人模式客方自动镜像翻转使己方居左
+func (s *Service) GetBattleReplayForUser(userID string, battleID string) (string, error) {
+	if userID == "" {
+		return "", store.ErrNotFound
+	}
 	record, err := s.store.GetBattle(battleID)
 	if err != nil {
 		return "", err
+	}
+	if record.AttackerUserID != userID && record.DefenderUserID != userID {
+		return "", store.ErrNotFound
+	}
+	if record.DefenderUserID == userID && record.AttackerUserID != userID {
+		return battle.FlipReplayJSONForDefender(record.ReplayJSON)
 	}
 	return record.ReplayJSON, nil
 }
@@ -416,6 +495,11 @@ func (s *Service) GetBattleReplay(battleID string) (string, error) {
 //ListHistory查询当前玩家近期对局历史与战报编号列表
 func (s *Service) ListHistory(userID string) ([]store.MatchHistoryItem, error) {
 	return s.store.ListMatchHistory(userID, 20)
+}
+
+//GetUserStats查询当前玩家随机匹配战绩，连胜与幽灵池统计
+func (s *Service) GetUserStats(userID string) (*store.UserStatsSummary, error) {
+	return s.store.GetUserMatchStats(userID)
 }
 
 //loadContext加载对局，参与记录，构筑账本与玩家昵称
@@ -464,9 +548,17 @@ func (s *Service) makePayload(matchRecord *store.MatchRecord, participation *sto
 		Version:         participation.Version,
 		LastBattleID:    participation.LastBattleID,
 		Outcome:         outcome,
+		ServerUnixMs:    time.Now().UnixMilli(),
 	}
 
-	opponentPreview := s.buildSoloOpponentPreview(matchRecord.CurrentTurn)
+	var opponentPreview *shop.OpponentPreviewView
+	if matchRecord.Mode == ModeDuo {
+		opponentPreview = s.enrichDuoViewLocked(matchRecord, participation, &matchView)
+	} else if matchRecord.Mode == ModeMatch {
+		opponentPreview = s.buildMatchOpponentPreview(matchRecord.CurrentTurn, participation.Victories)
+	} else {
+		opponentPreview = s.buildSoloOpponentPreview(matchRecord.CurrentTurn)
+	}
 	buildView := s.shopEngine.BuildView(buildState, userName, opponentPreview)
 	return &MatchPayload{
 		Match:   matchView,
@@ -519,6 +611,8 @@ func (s *Service) buildSoloOpponentPreview(turn int) *shop.OpponentPreviewView {
 		CharacterTag:    stage.CharacterTag,
 		IconPath:        character.PortraitPath,
 		IsBoss:          stage.IsBoss || character.IsBoss,
+		IsGhost:         false,
+		SourceLabel:     "单机关卡",
 		Attack:          character.Attributes[config.StatAttack],
 		Defense:         character.Attributes[config.StatDefense],
 		MaxHP:           character.Attributes[config.StatMaxHP],
@@ -527,6 +621,140 @@ func (s *Service) buildSoloOpponentPreview(turn int) *shop.OpponentPreviewView {
 		ActiveTrickName: trickName,
 		OccultismCount:  len(stage.OccultismTags),
 	}
+}
+
+//buildMatchOpponentPreview构造随机匹配幽灵池当前回合预览
+func (s *Service) buildMatchOpponentPreview(turn int, victories int) *shop.OpponentPreviewView {
+	turnCount, _ := s.store.CountGhostSnapshots(turn)
+	totalCount, _ := s.store.CountGhostSnapshots(0)
+	if turnCount > 0 {
+		return &shop.OpponentPreviewView{
+			DisplayName:     fmt.Sprintf("异步真人幽灵（本回合池 %d 份 / 总池 %d 份）", turnCount, totalCount),
+			IsGhost:         true,
+			SourceLabel:     "幽灵池已就绪",
+			PetName:         fmt.Sprintf("按第%d回合 · %d胜抽样", turn, victories),
+			ActiveTrickName: "0秒实时匹配",
+		}
+	}
+	return &shop.OpponentPreviewView{
+		DisplayName:     fmt.Sprintf("冷启动AI镜像兜底（当前总幽灵池 %d 份）", totalCount),
+		IsGhost:         true,
+		SourceLabel:     "AI兜底",
+		PetName:         fmt.Sprintf("第%d回合尚无真人快照", turn),
+		ActiveTrickName: "本场阵容将写入幽灵池",
+	}
+}
+
+//recordGhostSnapshot沉淀玩家本回合锁定出战的阵容快照至幽灵池
+func (s *Service) recordGhostSnapshot(userID string, displayName string, matchID string, turn int, victories int, buildState *shop.BuildState) {
+	if buildState == nil {
+		return
+	}
+	if displayName == "" {
+		displayName = "无名剑修"
+	}
+	payload := GhostSnapshotPayload{
+		MatchID:     matchID,
+		UserID:      userID,
+		DisplayName: displayName,
+		Turn:        turn,
+		Victories:   victories,
+		Build:       *buildState,
+	}
+	rawBytes, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	record := &store.GhostSnapshotRecord{
+		ID:           generateID("ghs"),
+		UserID:       userID,
+		Turn:         turn,
+		Victories:    victories,
+		SnapshotJSON: string(rawBytes),
+		PowerScore:   s.shopEngine.ComputePowerScore(buildState),
+		CreatedAt:    time.Now().UnixMilli(),
+	}
+	_ = s.store.InsertGhostSnapshot(record)
+}
+
+//sampleGhostOpponentUnits从幽灵池抽样同回合接近胜场的真实玩家快照，池空时回退AI关卡
+func (s *Service) sampleGhostOpponentUnits(userID string, currentMatchID string, turn int, victories int) ([]battle.UnitInput, string, error) {
+	pickFromCandidates := func(records []store.GhostSnapshotRecord) (*GhostSnapshotPayload, bool) {
+		valid := make([]GhostSnapshotPayload, 0, len(records))
+		bestDiff := -1
+		for _, rec := range records {
+			var payload GhostSnapshotPayload
+			if err := json.Unmarshal([]byte(rec.SnapshotJSON), &payload); err != nil {
+				continue
+			}
+			if payload.MatchID == currentMatchID {
+				continue
+			}
+			diff := rec.Victories - victories
+			if diff < 0 {
+				diff = -diff
+			}
+			if bestDiff < 0 || diff < bestDiff {
+				bestDiff = diff
+			}
+			//保留与最优胜场差不超过1的候选，兼顾实力相近与多样性
+			if diff <= bestDiff+1 {
+				valid = append(valid, payload)
+			}
+		}
+		if len(valid) == 0 {
+			return nil, false
+		}
+		chosen := valid[int(randomUint64()%uint64(len(valid)))]
+		return &chosen, true
+	}
+
+	//优先匹配其他真人玩家的历史快照
+	if others, err := s.store.ListGhostCandidates(turn, victories, userID, 24); err == nil && len(others) > 0 {
+		if chosen, ok := pickFromCandidates(others); ok {
+			enemyName := "[幽灵] " + chosen.DisplayName
+			if chosen.DisplayName == "" {
+				enemyName = "[幽灵] 无名剑修"
+			}
+			units := s.shopEngine.ToBattleTeamUnitsForSide(&chosen.Build, enemyName, battle.TeamEnemy)
+			return units, "ghost:" + chosen.UserID, nil
+		}
+	}
+
+	//其次回退至非当前对局的任意历史真人快照，支持单人多局实测闭环
+	if anyPool, err := s.store.ListGhostCandidates(turn, victories, "", 24); err == nil && len(anyPool) > 0 {
+		if chosen, ok := pickFromCandidates(anyPool); ok {
+			enemyName := "[幽灵] " + chosen.DisplayName
+			if chosen.DisplayName == "" {
+				enemyName = "[幽灵] 无名剑修"
+			}
+			units := s.shopEngine.ToBattleTeamUnitsForSide(&chosen.Build, enemyName, battle.TeamEnemy)
+			return units, "ghost:" + chosen.UserID, nil
+		}
+	}
+
+	//池空冷启动时回退至同回合预设AI关卡
+	aiUnits, err := s.buildSoloStageEnemyUnits(turn)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(aiUnits) > 0 {
+		aiUnits[0].DisplayName = "[AI兜底] " + aiUnits[0].DisplayName
+	}
+	return aiUnits, "ai_seed", nil
+}
+
+//applyUserEloDelta更新玩家随机匹配积分
+func (s *Service) applyUserEloDelta(userID string, delta int) {
+	user, err := s.store.GetUser(userID)
+	if err != nil || user == nil {
+		return
+	}
+	nextElo := user.EloRating + delta
+	if nextElo < 100 {
+		nextElo = 100
+	}
+	_ = s.store.UpdateUserElo(userID, nextElo)
 }
 
 //buildSoloStageEnemyUnits把单机关卡行组装为敌方参战单位列表

@@ -55,7 +55,7 @@ public:
 	{
 		static_assert((TIsValidVariadicFunctionArg<ArgTypes>::Value && ...), "Log format args must be POD types (pass *FString, not FString)"); //每个额外参数是简单类型
 #if NO_LOGGING
-		do {} while (0)
+		do {} while (0);
 #else
 		LogFormatted(Flow, Level, Format, Args...);
 #endif
