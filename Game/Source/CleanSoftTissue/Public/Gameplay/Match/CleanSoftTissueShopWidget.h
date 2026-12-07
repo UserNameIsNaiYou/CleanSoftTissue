@@ -19,7 +19,7 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueShopWidget : public UUserWidget
 protected:
 
 	//生命周期
-	virtual TSharedRef<SWidget> RebuildWidget() override; //按宋院宣卷视觉规范构建商店与阵容控件树
+	virtual TSharedRef<SWidget> RebuildWidget() override; //按青岚Bento视觉规范构建商店与阵容控件树
 	virtual void NativeConstruct() override; //绑定子系统事件与按钮回调并刷新界面
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override; //双人模式实时刷新倒计时与等待提示
 	virtual void NativeDestruct() override; //解绑子系统事件
@@ -32,9 +32,11 @@ private:
 	{
 		UPanelWidget* Root = nullptr;
 		UImage* Bg = nullptr;
+		UImage* KindBar = nullptr;
 		UImage* Icon = nullptr;
 		UTextBlock* KindTier = nullptr;
 		UTextBlock* Name = nullptr;
+		UImage* UpgradeBadgeBg = nullptr;
 		UTextBlock* UpgradeBadge = nullptr;
 		UTextBlock* Desc = nullptr;
 		UButton* BtnBuy = nullptr;
@@ -56,7 +58,7 @@ private:
 	};
 
 	//界面刷新
-	void BuildWidgetTree(); //构建1920x1080自适应缩放画布与商店布局
+	void BuildWidgetTree(); //构建2560x1440自适应缩放画布与商店布局
 	void RefreshFromSubsystem(); //读取MatchSubsystem当前快照刷新全界面
 	void RefreshView(const FCleanSoftTissueMatchModel& Match, const FCleanSoftTissueBuildModel& Build); //按最新状态刷新顶栏，阵容，对手与商店货架
 	void SetToast(const FString& Message, bool bIsError = false); //更新底部状态提示
@@ -147,6 +149,7 @@ private:
 	UPROPERTY() TObjectPtr<UButton> BtnWaitingRefresh = nullptr; //手动刷新同步按钮
 	UPROPERTY() TObjectPtr<UButton> BtnWaitingAbandon = nullptr; //等待中认输退出按钮
 	UPROPERTY() TObjectPtr<UPanelWidget> PanelSettlement = nullptr; //终局结算层
+	UPROPERTY() TObjectPtr<UImage> ImgSettleBadgeBg = nullptr; //结算印章底板
 	UPROPERTY() TObjectPtr<UTextBlock> TxtSettleBadge = nullptr; //印章文字
 	UPROPERTY() TObjectPtr<UTextBlock> TxtSettleTitle = nullptr; //结算大标题
 	UPROPERTY() TObjectPtr<UTextBlock> TxtSettleDetail = nullptr; //结算明细

@@ -1,4 +1,4 @@
---UserWidget/Main/PageBattlePrep.lua - Hallmark v2.0宋院宣卷双栏黄金分割演武配装台
+--UserWidget/Main/PageBattlePrep.lua - 青岚Bento演武配装台
 local UI = require "common.ui"
 local Data = require "common.data"
 
@@ -29,9 +29,9 @@ local S = {
 
 local function RefreshRoundButtons()
     local cap = Data.State.RoundCap or 30
-    UI.SetButtonActive(Refs.BtnRound10, Refs.TxtRound10, cap == 10, UI.Theme.Qinglu, UI.Theme.Sheet, UI.Theme.Paper, UI.Theme.InkMid)
-    UI.SetButtonActive(Refs.BtnRound20, Refs.TxtRound20, cap == 20, UI.Theme.Qinglu, UI.Theme.Sheet, UI.Theme.Paper, UI.Theme.InkMid)
-    UI.SetButtonActive(Refs.BtnRound30, Refs.TxtRound30, cap == 30, UI.Theme.Qinglu, UI.Theme.Sheet, UI.Theme.Paper, UI.Theme.InkMid)
+    UI.SetButtonActive(Refs.BtnRound10, Refs.TxtRound10, cap == 10, UI.Theme.Qinglu, UI.Theme.Sheet, UI.Theme.Sheet, UI.Theme.InkMid)
+    UI.SetButtonActive(Refs.BtnRound20, Refs.TxtRound20, cap == 20, UI.Theme.Qinglu, UI.Theme.Sheet, UI.Theme.Sheet, UI.Theme.InkMid)
+    UI.SetButtonActive(Refs.BtnRound30, Refs.TxtRound30, cap == 30, UI.Theme.Qinglu, UI.Theme.Sheet, UI.Theme.Sheet, UI.Theme.InkMid)
 end
 
 local function RefreshAnimatedPreviews(force)
@@ -197,10 +197,10 @@ local function RefreshSummary()
 end
 
 local function SetCatalogTabVisual(bg, bar, txt, label, bActive)
-    UI.SetImageColor(bg, bActive and UI.Theme.Sheet or UI.Theme.Clear)
-    UI.Show(bar, bActive)
+    UI.SetImageColor(bg, bActive and UI.Theme.Qinglu or UI.Theme.Clear)
+    UI.Show(bar, false)
     UI.SetText(txt, label)
-    UI.SetTextColor(txt, bActive and UI.Theme.Seal or UI.Theme.InkMid)
+    UI.SetTextColor(txt, bActive and UI.Theme.Sheet or UI.Theme.InkMid)
 end
 
 local function MatchesSearch(item, query)
@@ -291,7 +291,7 @@ local function RefreshPool()
                 UI.SetImageColor(card.bg, rowBg)
 
                 UI.Show(card.badge, true)
-                local badgeFill = UI.Theme.Paper
+                local badgeFill = UI.Theme.Paper2
                 local badgeTxtColor = UI.Theme.InkDim
                 if bSelected then
                     badgeFill = bEnemyTab and UI.Theme.Seal or UI.Theme.Qinglu

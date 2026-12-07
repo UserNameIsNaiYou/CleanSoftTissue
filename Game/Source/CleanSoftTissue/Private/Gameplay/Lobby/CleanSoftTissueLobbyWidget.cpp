@@ -3,6 +3,7 @@
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Base/Support/Network/CleanSoftTissueNetworkSubsystem.h"
 #include "Base/Support/Scenario/CleanSoftTissueScenarioSubsystem.h"
+#include "Base/Support/UI/CleanSoftTissueUIStyle.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
@@ -19,64 +20,14 @@
 #include "Gameplay/Match/CleanSoftTissueMatchSubsystem.h"
 #include "GameplayTagContainer.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "Styling/SlateTypes.h"
 
 namespace CleanSoftTissueLobbyWidgetPrivate
 {
-	constexpr float DesignWidth = 1920.0f;
-	constexpr float DesignHeight = 1080.0f;
+	namespace UiStyle = CleanSoftTissueUIStyle;
 
-	FLinearColor Srgb(uint8 R, uint8 G, uint8 B, uint8 A = 255)
-	{
-		return FLinearColor::FromSRGBColor(FColor(R, G, B, A));
-	}
-
-	const FLinearColor ColPaper = Srgb(0xF6, 0xF0, 0xE3);
-	const FLinearColor ColPaper2 = Srgb(0xED, 0xE6, 0xD5);
-	const FLinearColor ColSheet = Srgb(0xFC, 0xF9, 0xF1);
-	const FLinearColor ColInk = Srgb(0x11, 0x1B, 0x1C);
-	const FLinearColor ColInkMid = Srgb(0x2B, 0x3B, 0x3C);
-	const FLinearColor ColInkDim = Srgb(0x56, 0x67, 0x68);
-	const FLinearColor ColRule = Srgb(0xC8, 0xC0, 0xAF);
-	const FLinearColor ColQinglu = Srgb(0x1B, 0x5D, 0x60);
-	const FLinearColor ColQingluHover = Srgb(0x14, 0x4B, 0x4D);
-	const FLinearColor ColQingluFill = Srgb(0xD3, 0xE9, 0xE5);
-	const FLinearColor ColSeal = Srgb(0xB3, 0x34, 0x29);
-	const FLinearColor ColSealHover = Srgb(0x96, 0x28, 0x1E);
-	const FLinearColor ColGoldFill = Srgb(0xF9, 0xF2, 0xDF);
-	const FLinearColor ColGoldBorder = Srgb(0xB9, 0x8B, 0x38);
-	const FLinearColor ColGoldText = Srgb(0x8F, 0x60, 0x12);
-	const FLinearColor ColMuted = Srgb(0xDF, 0xD8, 0xC8);
-	const FLinearColor ColScrim = FLinearColor(0.06f, 0.09f, 0.10f, 0.65f);
-	const FLinearColor ColClear = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-
-	UTexture2D* GetWhiteTex()
-	{
-		static UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-		return Tex;
-	}
-
-	FSlateBrush MakeBoxBrush(const FLinearColor& Fill, float Radius = 0.0f, const FLinearColor& Border = ColClear, float BorderWidth = 0.0f)
-	{
-		FSlateBrush Brush;
-		if (UTexture2D* Tex = GetWhiteTex())
-		{
-			Brush.SetResourceObject(Tex);
-		}
-		if (Radius > 0.0f || BorderWidth > 0.0f)
-		{
-			Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
-			Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-			Brush.OutlineSettings.CornerRadii = FVector4(Radius, Radius, Radius, Radius);
-			Brush.OutlineSettings.Color = Border;
-			Brush.OutlineSettings.Width = BorderWidth;
-		}
-		else
-		{
-			Brush.DrawAs = ESlateBrushDrawType::Box;
-		}
-		Brush.TintColor = FSlateColor(Fill);
-		return Brush;
-	}
+	constexpr float DesignWidth = UiStyle::CanvasWidth;
+	constexpr float DesignHeight = UiStyle::CanvasHeight;
 
 	UCanvasPanelSlot* Place(UCanvasPanel* Canvas, UWidget* Child, FVector2D Pos, FVector2D Size, int32 ZOrder = 1)
 	{
@@ -90,14 +41,18 @@ namespace CleanSoftTissueLobbyWidgetPrivate
 		return Slot;
 	}
 
-	UImage* AddPanelBg(UWidgetTree* Tree, UCanvasPanel* Canvas, const FLinearColor& Fill, FVector2D Pos, FVector2D Size, int32 ZOrder,
-		float Radius = 0.0f, const FLinearColor& Border = ColClear, float BorderWidth = 0.0f)
+	UImage* AddSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FSlateBrush& Brush, FVector2D Pos, FVector2D Size, int32 ZOrder)
 	{
 		UImage* Img = Tree->ConstructWidget<UImage>(UImage::StaticClass());
-		Img->SetBrush(MakeBoxBrush(Fill, Radius, Border, BorderWidth));
+		Img->SetBrush(Brush);
 		Img->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		Place(Canvas, Img, Pos, Size, ZOrder);
 		return Img;
+	}
+
+	UImage* AddHairline(UWidgetTree* Tree, UCanvasPanel* Canvas, FVector2D Pos, FVector2D Size, int32 ZOrder)
+	{
+		return AddSurface(Tree, Canvas, UiStyle::MakeRoundedBrush(UiStyle::Line, 0.0f), Pos, Size, ZOrder);
 	}
 
 	UTextBlock* AddLabel(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Text, int32 FontSize, const FLinearColor& Color,
@@ -116,17 +71,27 @@ namespace CleanSoftTissueLobbyWidgetPrivate
 		return Txt;
 	}
 
-	UButton* AddStyledButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		const FLinearColor& NormalBg, const FLinearColor& HoverBg, const FLinearColor& TextColor,
-		FVector2D Pos, FVector2D Size, int32 ZOrder = 4, const FLinearColor& BorderColor = ColClear, float BorderWidth = 0.0f)
+	UTextBlock* AddCenteredLabel(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Text, int32 FontSize, const FLinearColor& Color,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 2, ETextJustify::Type Justify = ETextJustify::Center, bool bWrap = false)
+	{
+		const float TextHeight = bWrap ? Size.Y : FontSize * 1.4f;
+		const float TextY = Pos.Y + FMath::Max(0.0f, (Size.Y - TextHeight) * 0.5f);
+		return AddLabel(Tree, Canvas, Text, FontSize, Color, FVector2D(Pos.X, TextY), FVector2D(Size.X, TextHeight), ZOrder, Justify, bWrap);
+	}
+
+	UButton* AddPillButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
+		const FLinearColor& NormalFill, const FLinearColor& HoverFill, const FLinearColor& PressFill, const FLinearColor& TextColor,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 4, const FLinearColor& OutlineColor = UiStyle::Transparent, float OutlineWidth = 0.0f)
 	{
 		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
-		FButtonStyle Style = Btn->GetStyle();
-		Style.Normal = MakeBoxBrush(NormalBg, 6.0f, BorderColor, BorderWidth);
-		Style.Hovered = MakeBoxBrush(HoverBg, 6.0f, BorderColor, BorderWidth);
-		Style.Pressed = MakeBoxBrush(HoverBg, 6.0f, BorderColor, BorderWidth);
-		Style.Disabled = MakeBoxBrush(ColMuted, 6.0f, ColRule, 1.0f);
-		Btn->SetStyle(Style);
+		FButtonStyle ButtonStyle = Btn->GetStyle();
+		ButtonStyle.Normal = UiStyle::MakePillBrush(NormalFill, Size.Y, OutlineColor, OutlineWidth);
+		ButtonStyle.Hovered = UiStyle::MakePillBrush(HoverFill, Size.Y, OutlineColor, OutlineWidth);
+		ButtonStyle.Pressed = UiStyle::MakePillBrush(PressFill, Size.Y, OutlineColor, OutlineWidth);
+		ButtonStyle.Disabled = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::Line, UiStyle::HairlineWidth);
+		ButtonStyle.NormalPadding = FMargin(0.0f);
+		ButtonStyle.PressedPadding = FMargin(0.0f);
+		Btn->SetStyle(ButtonStyle);
 
 		UTextBlock* Txt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		Txt->SetText(FText::FromString(Label));
@@ -145,10 +110,59 @@ namespace CleanSoftTissueLobbyWidgetPrivate
 		Place(Canvas, Btn, Pos, Size, ZOrder);
 		return Btn;
 	}
+
+	UButton* AddPrimaryButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	{
+		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress,
+			UiStyle::Card, Pos, Size, ZOrder);
+	}
+
+	UButton* AddGhostButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	{
+		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLight,
+			UiStyle::Ink, Pos, Size, ZOrder, UiStyle::LineStrong, UiStyle::HairlineWidth);
+	}
+
+	UButton* AddDangerOutlineButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	{
+		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Card, UiStyle::VermilionLight, UiStyle::VermilionLight,
+			UiStyle::Vermilion, Pos, Size, ZOrder, UiStyle::Vermilion, UiStyle::HairlineWidth);
+	}
+
+	UButton* AddDangerButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	{
+		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Vermilion, UiStyle::VermilionHover, UiStyle::Vermilion,
+			UiStyle::Card, Pos, Size, ZOrder);
+	}
+
+	UEditableTextBox* AddPillInput(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& HintText,
+		FVector2D Pos, FVector2D Size, int32 ZOrder)
+	{
+		UEditableTextBox* Input = Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
+		Input->SetHintText(FText::FromString(HintText));
+		FEditableTextBoxStyle InputStyle = Input->GetWidgetStyle();
+		InputStyle.BackgroundImageNormal = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::LineStrong, UiStyle::HairlineWidth);
+		InputStyle.BackgroundImageHovered = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::Green, UiStyle::HairlineWidth);
+		InputStyle.BackgroundImageFocused = UiStyle::MakePillBrush(UiStyle::Card, Size.Y, UiStyle::Green, UiStyle::EmphasisWidth);
+		InputStyle.BackgroundImageReadOnly = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::Line, UiStyle::HairlineWidth);
+		InputStyle.Padding = FMargin(24.0f, 0.0f);
+		InputStyle.ForegroundColor = FSlateColor(UiStyle::Ink);
+		InputStyle.FocusedForegroundColor = FSlateColor(UiStyle::Ink);
+		InputStyle.ReadOnlyForegroundColor = FSlateColor(UiStyle::InkMid);
+		InputStyle.TextStyle.Font.Size = UiStyle::FontSizeBody;
+		InputStyle.TextStyle.SetColorAndOpacity(FSlateColor(UiStyle::Ink));
+		Input->SetWidgetStyle(InputStyle);
+		Place(Canvas, Input, Pos, Size, ZOrder);
+		return Input;
+	}
 }
 
 //*******************************************************************生命周期*******************************************************************//
-//按宋院宣卷视觉规范构建大厅控件树
+//按青岚Bento视觉规范构建大厅控件树
 TSharedRef<SWidget> UCleanSoftTissueLobbyWidget::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
@@ -179,6 +193,10 @@ void UCleanSoftTissueLobbyWidget::NativeConstruct()
 		if (BtnStartSolo) BtnStartSolo->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickStartSolo);
 		if (BtnRandomMatch) BtnRandomMatch->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickRandomMatch);
 		if (BtnDuoMatch) BtnDuoMatch->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickDuoMatch);
+		if (BtnConfirmSoloMode) BtnConfirmSoloMode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmSoloMode);
+		if (BtnConfirmMatchMode) BtnConfirmMatchMode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmMatchMode);
+		if (BtnConfirmDuoMode) BtnConfirmDuoMode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmDuoMode);
+		if (BtnReturnMainMenu) BtnReturnMainMenu->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReturnMainMenu);
 		if (BtnCloseDuoModal) BtnCloseDuoModal->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseDuoModal);
 		if (BtnCreateDuoRoom) BtnCreateDuoRoom->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCreateDuoRoom);
 		if (BtnJoinDuoRoom) BtnJoinDuoRoom->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickJoinDuoRoom);
@@ -232,6 +250,7 @@ void UCleanSoftTissueLobbyWidget::NativeConstruct()
 		}
 	}
 
+	ShowMainMenu();
 	RefreshView();
 	RefreshStatsDisplay();
 	RefreshDuoRoomModal();
@@ -261,16 +280,16 @@ void UCleanSoftTissueLobbyWidget::NativeDestruct()
 
 
 //*******************************************************************界面刷新*******************************************************************//
-//构建1920x1080自适应缩放画布与全部控件
+//构建2560x1440自适应缩放画布与全部控件
 void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 {
 	using namespace CleanSoftTissueLobbyWidgetPrivate;
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	WidgetTree->RootWidget = RootCanvas;
 
-	//全屏宣纸底色
+	//全屏底色
 	UImage* FullBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	FullBg->SetBrush(MakeBoxBrush(ColPaper));
+	FullBg->SetBrush(UiStyle::MakeRoundedBrush(UiStyle::CanvasColor, 0.0f));
 	FullBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	if (UCanvasPanelSlot* BgSlot = RootCanvas->AddChildToCanvas(FullBg))
 	{
@@ -297,40 +316,51 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	SizeBox->AddChild(Canvas);
 
-	//1. 顶栏装裱
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, 116.0f), 1, 0.0f, ColRule, 1.0f);
-	AddPanelBg(WidgetTree, Canvas, ColSeal, FVector2D(64.0f, 28.0f), FVector2D(60.0f, 60.0f), 2, 6.0f);
-	AddLabel(WidgetTree, Canvas, TEXT("论剑"), 22, ColSheet, FVector2D(64.0f, 40.0f), FVector2D(60.0f, 36.0f), 3, ETextJustify::Center);
-	AddLabel(WidgetTree, Canvas, TEXT("清风剑域 · 灵宠论剑"), 32, ColInk, FVector2D(144.0f, 22.0f), FVector2D(520.0f, 44.0f), 3);
-	AddLabel(WidgetTree, Canvas, TEXT("轻联网策略构筑 · 权威战报演出"), 15, ColInkDim, FVector2D(146.0f, 68.0f), FVector2D(520.0f, 28.0f), 3);
+	//大厅主菜单屏
+	UCanvasPanel* MainMenuCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+	Place(Canvas, MainMenuCanvas, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 1);
+	MainMenuCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	PanelMainMenu = MainMenuCanvas;
+
+	//1. 顶栏
+	AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakeCardBrush(), FVector2D(53.0f, 40.0f), FVector2D(2454.0f, 160.0f), 1);
+	AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakeCircleBrush(80.0f, UiStyle::Green), FVector2D(93.0f, 80.0f), FVector2D(80.0f, 80.0f), 2);
+	AddCenteredLabel(WidgetTree, MainMenuCanvas, TEXT("论剑"), UiStyle::FontSizeBody, UiStyle::Card,
+		FVector2D(93.0f, 80.0f), FVector2D(80.0f, 80.0f), 3);
+	AddLabel(WidgetTree, MainMenuCanvas, TEXT("清风剑域 · 灵宠论剑"), UiStyle::FontSizeDisplay, UiStyle::Ink,
+		FVector2D(201.0f, 75.0f), FVector2D(760.0f, 56.0f), 3);
+	AddLabel(WidgetTree, MainMenuCanvas, TEXT("轻联网策略构筑 · 权威战报演出"), UiStyle::FontSizeCaption, UiStyle::InkDim,
+		FVector2D(201.0f, 137.0f), FVector2D(760.0f, 28.0f), 3);
 
 	//右上角联机，战绩与昵称栏
-	TxtServerStatus = AddLabel(WidgetTree, Canvas, TEXT("连接服务端中..."), 14, ColQinglu, FVector2D(620.0f, 16.0f), FVector2D(520.0f, 24.0f), 3, ETextJustify::Right);
-	TxtUserId = AddLabel(WidgetTree, Canvas, TEXT("游客身份未就绪"), 13, ColInkDim, FVector2D(620.0f, 44.0f), FVector2D(520.0f, 24.0f), 3, ETextJustify::Right);
-	TxtPlayerStats = AddLabel(WidgetTree, Canvas, TEXT("随机匹配积分 1000  |  胜率 --  |  连胜 0  |  幽灵池 0"), 13, ColGoldText, FVector2D(620.0f, 74.0f), FVector2D(520.0f, 24.0f), 3, ETextJustify::Right);
+	TxtServerStatus = AddLabel(WidgetTree, MainMenuCanvas, TEXT("连接服务端中..."), UiStyle::FontSizeBody, UiStyle::Green,
+		FVector2D(827.0f, 70.0f), FVector2D(640.0f, 28.0f), 3, ETextJustify::Right);
+	TxtUserId = AddLabel(WidgetTree, MainMenuCanvas, TEXT("游客身份未就绪"), UiStyle::FontSizeMicro, UiStyle::InkDim,
+		FVector2D(827.0f, 106.0f), FVector2D(640.0f, 24.0f), 3, ETextJustify::Right);
+	TxtPlayerStats = AddLabel(WidgetTree, MainMenuCanvas, TEXT("随机匹配积分 1000  |  胜率 --  |  连胜 0  |  幽灵池 0"),
+		UiStyle::FontSizeCaption, UiStyle::GoldText, FVector2D(827.0f, 136.0f), FVector2D(640.0f, 26.0f), 3, ETextJustify::Right);
 
-	InputDisplayName = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
-	InputDisplayName->SetHintText(FText::FromString(TEXT("输入道号昵称")));
-	Place(Canvas, InputDisplayName, FVector2D(1164.0f, 32.0f), FVector2D(216.0f, 50.0f), 4);
-
-	BtnRename = AddStyledButton(WidgetTree, Canvas, TEXT("改名"), 15, ColQinglu, ColQingluHover, ColSheet,
-		FVector2D(1392.0f, 32.0f), FVector2D(94.0f, 50.0f), 4);
-	BtnOpenHistory = AddStyledButton(WidgetTree, Canvas, TEXT("战报历史"), 15, ColGoldFill, ColPaper, ColGoldText,
-		FVector2D(1498.0f, 32.0f), FVector2D(164.0f, 50.0f), 4, ColGoldBorder, 1.5f);
-	BtnReconnect = AddStyledButton(WidgetTree, Canvas, TEXT("重连登录"), 15, ColPaper2, ColQingluFill, ColInk,
-		FVector2D(1674.0f, 32.0f), FVector2D(170.0f, 50.0f), 4, ColQinglu, 1.5f);
+	InputDisplayName = AddPillInput(WidgetTree, MainMenuCanvas, TEXT("输入道号昵称"),
+		FVector2D(1499.0f, 90.0f), FVector2D(320.0f, 60.0f), 4);
+	BtnRename = AddPrimaryButton(WidgetTree, MainMenuCanvas, TEXT("改名"), UiStyle::FontSizeBody,
+		FVector2D(1835.0f, 90.0f), FVector2D(140.0f, 60.0f), 4);
+	BtnOpenHistory = AddPillButton(WidgetTree, MainMenuCanvas, TEXT("战报历史"), UiStyle::FontSizeBody,
+		UiStyle::GoldLight, UiStyle::Card, UiStyle::Card, UiStyle::GoldText,
+		FVector2D(1991.0f, 90.0f), FVector2D(230.0f, 60.0f), 4, UiStyle::Gold, UiStyle::HairlineWidth);
+	BtnReconnect = AddGhostButton(WidgetTree, MainMenuCanvas, TEXT("重连登录"), UiStyle::FontSizeBody,
+		FVector2D(2237.0f, 90.0f), FVector2D(230.0f, 60.0f), 4);
 
 	//2. 未完成对局恢复横幅
 	UCanvasPanel* ResumeBanner = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, ResumeBanner, FVector2D(98.0f, 144.0f), FVector2D(1724.0f, 82.0f), 3);
+	Place(MainMenuCanvas, ResumeBanner, FVector2D(53.0f, 216.0f), FVector2D(2454.0f, 110.0f), 3);
 	PanelResumeBanner = ResumeBanner;
-	AddPanelBg(WidgetTree, ResumeBanner, ColGoldFill, FVector2D(0.0f, 0.0f), FVector2D(1724.0f, 82.0f), 0, 8.0f, ColGoldBorder, 2.0f);
-	TxtResumeInfo = AddLabel(WidgetTree, ResumeBanner, TEXT("检测到未完成的对局，可继续上次进度或放弃重开"), 20, ColGoldText,
-		FVector2D(32.0f, 24.0f), FVector2D(1160.0f, 36.0f), 2);
-	BtnResumeMatch = AddStyledButton(WidgetTree, ResumeBanner, TEXT("继续对局"), 18, ColQinglu, ColQingluHover, ColSheet,
-		FVector2D(1300.0f, 16.0f), FVector2D(196.0f, 50.0f), 3);
-	BtnAbandonActive = AddStyledButton(WidgetTree, ResumeBanner, TEXT("放弃旧局"), 18, ColSheet, ColPaper2, ColSeal,
-		FVector2D(1514.0f, 16.0f), FVector2D(180.0f, 50.0f), 3, ColSeal, 1.5f);
+	AddSurface(WidgetTree, ResumeBanner, UiStyle::MakeGoldCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(2454.0f, 110.0f), 0);
+	TxtResumeInfo = AddCenteredLabel(WidgetTree, ResumeBanner, TEXT("检测到未完成的对局，可继续上次进度或放弃重开"),
+		UiStyle::FontSizeTitle, UiStyle::GoldText, FVector2D(40.0f, 0.0f), FVector2D(1806.0f, 110.0f), 2, ETextJustify::Left);
+	BtnResumeMatch = AddPrimaryButton(WidgetTree, ResumeBanner, TEXT("继续对局"), UiStyle::FontSizeTitle,
+		FVector2D(1878.0f, 26.0f), FVector2D(280.0f, 58.0f), 3);
+	BtnAbandonActive = AddDangerOutlineButton(WidgetTree, ResumeBanner, TEXT("放弃旧局"), UiStyle::FontSizeTitle,
+		FVector2D(2174.0f, 26.0f), FVector2D(240.0f, 58.0f), 3);
 	ResumeBanner->SetVisibility(ESlateVisibility::Collapsed);
 
 	//3. 四大玩法主入口卡片
@@ -341,11 +371,7 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 		const TCHAR* SubTitle;
 		const TCHAR* Desc;
 		const TCHAR* BtnText;
-		FLinearColor Accent;
-		FLinearColor BtnBg;
-		FLinearColor BtnHover;
-		FLinearColor BtnTextCol;
-		bool bPrimary;
+		bool bSecondary;
 	};
 
 	const FModeCardSpec Cards[4] = {
@@ -355,7 +381,7 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 			TEXT("AI妖兽与妖王 · 15关阶梯挑战"),
 			TEXT("5心10胜通关，每回合10金+1次免费刷新。\n购置灵宠、主动招式、6门秘术与丹药，同名自动升至三星，无回合倒计时。"),
 			TEXT("开始单机游玩"),
-			ColSeal, ColSeal, ColSealHover, ColSheet, true
+			false
 		},
 		{
 			TEXT("幽灵"),
@@ -363,7 +389,7 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 			TEXT("异步真人幽灵池 · 0秒秒匹"),
 			TEXT("5心10胜异步真人镜像对抗，按同回合/相近胜场抽样真实玩家阵容（冷启动自动回退AI），累计积分、胜率、连胜与历史战报回放。"),
 			TEXT("开始随机匹配"),
-			ColQinglu, ColQinglu, ColQingluHover, ColSheet, true
+			false
 		},
 		{
 			TEXT("双人"),
@@ -371,7 +397,7 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 			TEXT("房间码好友实时 1v1 同桌"),
 			TEXT("创建4位房间码邀请好友同桌对决，默认6心决胜，每回合60秒倒计时+3秒宽限自动锁阵，WebSocket实时推送并支持断线重连。"),
 			TEXT("进入双人房间"),
-			ColGoldBorder, ColGoldBorder, ColGoldText, ColSheet, true
+			false
 		},
 		{
 			TEXT("演武"),
@@ -379,35 +405,45 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 			TEXT("自由配装与权威战报沙盒"),
 			TEXT("无经济与心数限制，自由任选灵宠、主动大招、任意数量秘术与挑战强敌，直连服务端模拟战报验证数值与特效。"),
 			TEXT("进入演武测试"),
-			ColQinglu, ColQinglu, ColQingluHover, ColSheet, true
+			true
 		},
 	};
 
-	const float CardStartX = 98.0f;
-	const float CardY = 258.0f;
-	const float CardW = 410.0f;
-	const float CardH = 610.0f;
-	const float CardGap = 28.0f;
+	const float CardStartX = 53.0f;
+	const float CardY = 342.0f;
+	const float CardW = 601.0f;
+	const float CardH = 903.0f;
+	const float CardGap = 16.0f;
 
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
 		const FModeCardSpec& Spec = Cards[Index];
 		const float X = CardStartX + Index * (CardW + CardGap);
-		const FLinearColor BorderCol = Spec.bPrimary ? Spec.Accent : ColRule;
+		const FLinearColor TagFill = Spec.bSecondary ? UiStyle::Card : UiStyle::GreenLight;
+		const FLinearColor TagLine = Spec.bSecondary ? UiStyle::Line : UiStyle::GreenLine;
+		const FLinearColor TagText = Spec.bSecondary ? UiStyle::InkMid : UiStyle::Green;
+		const FLinearColor SubText = Spec.bSecondary ? UiStyle::InkMid : UiStyle::Green;
 
-		AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(X, CardY), FVector2D(CardW, CardH), 2, 10.0f, BorderCol, Spec.bPrimary ? 2.5f : 1.5f);
-		AddPanelBg(WidgetTree, Canvas, Spec.Accent, FVector2D(X, CardY), FVector2D(CardW, 8.0f), 3);
+		AddSurface(WidgetTree, MainMenuCanvas, Spec.bSecondary ? UiStyle::MakeSubCardBrush() : UiStyle::MakeCardBrush(),
+			FVector2D(X, CardY), FVector2D(CardW, CardH), 2);
+		AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakePillBrush(TagFill, 48.0f, TagLine, UiStyle::HairlineWidth),
+			FVector2D(X + 43.0f, CardY + 56.0f), FVector2D(96.0f, 48.0f), 3);
+		AddCenteredLabel(WidgetTree, MainMenuCanvas, Spec.Seal, UiStyle::FontSizeBody, TagText,
+			FVector2D(X + 43.0f, CardY + 56.0f), FVector2D(96.0f, 48.0f), 4);
 
-		AddPanelBg(WidgetTree, Canvas, Spec.Accent, FVector2D(X + 32.0f, CardY + 42.0f), FVector2D(72.0f, 36.0f), 3, 4.0f);
-		AddLabel(WidgetTree, Canvas, Spec.Seal, 16, ColSheet, FVector2D(X + 32.0f, CardY + 48.0f), FVector2D(72.0f, 26.0f), 4, ETextJustify::Center);
+		AddLabel(WidgetTree, MainMenuCanvas, Spec.Title, UiStyle::FontSizeHero, UiStyle::Ink,
+			FVector2D(X + 43.0f, CardY + 139.0f), FVector2D(CardW - 86.0f, 59.0f), 3);
+		AddLabel(WidgetTree, MainMenuCanvas, Spec.SubTitle, UiStyle::FontSizeBody, SubText,
+			FVector2D(X + 43.0f, CardY + 211.0f), FVector2D(CardW - 86.0f, 43.0f), 3);
+		AddHairline(WidgetTree, MainMenuCanvas, FVector2D(X + 43.0f, CardY + 275.0f), FVector2D(CardW - 86.0f, UiStyle::HairlineWidth), 3);
+		AddLabel(WidgetTree, MainMenuCanvas, Spec.Desc, UiStyle::FontSizeBody, UiStyle::InkMid,
+			FVector2D(X + 43.0f, CardY + 307.0f), FVector2D(CardW - 86.0f, 320.0f), 3, ETextJustify::Left, true);
 
-		AddLabel(WidgetTree, Canvas, Spec.Title, 32, ColInk, FVector2D(X + 32.0f, CardY + 104.0f), FVector2D(CardW - 64.0f, 44.0f), 3);
-		AddLabel(WidgetTree, Canvas, Spec.SubTitle, 16, Spec.Accent, FVector2D(X + 32.0f, CardY + 158.0f), FVector2D(CardW - 64.0f, 32.0f), 3);
-		AddPanelBg(WidgetTree, Canvas, ColRule, FVector2D(X + 32.0f, CardY + 206.0f), FVector2D(CardW - 64.0f, 1.5f), 3);
-		AddLabel(WidgetTree, Canvas, Spec.Desc, 16, ColInkMid, FVector2D(X + 32.0f, CardY + 230.0f), FVector2D(CardW - 64.0f, 240.0f), 3, ETextJustify::Left, true);
-
-		UButton* ActionBtn = AddStyledButton(WidgetTree, Canvas, Spec.BtnText, 20, Spec.BtnBg, Spec.BtnHover, Spec.BtnTextCol,
-			FVector2D(X + 32.0f, CardY + CardH - 96.0f), FVector2D(CardW - 64.0f, 64.0f), 4);
+		const FVector2D BtnPos(X + 43.0f, CardY + CardH - 128.0f);
+		const FVector2D BtnSize(CardW - 86.0f, 85.0f);
+		UButton* ActionBtn = Spec.bSecondary
+			? AddGhostButton(WidgetTree, MainMenuCanvas, Spec.BtnText, UiStyle::FontSizeTitle, BtnPos, BtnSize, 4)
+			: AddPrimaryButton(WidgetTree, MainMenuCanvas, Spec.BtnText, UiStyle::FontSizeTitle, BtnPos, BtnSize, 4);
 
 		if (Index == 0) BtnStartSolo = ActionBtn;
 		else if (Index == 1) BtnRandomMatch = ActionBtn;
@@ -416,161 +452,287 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 	}
 
 	//4. 底部状态栏
-	AddPanelBg(WidgetTree, Canvas, ColPaper2, FVector2D(98.0f, 922.0f), FVector2D(1724.0f, 88.0f), 2, 8.0f, ColRule, 1.0f);
-	TxtToast = AddLabel(WidgetTree, Canvas, TEXT("正在自动执行游客登录，请确保本地服务端 Server\\scripts\\run_local.bat 已运行..."),
-		17, ColInkMid, FVector2D(128.0f, 950.0f), FVector2D(1664.0f, 36.0f), 3, ETextJustify::Center);
+	AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakeCardBrush(), FVector2D(53.0f, 1261.0f), FVector2D(2454.0f, 110.0f), 2);
+	TxtToast = AddCenteredLabel(WidgetTree, MainMenuCanvas, TEXT("正在自动执行游客登录，请确保本地服务端 Server\\scripts\\run_local.bat 已运行..."),
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(93.0f, 1261.0f), FVector2D(2374.0f, 110.0f), 3);
 
-	//5. 战绩统计与历史战报回放弹窗
+	//5. 模式选择屏
+	UCanvasPanel* ModeCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+	Place(Canvas, ModeCanvas, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 1);
+	PanelModeSelect = ModeCanvas;
+	ModeCanvas->SetVisibility(ESlateVisibility::Collapsed);
+
+	AddLabel(WidgetTree, ModeCanvas, TEXT("选择模式"), UiStyle::FontSizeDisplay, UiStyle::Ink,
+		FVector2D(53.0f, 53.0f), FVector2D(900.0f, 60.0f), 2);
+	AddLabel(WidgetTree, ModeCanvas, TEXT("三个模式共用同一套备战与战斗界面，差别只在对手来源与结算方式。"),
+		UiStyle::FontSizeCaption, UiStyle::InkMid, FVector2D(53.0f, 125.0f), FVector2D(1400.0f, 32.0f), 2);
+
+	struct FModeDetailSpec
+	{
+		const TCHAR* Name;
+		const TCHAR* Summary;
+		const TCHAR* RowKeys[5];
+		const TCHAR* RowValues[5];
+		const TCHAR* BtnText;
+	};
+
+	const FModeDetailSpec ModeDetails[3] = {
+		{
+			TEXT("单机游玩"),
+			TEXT("AI妖兽与妖王15关阶梯挑战，无回合倒计时。"),
+			{ TEXT("目标"), TEXT("道心"), TEXT("对手"), TEXT("计时"), TEXT("备战") },
+			{ TEXT("10胜通关"), TEXT("5颗"), TEXT("AI妖兽与妖王"), TEXT("无回合倒计时"), TEXT("每回合10金+1次免费刷新") },
+			TEXT("开始单机游玩")
+		},
+		{
+			TEXT("随机匹配"),
+			TEXT("按同回合与相近胜场抽样真实玩家阵容，冷启动自动回退AI。"),
+			{ TEXT("目标"), TEXT("道心"), TEXT("对手"), TEXT("结算"), TEXT("战绩") },
+			{ TEXT("10胜通关"), TEXT("5颗"), TEXT("异步真人幽灵池"), TEXT("服务端算完下发，客户端完整重放"), TEXT("累计积分、胜率、连胜与历史战报") },
+			TEXT("开始随机匹配")
+		},
+		{
+			TEXT("双人对战"),
+			TEXT("创建4位房间码邀请好友同桌对决，默认6心决胜。"),
+			{ TEXT("目标"), TEXT("道心"), TEXT("对手"), TEXT("计时"), TEXT("同步") },
+			{ TEXT("先归零道心者负"), TEXT("6颗"), TEXT("房间码好友"), TEXT("每回合60秒+3秒宽限"), TEXT("WebSocket实时推送并支持断线重连") },
+			TEXT("进入双人房间")
+		},
+	};
+
+	const float ModeCardY = 190.0f;
+	const float ModeCardW = 807.0f;
+	const float ModeCardH = 860.0f;
+	const float ModeCardGap = 16.0f;
+
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const FModeDetailSpec& Spec = ModeDetails[Index];
+		const float X = 53.0f + Index * (ModeCardW + ModeCardGap);
+
+		UImage* CardBg = AddSurface(WidgetTree, ModeCanvas, UiStyle::MakeCardBrush(),
+			FVector2D(X, ModeCardY), FVector2D(ModeCardW, ModeCardH), 2);
+		AddLabel(WidgetTree, ModeCanvas, Spec.Name, UiStyle::FontSizeHero, UiStyle::Ink,
+			FVector2D(X + 40.0f, ModeCardY + 40.0f), FVector2D(ModeCardW - 80.0f, 48.0f), 3);
+		AddLabel(WidgetTree, ModeCanvas, Spec.Summary, UiStyle::FontSizeBody, UiStyle::InkMid,
+			FVector2D(X + 40.0f, ModeCardY + 100.0f), FVector2D(ModeCardW - 80.0f, 60.0f), 3, ETextJustify::Left, true);
+		AddHairline(WidgetTree, ModeCanvas, FVector2D(X + 40.0f, ModeCardY + 176.0f),
+			FVector2D(ModeCardW - 80.0f, UiStyle::HairlineWidth), 3);
+
+		for (int32 RowIndex = 0; RowIndex < 5; ++RowIndex)
+		{
+			const float RowY = ModeCardY + 190.0f + RowIndex * 88.0f;
+			AddCenteredLabel(WidgetTree, ModeCanvas, Spec.RowKeys[RowIndex], UiStyle::FontSizeCaption, UiStyle::InkDim,
+				FVector2D(X + 40.0f, RowY), FVector2D(240.0f, 88.0f), 3, ETextJustify::Left);
+			AddCenteredLabel(WidgetTree, ModeCanvas, Spec.RowValues[RowIndex], UiStyle::FontSizeBody, UiStyle::Ink,
+				FVector2D(X + 280.0f, RowY), FVector2D(ModeCardW - 320.0f, 88.0f), 3, ETextJustify::Right);
+			if (RowIndex < 4)
+			{
+				AddHairline(WidgetTree, ModeCanvas, FVector2D(X + 40.0f, RowY + 87.0f),
+					FVector2D(ModeCardW - 80.0f, UiStyle::HairlineWidth), 3);
+			}
+		}
+
+		UButton* ConfirmBtn = AddPrimaryButton(WidgetTree, ModeCanvas, Spec.BtnText, UiStyle::FontSizeTitle,
+			FVector2D(X + 40.0f, ModeCardY + ModeCardH - 128.0f), FVector2D(ModeCardW - 80.0f, 88.0f), 4);
+
+		if (Index == 0)
+		{
+			ImgModeCardSolo = CardBg;
+			BtnConfirmSoloMode = ConfirmBtn;
+		}
+		else if (Index == 1)
+		{
+			ImgModeCardMatch = CardBg;
+			BtnConfirmMatchMode = ConfirmBtn;
+		}
+		else
+		{
+			ImgModeCardDuo = CardBg;
+			BtnConfirmDuoMode = ConfirmBtn;
+		}
+	}
+
+	//匹配模式说明与返回主菜单
+	AddSurface(WidgetTree, ModeCanvas, UiStyle::MakeGreenCardBrush(), FVector2D(53.0f, 1066.0f), FVector2D(2454.0f, 196.0f), 2);
+	AddLabel(WidgetTree, ModeCanvas, TEXT("匹配模式说明：点击对战后服务端按你当前胜场取一位对手，在服务端完成整场演算并下发结果；客户端收到对手队伍快照后完整重放整场战斗，你不可干预，可自动播放、倍速或跳过。"),
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(93.0f, 1106.0f), FVector2D(1900.0f, 116.0f), 3, ETextJustify::Left, true);
+	BtnReturnMainMenu = AddGhostButton(WidgetTree, ModeCanvas, TEXT("返回主菜单"), UiStyle::FontSizeBody,
+		FVector2D(2147.0f, 1124.0f), FVector2D(320.0f, 80.0f), 4);
+
+	//模式选择屏状态栏
+	AddSurface(WidgetTree, ModeCanvas, UiStyle::MakeCardBrush(), FVector2D(53.0f, 1278.0f), FVector2D(2454.0f, 110.0f), 2);
+	TxtModeToast = AddCenteredLabel(WidgetTree, ModeCanvas, TEXT("请选择模式，点击卡片主按钮开始对局。"),
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(93.0f, 1278.0f), FVector2D(2374.0f, 110.0f), 3);
+
+	//6. 战绩统计与历史战报回放弹窗
 	UCanvasPanel* HistoryOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	Place(Canvas, HistoryOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 60);
 	PanelHistoryModal = HistoryOverlay;
-	AddPanelBg(WidgetTree, HistoryOverlay, ColScrim, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeRoundedBrush(UiStyle::Scrim, 0.0f),
+		FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
 
-	const float ModalX = 160.0f;
-	const float ModalY = 96.0f;
-	const float ModalW = 1600.0f;
-	const float ModalH = 888.0f;
-	AddPanelBg(WidgetTree, HistoryOverlay, ColSheet, FVector2D(ModalX, ModalY), FVector2D(ModalW, ModalH), 1, 10.0f, ColGoldBorder, 2.5f);
-	AddPanelBg(WidgetTree, HistoryOverlay, ColQinglu, FVector2D(ModalX, ModalY), FVector2D(ModalW, 8.0f), 2);
-	AddLabel(WidgetTree, HistoryOverlay, TEXT("战绩统计与历史战报回放"), 28, ColInk, FVector2D(ModalX + 36.0f, ModalY + 26.0f), FVector2D(620.0f, 40.0f), 3);
+	const float ModalX = 213.0f;
+	const float ModalY = 128.0f;
+	const float ModalW = 2133.0f;
+	const float ModalH = 1184.0f;
+	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeCardBrush(), FVector2D(ModalX, ModalY), FVector2D(ModalW, ModalH), 1);
+	AddLabel(WidgetTree, HistoryOverlay, TEXT("战绩统计与历史战报回放"), UiStyle::FontSizeHero, UiStyle::Ink,
+		FVector2D(ModalX + 48.0f, ModalY + 31.0f), FVector2D(900.0f, 52.0f), 3);
 
-	BtnRefreshHistory = AddStyledButton(WidgetTree, HistoryOverlay, TEXT("刷新战报"), 16, ColPaper2, ColQingluFill, ColInk,
-		FVector2D(ModalX + ModalW - 320.0f, ModalY + 22.0f), FVector2D(132.0f, 46.0f), 4, ColQinglu, 1.5f);
-	BtnCloseHistory = AddStyledButton(WidgetTree, HistoryOverlay, TEXT("关闭"), 16, ColSeal, ColSealHover, ColSheet,
-		FVector2D(ModalX + ModalW - 170.0f, ModalY + 22.0f), FVector2D(132.0f, 46.0f), 4);
+	BtnRefreshHistory = AddGhostButton(WidgetTree, HistoryOverlay, TEXT("刷新战报"), UiStyle::FontSizeBody,
+		FVector2D(ModalX + 1709.0f, ModalY + 27.0f), FVector2D(180.0f, 60.0f), 4);
+	BtnCloseHistory = AddDangerButton(WidgetTree, HistoryOverlay, TEXT("关闭"), UiStyle::FontSizeBody,
+		FVector2D(ModalX + 1905.0f, ModalY + 27.0f), FVector2D(180.0f, 60.0f), 4);
 
 	//战绩统计横幅
-	AddPanelBg(WidgetTree, HistoryOverlay, ColGoldFill, FVector2D(ModalX + 36.0f, ModalY + 86.0f), FVector2D(ModalW - 72.0f, 56.0f), 2, 6.0f, ColGoldBorder, 1.5f);
-	TxtHistoryStatsBanner = AddLabel(WidgetTree, HistoryOverlay, TEXT("正在加载随机匹配积分、胜率、连胜与幽灵池统计..."),
-		17, ColGoldText, FVector2D(ModalX + 54.0f, ModalY + 100.0f), FVector2D(ModalW - 108.0f, 30.0f), 3);
+	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeRoundedBrush(UiStyle::GoldLight, UiStyle::SubRadius, UiStyle::Gold, UiStyle::EmphasisWidth),
+		FVector2D(ModalX + 48.0f, ModalY + 114.0f), FVector2D(ModalW - 96.0f, 75.0f), 2);
+	TxtHistoryStatsBanner = AddCenteredLabel(WidgetTree, HistoryOverlay, TEXT("正在加载随机匹配积分、胜率、连胜与幽灵池统计..."),
+		UiStyle::FontSizeBody, UiStyle::GoldText, FVector2D(ModalX + 72.0f, ModalY + 114.0f), FVector2D(ModalW - 144.0f, 75.0f), 3, ETextJustify::Left);
 
 	//左栏：近期对局列表（最多6行）
-	const float LeftPaneX = ModalX + 36.0f;
-	const float LeftPaneY = ModalY + 162.0f;
-	const float LeftPaneW = 680.0f;
-	const float LeftPaneH = 692.0f;
-	AddPanelBg(WidgetTree, HistoryOverlay, ColPaper, FVector2D(LeftPaneX, LeftPaneY), FVector2D(LeftPaneW, LeftPaneH), 2, 8.0f, ColRule, 1.5f);
-	AddLabel(WidgetTree, HistoryOverlay, TEXT("近期对局记录（点击右侧「查看」展开各回合战报）"), 16, ColInk,
-		FVector2D(LeftPaneX + 18.0f, LeftPaneY + 14.0f), FVector2D(LeftPaneW - 36.0f, 28.0f), 3);
+	const float LeftPaneX = ModalX + 48.0f;
+	const float LeftPaneY = ModalY + 216.0f;
+	const float LeftPaneW = 907.0f;
+	const float LeftPaneH = 923.0f;
+	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeSubCardBrush(), FVector2D(LeftPaneX, LeftPaneY), FVector2D(LeftPaneW, LeftPaneH), 2);
+	AddLabel(WidgetTree, HistoryOverlay, TEXT("近期对局记录（点击右侧「查看」展开各回合战报）"), UiStyle::FontSizeBody, UiStyle::Ink,
+		FVector2D(LeftPaneX + 24.0f, LeftPaneY + 18.0f), FVector2D(LeftPaneW - 48.0f, 36.0f), 3);
 	TxtHistoryEmpty = AddLabel(WidgetTree, HistoryOverlay, TEXT("暂无历史对局记录，完成任意回合战斗后即可在此回放。"),
-		16, ColInkDim, FVector2D(LeftPaneX + 24.0f, LeftPaneY + 80.0f), FVector2D(LeftPaneW - 48.0f, 60.0f), 4, ETextJustify::Center, true);
+		UiStyle::FontSizeBody, UiStyle::InkDim, FVector2D(LeftPaneX + 32.0f, LeftPaneY + 106.0f), FVector2D(LeftPaneW - 64.0f, 80.0f), 4, ETextJustify::Center, true);
 
 	for (int32 Index = 0; Index < 6; ++Index)
 	{
-		const float RowY = LeftPaneY + 54.0f + Index * 104.0f;
+		const float RowY = LeftPaneY + 72.0f + Index * 139.0f;
+		const float RowW = LeftPaneW - 44.0f;
+		const float RowH = 123.0f;
 		UCanvasPanel* RowPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-		Place(HistoryOverlay, RowPanel, FVector2D(LeftPaneX + 16.0f, RowY), FVector2D(LeftPaneW - 32.0f, 92.0f), 4);
+		Place(HistoryOverlay, RowPanel, FVector2D(LeftPaneX + 22.0f, RowY), FVector2D(RowW, RowH), 4);
 
 		FHistoryMatchRowWidgets& Row = HistoryMatchRows[Index];
 		Row.Root = RowPanel;
-		Row.Bg = AddPanelBg(WidgetTree, RowPanel, ColSheet, FVector2D(0.0f, 0.0f), FVector2D(LeftPaneW - 32.0f, 92.0f), 0, 6.0f, ColRule, 1.5f);
-		Row.Title = AddLabel(WidgetTree, RowPanel, TEXT(""), 17, ColInk, FVector2D(16.0f, 12.0f), FVector2D(500.0f, 28.0f), 2);
-		Row.Detail = AddLabel(WidgetTree, RowPanel, TEXT(""), 14, ColInkMid, FVector2D(16.0f, 46.0f), FVector2D(500.0f, 34.0f), 2);
-		Row.BtnSelect = AddStyledButton(WidgetTree, RowPanel, TEXT("查看战报"), 14, ColQinglu, ColQingluHover, ColSheet,
-			FVector2D(LeftPaneW - 152.0f, 22.0f), FVector2D(104.0f, 48.0f), 3);
+		Row.Bg = AddSurface(WidgetTree, RowPanel, UiStyle::MakeCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(RowW, RowH), 0);
+		Row.Title = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeBody, UiStyle::Ink,
+			FVector2D(22.0f, 18.0f), FVector2D(RowW - 220.0f, 36.0f), 2);
+		Row.Detail = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeCaption, UiStyle::InkMid,
+			FVector2D(22.0f, 64.0f), FVector2D(RowW - 220.0f, 36.0f), 2);
+		Row.BtnSelect = AddGhostButton(WidgetTree, RowPanel, TEXT("查看战报"), UiStyle::FontSizeCaption,
+			FVector2D(RowW - 164.0f, 32.0f), FVector2D(140.0f, 60.0f), 3);
 		RowPanel->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
 	//右栏：选中对局的逐回合战报（每页8条 + 翻页）
-	const float RightPaneX = LeftPaneX + LeftPaneW + 24.0f;
+	const float RightPaneX = LeftPaneX + LeftPaneW + 32.0f;
 	const float RightPaneY = LeftPaneY;
-	const float RightPaneW = ModalW - 72.0f - LeftPaneW - 24.0f;
+	const float RightPaneW = ModalW - 96.0f - LeftPaneW - 32.0f;
 	const float RightPaneH = LeftPaneH;
-	AddPanelBg(WidgetTree, HistoryOverlay, ColPaper, FVector2D(RightPaneX, RightPaneY), FVector2D(RightPaneW, RightPaneH), 2, 8.0f, ColRule, 1.5f);
-	TxtHistoryBattlesHeader = AddLabel(WidgetTree, HistoryOverlay, TEXT("该局回合战报"), 16, ColInk,
-		FVector2D(RightPaneX + 18.0f, RightPaneY + 14.0f), FVector2D(RightPaneW - 36.0f, 28.0f), 3);
+	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeSubCardBrush(), FVector2D(RightPaneX, RightPaneY), FVector2D(RightPaneW, RightPaneH), 2);
+	TxtHistoryBattlesHeader = AddLabel(WidgetTree, HistoryOverlay, TEXT("该局回合战报"), UiStyle::FontSizeBody, UiStyle::Ink,
+		FVector2D(RightPaneX + 24.0f, RightPaneY + 18.0f), FVector2D(RightPaneW - 48.0f, 36.0f), 3);
 
 	for (int32 Index = 0; Index < 8; ++Index)
 	{
-		const float RowY = RightPaneY + 52.0f + Index * 72.0f;
+		const float RowY = RightPaneY + 70.0f + Index * 96.0f;
+		const float RowW = RightPaneW - 44.0f;
+		const float RowH = 85.0f;
 		UCanvasPanel* RowPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-		Place(HistoryOverlay, RowPanel, FVector2D(RightPaneX + 16.0f, RowY), FVector2D(RightPaneW - 32.0f, 64.0f), 4);
+		Place(HistoryOverlay, RowPanel, FVector2D(RightPaneX + 22.0f, RowY), FVector2D(RowW, RowH), 4);
 
 		FHistoryBattleRowWidgets& Row = HistoryBattleRows[Index];
 		Row.Root = RowPanel;
-		Row.Bg = AddPanelBg(WidgetTree, RowPanel, ColSheet, FVector2D(0.0f, 0.0f), FVector2D(RightPaneW - 32.0f, 64.0f), 0, 6.0f, ColRule, 1.0f);
-		Row.Title = AddLabel(WidgetTree, RowPanel, TEXT(""), 16, ColInk, FVector2D(16.0f, 8.0f), FVector2D(RightPaneW - 180.0f, 24.0f), 2);
-		Row.Detail = AddLabel(WidgetTree, RowPanel, TEXT(""), 13, ColInkDim, FVector2D(16.0f, 34.0f), FVector2D(RightPaneW - 180.0f, 22.0f), 2);
-		Row.BtnReplay = AddStyledButton(WidgetTree, RowPanel, TEXT("重播"), 14, ColSeal, ColSealHover, ColSheet,
-			FVector2D(RightPaneW - 144.0f, 12.0f), FVector2D(96.0f, 40.0f), 3);
+		Row.Bg = AddSurface(WidgetTree, RowPanel, UiStyle::MakeCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(RowW, RowH), 0);
+		Row.Title = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeBody, UiStyle::Ink,
+			FVector2D(22.0f, 12.0f), FVector2D(RowW - 200.0f, 32.0f), 2);
+		Row.Detail = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeCaption, UiStyle::InkDim,
+			FVector2D(22.0f, 46.0f), FVector2D(RowW - 200.0f, 28.0f), 2);
+		Row.BtnReplay = AddPrimaryButton(WidgetTree, RowPanel, TEXT("重播"), UiStyle::FontSizeCaption,
+			FVector2D(RowW - 152.0f, 16.0f), FVector2D(128.0f, 54.0f), 3);
 		RowPanel->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
-	BtnHistoryPrevPage = AddStyledButton(WidgetTree, HistoryOverlay, TEXT("上一页"), 14, ColSheet, ColPaper2, ColInk,
-		FVector2D(RightPaneX + 16.0f, RightPaneY + RightPaneH - 52.0f), FVector2D(110.0f, 38.0f), 4, ColRule, 1.0f);
-	TxtHistoryPageInfo = AddLabel(WidgetTree, HistoryOverlay, TEXT("第 1 / 1 页"), 14, ColInkMid,
-		FVector2D(RightPaneX + 140.0f, RightPaneY + RightPaneH - 44.0f), FVector2D(RightPaneW - 280.0f, 26.0f), 4, ETextJustify::Center);
-	BtnHistoryNextPage = AddStyledButton(WidgetTree, HistoryOverlay, TEXT("下一页"), 14, ColSheet, ColPaper2, ColInk,
-		FVector2D(RightPaneX + RightPaneW - 126.0f, RightPaneY + RightPaneH - 52.0f), FVector2D(110.0f, 38.0f), 4, ColRule, 1.0f);
+	BtnHistoryPrevPage = AddGhostButton(WidgetTree, HistoryOverlay, TEXT("上一页"), UiStyle::FontSizeCaption,
+		FVector2D(RightPaneX + 22.0f, RightPaneY + RightPaneH - 70.0f), FVector2D(147.0f, 52.0f), 4);
+	TxtHistoryPageInfo = AddCenteredLabel(WidgetTree, HistoryOverlay, TEXT("第 1 / 1 页"), UiStyle::FontSizeCaption, UiStyle::InkMid,
+		FVector2D(RightPaneX + 185.0f, RightPaneY + RightPaneH - 70.0f), FVector2D(RightPaneW - 370.0f, 52.0f), 4);
+	BtnHistoryNextPage = AddGhostButton(WidgetTree, HistoryOverlay, TEXT("下一页"), UiStyle::FontSizeCaption,
+		FVector2D(RightPaneX + RightPaneW - 169.0f, RightPaneY + RightPaneH - 70.0f), FVector2D(147.0f, 52.0f), 4);
 
 	HistoryOverlay->SetVisibility(ESlateVisibility::Collapsed);
 
-	//6. 双人好友1v1房间弹窗
+	//7. 双人好友1v1房间弹窗
 	UCanvasPanel* DuoOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	Place(Canvas, DuoOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 65);
 	PanelDuoRoomModal = DuoOverlay;
-	AddPanelBg(WidgetTree, DuoOverlay, ColScrim, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+	AddSurface(WidgetTree, DuoOverlay, UiStyle::MakeRoundedBrush(UiStyle::Scrim, 0.0f),
+		FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
 
-	const float DuoX = 420.0f;
-	const float DuoY = 210.0f;
-	const float DuoW = 1080.0f;
-	const float DuoH = 660.0f;
-	AddPanelBg(WidgetTree, DuoOverlay, ColSheet, FVector2D(DuoX, DuoY), FVector2D(DuoW, DuoH), 1, 10.0f, ColGoldBorder, 2.5f);
-	AddPanelBg(WidgetTree, DuoOverlay, ColGoldBorder, FVector2D(DuoX, DuoY), FVector2D(DuoW, 8.0f), 2);
-	AddLabel(WidgetTree, DuoOverlay, TEXT("双人好友 1v1 论剑房"), 28, ColInk, FVector2D(DuoX + 36.0f, DuoY + 26.0f), FVector2D(620.0f, 40.0f), 3);
-	BtnCloseDuoModal = AddStyledButton(WidgetTree, DuoOverlay, TEXT("关闭"), 16, ColPaper2, ColQingluFill, ColInk,
-		FVector2D(DuoX + DuoW - 156.0f, DuoY + 22.0f), FVector2D(120.0f, 46.0f), 4, ColRule, 1.5f);
+	const float DuoX = 560.0f;
+	const float DuoY = 280.0f;
+	const float DuoW = 1440.0f;
+	const float DuoH = 880.0f;
+	AddSurface(WidgetTree, DuoOverlay, UiStyle::MakeCardBrush(), FVector2D(DuoX, DuoY), FVector2D(DuoW, DuoH), 1);
+	AddLabel(WidgetTree, DuoOverlay, TEXT("双人好友 1v1 论剑房"), UiStyle::FontSizeHero, UiStyle::Ink,
+		FVector2D(DuoX + 48.0f, DuoY + 38.0f), FVector2D(900.0f, 52.0f), 3);
+	BtnCloseDuoModal = AddGhostButton(WidgetTree, DuoOverlay, TEXT("关闭"), UiStyle::FontSizeBody,
+		FVector2D(DuoX + DuoW - 208.0f, DuoY + 34.0f), FVector2D(160.0f, 60.0f), 4);
 
-	//6a. 建房/进房入口视图
+	//7a. 建房/进房入口视图
 	UCanvasPanel* EntryPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(DuoOverlay, EntryPanel, FVector2D(DuoX + 36.0f, DuoY + 96.0f), FVector2D(DuoW - 72.0f, DuoH - 132.0f), 3);
+	Place(DuoOverlay, EntryPanel, FVector2D(DuoX + 48.0f, DuoY + 128.0f), FVector2D(DuoW - 96.0f, DuoH - 176.0f), 3);
 	PanelDuoEntry = EntryPanel;
 
 	//左侧：创建房间
-	AddPanelBg(WidgetTree, EntryPanel, ColPaper, FVector2D(0.0f, 0.0f), FVector2D(484.0f, 510.0f), 0, 8.0f, ColGoldBorder, 1.5f);
-	AddLabel(WidgetTree, EntryPanel, TEXT("创建新房间"), 24, ColInk, FVector2D(28.0f, 32.0f), FVector2D(428.0f, 36.0f), 2);
+	AddSurface(WidgetTree, EntryPanel, UiStyle::MakeSubCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(645.0f, 680.0f), 0);
+	AddLabel(WidgetTree, EntryPanel, TEXT("创建新房间"), UiStyle::FontSizeHero, UiStyle::Ink,
+		FVector2D(36.0f, 40.0f), FVector2D(573.0f, 44.0f), 2);
 	AddLabel(WidgetTree, EntryPanel, TEXT("生成唯一 4 位大写房间码邀请好友同桌对决。\n\n· 初始道心：6 颗（先归零者负）\n· 备战限时：60 秒 + 3 秒宽限自动锁阵\n· 同桌同步：双方锁阵即刻开打，播同一场战报\n· 断线保护：重启客户端即可无缝恢复本局"),
-		16, ColInkMid, FVector2D(28.0f, 88.0f), FVector2D(428.0f, 260.0f), 2, ETextJustify::Left, true);
-	BtnCreateDuoRoom = AddStyledButton(WidgetTree, EntryPanel, TEXT("创建房间（生成4位房码）"), 19, ColGoldBorder, ColGoldText, ColSheet,
-		FVector2D(28.0f, 402.0f), FVector2D(428.0f, 68.0f), 4);
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(36.0f, 112.0f), FVector2D(573.0f, 340.0f), 2, ETextJustify::Left, true);
+	BtnCreateDuoRoom = AddPrimaryButton(WidgetTree, EntryPanel, TEXT("创建房间（生成4位房码）"), UiStyle::FontSizeTitle,
+		FVector2D(36.0f, 556.0f), FVector2D(573.0f, 88.0f), 4);
 
 	//右侧：输入房码加入
-	AddPanelBg(WidgetTree, EntryPanel, ColPaper, FVector2D(524.0f, 0.0f), FVector2D(484.0f, 510.0f), 0, 8.0f, ColQinglu, 1.5f);
-	AddLabel(WidgetTree, EntryPanel, TEXT("输入房间码加入"), 24, ColInk, FVector2D(552.0f, 32.0f), FVector2D(428.0f, 36.0f), 2);
+	AddSurface(WidgetTree, EntryPanel, UiStyle::MakeSubCardBrush(), FVector2D(699.0f, 0.0f), FVector2D(645.0f, 680.0f), 0);
+	AddLabel(WidgetTree, EntryPanel, TEXT("输入房间码加入"), UiStyle::FontSizeHero, UiStyle::Ink,
+		FVector2D(735.0f, 40.0f), FVector2D(573.0f, 44.0f), 2);
 	AddLabel(WidgetTree, EntryPanel, TEXT("输入好友报出的 4 位房间码（不区分大小写）即可入座，房主点击开战后双方自动同步进入第 1 回合商店。"),
-		16, ColInkMid, FVector2D(552.0f, 88.0f), FVector2D(428.0f, 120.0f), 2, ETextJustify::Left, true);
-	InputDuoRoomCode = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
-	InputDuoRoomCode->SetHintText(FText::FromString(TEXT("输入 4 位房间码（如 K7M9）")));
-	Place(EntryPanel, InputDuoRoomCode, FVector2D(552.0f, 238.0f), FVector2D(428.0f, 58.0f), 4);
-	BtnJoinDuoRoom = AddStyledButton(WidgetTree, EntryPanel, TEXT("加入好友房间"), 19, ColQinglu, ColQingluHover, ColSheet,
-		FVector2D(552.0f, 402.0f), FVector2D(428.0f, 68.0f), 4);
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(735.0f, 112.0f), FVector2D(573.0f, 160.0f), 2, ETextJustify::Left, true);
+	InputDuoRoomCode = AddPillInput(WidgetTree, EntryPanel, TEXT("输入 4 位房间码（如 K7M9）"),
+		FVector2D(735.0f, 318.0f), FVector2D(573.0f, 78.0f), 4);
+	BtnJoinDuoRoom = AddPrimaryButton(WidgetTree, EntryPanel, TEXT("加入好友房间"), UiStyle::FontSizeTitle,
+		FVector2D(735.0f, 556.0f), FVector2D(573.0f, 88.0f), 4);
 
-	//6b. 等待室视图
+	//7b. 等待室视图
 	UCanvasPanel* WaitPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(DuoOverlay, WaitPanel, FVector2D(DuoX + 36.0f, DuoY + 96.0f), FVector2D(DuoW - 72.0f, DuoH - 132.0f), 3);
+	Place(DuoOverlay, WaitPanel, FVector2D(DuoX + 48.0f, DuoY + 128.0f), FVector2D(DuoW - 96.0f, DuoH - 176.0f), 3);
 	PanelDuoWaiting = WaitPanel;
 
-	AddPanelBg(WidgetTree, WaitPanel, ColGoldFill, FVector2D(0.0f, 0.0f), FVector2D(1008.0f, 108.0f), 0, 8.0f, ColGoldBorder, 2.0f);
-	TxtDuoRoomCode = AddLabel(WidgetTree, WaitPanel, TEXT("房间码：----"), 36, ColGoldText, FVector2D(32.0f, 26.0f), FVector2D(660.0f, 56.0f), 2);
-	BtnCopyDuoRoomCode = AddStyledButton(WidgetTree, WaitPanel, TEXT("复制房码"), 17, ColSheet, ColPaper2, ColGoldText,
-		FVector2D(816.0f, 28.0f), FVector2D(160.0f, 52.0f), 4, ColGoldBorder, 1.5f);
+	AddSurface(WidgetTree, WaitPanel, UiStyle::MakeGreenCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(1344.0f, 144.0f), 0);
+	TxtDuoRoomCode = AddCenteredLabel(WidgetTree, WaitPanel, TEXT("房间码：----"), UiStyle::FontSizeDisplay, UiStyle::Green,
+		FVector2D(43.0f, 0.0f), FVector2D(880.0f, 144.0f), 2, ETextJustify::Left);
+	BtnCopyDuoRoomCode = AddGhostButton(WidgetTree, WaitPanel, TEXT("复制房码"), UiStyle::FontSizeBody,
+		FVector2D(1088.0f, 38.0f), FVector2D(213.0f, 68.0f), 4);
 
 	//双人席位卡
-	AddPanelBg(WidgetTree, WaitPanel, ColPaper, FVector2D(0.0f, 132.0f), FVector2D(484.0f, 180.0f), 0, 8.0f, ColQinglu, 2.0f);
-	AddLabel(WidgetTree, WaitPanel, TEXT("席位一 · 房主"), 15, ColQinglu, FVector2D(28.0f, 154.0f), FVector2D(428.0f, 28.0f), 2);
-	TxtDuoHostName = AddLabel(WidgetTree, WaitPanel, TEXT("--"), 26, ColInk, FVector2D(28.0f, 200.0f), FVector2D(428.0f, 44.0f), 2);
+	AddSurface(WidgetTree, WaitPanel, UiStyle::MakeSubCardBrush(), FVector2D(0.0f, 176.0f), FVector2D(645.0f, 240.0f), 0);
+	AddLabel(WidgetTree, WaitPanel, TEXT("席位一 · 房主"), UiStyle::FontSizeCaption, UiStyle::Green,
+		FVector2D(36.0f, 206.0f), FVector2D(573.0f, 36.0f), 2);
+	TxtDuoHostName = AddLabel(WidgetTree, WaitPanel, TEXT("--"), UiStyle::FontSizeHero, UiStyle::Ink,
+		FVector2D(36.0f, 256.0f), FVector2D(573.0f, 56.0f), 2);
 
-	AddPanelBg(WidgetTree, WaitPanel, ColPaper, FVector2D(524.0f, 132.0f), FVector2D(484.0f, 180.0f), 0, 8.0f, ColRule, 2.0f);
-	AddLabel(WidgetTree, WaitPanel, TEXT("席位二 · 挑战者"), 15, ColSeal, FVector2D(552.0f, 154.0f), FVector2D(428.0f, 28.0f), 2);
-	TxtDuoGuestName = AddLabel(WidgetTree, WaitPanel, TEXT("等待好友加入..."), 24, ColInkDim, FVector2D(552.0f, 200.0f), FVector2D(428.0f, 44.0f), 2);
+	AddSurface(WidgetTree, WaitPanel, UiStyle::MakeSubCardBrush(), FVector2D(699.0f, 176.0f), FVector2D(645.0f, 240.0f), 0);
+	AddLabel(WidgetTree, WaitPanel, TEXT("席位二 · 挑战者"), UiStyle::FontSizeCaption, UiStyle::InkMid,
+		FVector2D(735.0f, 206.0f), FVector2D(573.0f, 36.0f), 2);
+	TxtDuoGuestName = AddLabel(WidgetTree, WaitPanel, TEXT("等待好友加入..."), UiStyle::FontSizeHero, UiStyle::InkDim,
+		FVector2D(735.0f, 256.0f), FVector2D(573.0f, 56.0f), 2);
 
-	TxtDuoRoomStatus = AddLabel(WidgetTree, WaitPanel, TEXT("把 4 位房间码发给好友，好友加入后即可开战"), 17, ColInkMid,
-		FVector2D(0.0f, 344.0f), FVector2D(1008.0f, 44.0f), 2, ETextJustify::Center);
+	TxtDuoRoomStatus = AddCenteredLabel(WidgetTree, WaitPanel, TEXT("把 4 位房间码发给好友，好友加入后即可开战"),
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(0.0f, 460.0f), FVector2D(1344.0f, 60.0f), 2);
 
-	BtnStartDuoMatch = AddStyledButton(WidgetTree, WaitPanel, TEXT("开始双人对决"), 20, ColSeal, ColSealHover, ColSheet,
-		FVector2D(180.0f, 424.0f), FVector2D(300.0f, 68.0f), 4);
-	BtnLeaveDuoRoom = AddStyledButton(WidgetTree, WaitPanel, TEXT("离开房间"), 18, ColSheet, ColPaper2, ColSeal,
-		FVector2D(528.0f, 424.0f), FVector2D(300.0f, 68.0f), 4, ColSeal, 1.5f);
+	BtnStartDuoMatch = AddPrimaryButton(WidgetTree, WaitPanel, TEXT("开始双人对决"), UiStyle::FontSizeTitle,
+		FVector2D(240.0f, 566.0f), FVector2D(400.0f, 90.0f), 4);
+	BtnLeaveDuoRoom = AddDangerOutlineButton(WidgetTree, WaitPanel, TEXT("离开房间"), UiStyle::FontSizeTitle,
+		FVector2D(704.0f, 566.0f), FVector2D(400.0f, 90.0f), 4);
 
 	WaitPanel->SetVisibility(ESlateVisibility::Collapsed);
 	DuoOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -595,7 +757,7 @@ void UCleanSoftTissueLobbyWidget::RefreshView()
 			TxtServerStatus->SetText(FText::FromString(bWsOnline
 				? TEXT("已连接服务端 · WebSocket 实时推送在线")
 				: TEXT("已连接服务端 (127.0.0.1:18080)")));
-			TxtServerStatus->SetColorAndOpacity(FSlateColor(ColQinglu));
+			TxtServerStatus->SetColorAndOpacity(FSlateColor(UiStyle::Green));
 		}
 		if (TxtUserId)
 		{
@@ -611,7 +773,7 @@ void UCleanSoftTissueLobbyWidget::RefreshView()
 		if (TxtServerStatus)
 		{
 			TxtServerStatus->SetText(FText::FromString(TEXT("未登录 / 等待服务端")));
-			TxtServerStatus->SetColorAndOpacity(FSlateColor(ColSeal));
+			TxtServerStatus->SetColorAndOpacity(FSlateColor(UiStyle::Vermilion));
 		}
 		if (TxtUserId)
 		{
@@ -705,7 +867,9 @@ void UCleanSoftTissueLobbyWidget::RefreshHistoryModal()
 		const bool bSelected = (Index == SelectedHistoryMatchIndex);
 		if (Row.Bg)
 		{
-			Row.Bg->SetBrush(MakeBoxBrush(bSelected ? ColQingluFill : ColSheet, 6.0f, bSelected ? ColQinglu : ColRule, bSelected ? 2.5f : 1.0f));
+			Row.Bg->SetBrush(bSelected
+				? UiStyle::MakeRoundedBrush(UiStyle::GreenLight, UiStyle::SubRadius, UiStyle::Green, UiStyle::EmphasisWidth)
+				: UiStyle::MakeCardBrush());
 		}
 
 		const FString ModeLabel = (Item.Mode == TEXT("duo"))
@@ -790,13 +954,13 @@ void UCleanSoftTissueLobbyWidget::RefreshHistoryModal()
 		const FString OppType = Battle.bOpponentIsGhost ? TEXT("真人幽灵") : TEXT("AI镜像");
 		if (Row.Bg)
 		{
-			Row.Bg->SetBrush(MakeBoxBrush(bWon ? ColSheet : ColPaper2, 6.0f, bWon ? ColQinglu : ColRule, 1.0f));
+			Row.Bg->SetBrush(bWon ? UiStyle::MakeCardBrush() : UiStyle::MakeSubCardBrush());
 		}
 		if (Row.Title)
 		{
 			Row.Title->SetText(FText::FromString(FString::Printf(TEXT("第 %d 回合  |  [%s]  vs  %s"),
 				Battle.Turn, *ResultTag, *Battle.OpponentName)));
-			Row.Title->SetColorAndOpacity(FSlateColor(bWon ? ColQinglu : ColSeal));
+			Row.Title->SetColorAndOpacity(FSlateColor(bWon ? UiStyle::Green : UiStyle::Vermilion));
 		}
 		if (Row.Detail)
 		{
@@ -844,12 +1008,12 @@ void UCleanSoftTissueLobbyWidget::RefreshDuoRoomModal()
 		if (Room.GuestUserId.IsEmpty())
 		{
 			TxtDuoGuestName->SetText(FText::FromString(TEXT("等待好友输入房间码加入...")));
-			TxtDuoGuestName->SetColorAndOpacity(FSlateColor(ColInkDim));
+			TxtDuoGuestName->SetColorAndOpacity(FSlateColor(UiStyle::InkDim));
 		}
 		else
 		{
 			TxtDuoGuestName->SetText(FText::FromString(Room.GuestDisplayName.IsEmpty() ? TEXT("已就位好友") : Room.GuestDisplayName));
-			TxtDuoGuestName->SetColorAndOpacity(FSlateColor(ColQinglu));
+			TxtDuoGuestName->SetColorAndOpacity(FSlateColor(UiStyle::Green));
 		}
 	}
 	if (TxtDuoRoomStatus)
@@ -876,14 +1040,92 @@ void UCleanSoftTissueLobbyWidget::RefreshDuoRoomModal()
 void UCleanSoftTissueLobbyWidget::SetToastMessage(const FString& Message, bool bIsError)
 {
 	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	if (!TxtToast)
+	const FSlateColor ToastColor(bIsError ? UiStyle::Vermilion : UiStyle::Green);
+	if (TxtToast)
 	{
-		return;
+		TxtToast->SetText(FText::FromString(Message));
+		TxtToast->SetColorAndOpacity(ToastColor);
 	}
-	TxtToast->SetText(FText::FromString(Message));
-	TxtToast->SetColorAndOpacity(FSlateColor(bIsError ? ColSeal : ColQinglu));
+	if (TxtModeToast)
+	{
+		TxtModeToast->SetText(FText::FromString(Message));
+		TxtModeToast->SetColorAndOpacity(ToastColor);
+	}
 }
 //*******************************************************************界面刷新*******************************************************************//
+
+
+//*******************************************************************界面导航*******************************************************************//
+//切回大厅主菜单屏
+void UCleanSoftTissueLobbyWidget::ShowMainMenu()
+{
+	if (PanelMainMenu)
+	{
+		PanelMainMenu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (PanelModeSelect)
+	{
+		PanelModeSelect->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+//切到模式选择屏并定位指定模式
+void UCleanSoftTissueLobbyWidget::ShowModeSelect(int32 ModeIndex)
+{
+	FocusedModeIndex = ModeIndex;
+	if (PanelMainMenu)
+	{
+		PanelMainMenu->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (PanelModeSelect)
+	{
+		PanelModeSelect->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+	RefreshModeSelectCards();
+}
+
+//按当前定位模式刷新三张模式详情卡底板
+void UCleanSoftTissueLobbyWidget::RefreshModeSelectCards()
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
+	if (ImgModeCardSolo)
+	{
+		ImgModeCardSolo->SetBrush(FocusedModeIndex == 0 ? UiStyle::MakeGreenCardBrush() : UiStyle::MakeCardBrush());
+	}
+	if (ImgModeCardMatch)
+	{
+		ImgModeCardMatch->SetBrush(FocusedModeIndex == 1 ? UiStyle::MakeGreenCardBrush() : UiStyle::MakeCardBrush());
+	}
+	if (ImgModeCardDuo)
+	{
+		ImgModeCardDuo->SetBrush(FocusedModeIndex == 2 ? UiStyle::MakeGreenCardBrush() : UiStyle::MakeCardBrush());
+	}
+}
+
+//校验登录与未完成对局并给出提示
+bool UCleanSoftTissueLobbyWidget::PassModeEntryGate(bool bIsDuoMode)
+{
+	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
+	if (!MatchSub)
+	{
+		return false;
+	}
+	if (!MatchSub->IsLoggedIn())
+	{
+		SetToastMessage(TEXT("尚未登录服务端，请先启动本地服务端并点击重连"), true);
+		MatchSub->LoginGuest();
+		return false;
+	}
+	if (!MatchSub->GetUserProfile().ActiveMatchId.IsEmpty())
+	{
+		SetToastMessage(bIsDuoMode
+			? TEXT("已有未完成对局，请先点击上方「继续对局」恢复或「放弃旧局」")
+			: TEXT("已有未完成对局，请点击上方「继续对局」或「放弃旧局」"), true);
+		return false;
+	}
+	return true;
+}
+//*******************************************************************界面导航*******************************************************************//
 
 
 //*******************************************************************按钮回调*******************************************************************//
@@ -1008,23 +1250,38 @@ void UCleanSoftTissueLobbyWidget::OnClickAbandonActive()
 	MatchSub->ResumeMatch(ActiveId);
 }
 
-//开启单机游玩爬塔
+//通过门禁后切到模式选择屏单机卡
 void UCleanSoftTissueLobbyWidget::OnClickStartSolo()
 {
+	if (!PassModeEntryGate(false))
+	{
+		return;
+	}
+	bPendingAbandonForNewSolo = false;
+	ShowModeSelect(0);
+}
+
+//开启随机匹配（异步真人幽灵池）
+void UCleanSoftTissueLobbyWidget::OnClickRandomMatch()
+{
+	if (!PassModeEntryGate(false))
+	{
+		return;
+	}
+	bPendingAbandonForNewSolo = false;
+	ShowModeSelect(1);
+}
+
+//模式选择屏开启单机游玩爬塔
+void UCleanSoftTissueLobbyWidget::OnClickConfirmSoloMode()
+{
+	if (!PassModeEntryGate(false))
+	{
+		return;
+	}
 	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
 	if (!MatchSub)
 	{
-		return;
-	}
-	if (!MatchSub->IsLoggedIn())
-	{
-		SetToastMessage(TEXT("尚未登录服务端，请先启动本地服务端并点击重连"), true);
-		MatchSub->LoginGuest();
-		return;
-	}
-	if (!MatchSub->GetUserProfile().ActiveMatchId.IsEmpty())
-	{
-		SetToastMessage(TEXT("已有未完成对局，请点击上方「继续对局」或「放弃旧局」"), true);
 		return;
 	}
 	bPendingAbandonForNewSolo = false;
@@ -1032,23 +1289,16 @@ void UCleanSoftTissueLobbyWidget::OnClickStartSolo()
 	MatchSub->StartMatch(TEXT("solo"));
 }
 
-//开启随机匹配（异步真人幽灵池）
-void UCleanSoftTissueLobbyWidget::OnClickRandomMatch()
+//模式选择屏开启随机匹配
+void UCleanSoftTissueLobbyWidget::OnClickConfirmMatchMode()
 {
+	if (!PassModeEntryGate(false))
+	{
+		return;
+	}
 	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
 	if (!MatchSub)
 	{
-		return;
-	}
-	if (!MatchSub->IsLoggedIn())
-	{
-		SetToastMessage(TEXT("尚未登录服务端，请先启动本地服务端并点击重连"), true);
-		MatchSub->LoginGuest();
-		return;
-	}
-	if (!MatchSub->GetUserProfile().ActiveMatchId.IsEmpty())
-	{
-		SetToastMessage(TEXT("已有未完成对局，请点击上方「继续对局」或「放弃旧局」"), true);
 		return;
 	}
 	bPendingAbandonForNewSolo = false;
@@ -1056,23 +1306,26 @@ void UCleanSoftTissueLobbyWidget::OnClickRandomMatch()
 	MatchSub->StartMatch(TEXT("match"));
 }
 
-//打开双人对战好友房间弹窗
+//通过门禁后切到模式选择屏双人对战卡
 void UCleanSoftTissueLobbyWidget::OnClickDuoMatch()
 {
+	if (!PassModeEntryGate(true))
+	{
+		return;
+	}
+	ShowModeSelect(2);
+}
+
+//模式选择屏打开双人对战好友房间弹窗
+void UCleanSoftTissueLobbyWidget::OnClickConfirmDuoMode()
+{
+	if (!PassModeEntryGate(true))
+	{
+		return;
+	}
 	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
 	if (!MatchSub)
 	{
-		return;
-	}
-	if (!MatchSub->IsLoggedIn())
-	{
-		SetToastMessage(TEXT("尚未登录服务端，请先启动本地服务端并点击重连"), true);
-		MatchSub->LoginGuest();
-		return;
-	}
-	if (!MatchSub->GetUserProfile().ActiveMatchId.IsEmpty())
-	{
-		SetToastMessage(TEXT("已有未完成对局，请先点击上方「继续对局」恢复或「放弃旧局」"), true);
 		return;
 	}
 	if (PanelDuoRoomModal)
@@ -1084,6 +1337,12 @@ void UCleanSoftTissueLobbyWidget::OnClickDuoMatch()
 	{
 		MatchSub->FetchCurrentRoom();
 	}
+}
+
+//模式选择屏返回大厅主菜单
+void UCleanSoftTissueLobbyWidget::OnClickReturnMainMenu()
+{
+	ShowMainMenu();
 }
 
 //关闭双人房间弹窗
@@ -1341,18 +1600,20 @@ TSharedRef<SWidget> UCleanSoftTissueReturnLobbyOverlay::RebuildWidget()
 		WidgetTree->RootWidget = Root;
 
 		BtnReturnLobby = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
-		FButtonStyle Style = BtnReturnLobby->GetStyle();
-		Style.Normal = MakeBoxBrush(ColSheet, 6.0f, ColQinglu, 2.0f);
-		Style.Hovered = MakeBoxBrush(ColQingluFill, 6.0f, ColQinglu, 2.0f);
-		Style.Pressed = MakeBoxBrush(ColQingluFill, 6.0f, ColQinglu, 2.0f);
-		BtnReturnLobby->SetStyle(Style);
+		FButtonStyle ButtonStyle = BtnReturnLobby->GetStyle();
+		ButtonStyle.Normal = UiStyle::MakePillBrush(UiStyle::Card, 44.0f, UiStyle::Green, UiStyle::EmphasisWidth);
+		ButtonStyle.Hovered = UiStyle::MakePillBrush(UiStyle::GreenLight, 44.0f, UiStyle::Green, UiStyle::EmphasisWidth);
+		ButtonStyle.Pressed = UiStyle::MakePillBrush(UiStyle::GreenLight, 44.0f, UiStyle::Green, UiStyle::EmphasisWidth);
+		ButtonStyle.NormalPadding = FMargin(0.0f);
+		ButtonStyle.PressedPadding = FMargin(0.0f);
+		BtnReturnLobby->SetStyle(ButtonStyle);
 
 		UTextBlock* Txt = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		Txt->SetText(FText::FromString(TEXT("← 返回大厅")));
 		FSlateFontInfo FontInfo = Txt->GetFont();
-		FontInfo.Size = 16;
+		FontInfo.Size = UiStyle::FontSizeBody;
 		Txt->SetFont(FontInfo);
-		Txt->SetColorAndOpacity(FSlateColor(ColQinglu));
+		Txt->SetColorAndOpacity(FSlateColor(UiStyle::Green));
 		Txt->SetJustification(ETextJustify::Center);
 		Txt->SetVisibility(ESlateVisibility::HitTestInvisible);
 		BtnReturnLobby->AddChild(Txt);

@@ -1,7 +1,7 @@
 # Plan：CleanSoftTissue 轻联网三玩法与服务端战报演出架构蓝图
 
 > 记录时间：2026-12-04。读者：人 + AI。状态：生效。
-> 决策依据：`AGENTS.md`、`ADR_0001`、`ADR_0008`、`Docs/GLOSSARY.md`、`SuperPetsAuto/Reversing/reports/`。
+> 决策依据：`AGENTS.md`、`ADR_0001`、`ADR_0008`、`Docs/GLOSSARY.md`、`Docs/SuperPetsAuto/Reversing/reports/`。
 
 ---
 

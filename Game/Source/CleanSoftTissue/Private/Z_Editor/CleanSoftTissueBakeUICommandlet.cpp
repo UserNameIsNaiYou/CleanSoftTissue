@@ -1,4 +1,4 @@
-//无头烤UI命令：按2560x1440（16:9）与Hallmark v2.0宋院宣卷视觉规范烤制WBP_MainShell, WBP_BattleHUD与WBP_GM
+//无头烤UI命令：按2560x1440（16:9）与青岚Bento圆角视觉规范烤制WBP_MainShell, WBP_BattleHUD与WBP_GM
 #include "Z_Editor/CleanSoftTissueBakeUICommandlet.h"
 
 #if WITH_EDITOR
@@ -7,6 +7,7 @@
 #include "AssetToolsModule.h"
 #include "AutomatedAssetImportData.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
+#include "Base/Support/UI/CleanSoftTissueUIStyle.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
@@ -38,66 +39,12 @@
 
 namespace
 {
-	//2560x1440原生16:9画布
-	constexpr float CanvasWidth = 2560.0f;
-	constexpr float CanvasHeight = 1440.0f;
-	constexpr float SafeMargin = 58.0f;
-	constexpr float ShellMargin = 48.0f;
+	using namespace CleanSoftTissueUIStyle;
+
 	constexpr int32 BattleLogLineCount = 8;
 	constexpr int32 PrepPoolCapacity = 84;
 	constexpr int32 OccChipCapacity = 54;
-
-	//UMG pt字号与1920x1080 CSS px对齐
-	constexpr int32 FontSizeMicro = 12;
-	constexpr int32 FontSizeCaption = 14;
-	constexpr int32 FontSizeBody = 16;
-	constexpr int32 FontSizeTitle = 20;
-	constexpr int32 FontSizeHero = 28;
-	constexpr int32 FontSizeDisplay = 38;
-
-	//sRGB转为UE线性色
-	FLinearColor FromSrgb(uint8 Red, uint8 Green, uint8 Blue, uint8 Alpha = 255)
-	{
-		return FLinearColor::FromSRGBColor(FColor(Red, Green, Blue, Alpha));
-	}
-
-	//Hallmark v2.0宋院宣卷 （Atelier / 千里青绿） 色板
-	const FLinearColor ColorPaper = FromSrgb(0xF6, 0xF0, 0xE3);
-	const FLinearColor ColorPaper2 = FromSrgb(0xED, 0xE6, 0xD5);
-	const FLinearColor ColorPaper3 = FromSrgb(0xE2, 0xD9, 0xC5);
-	const FLinearColor ColorSheet = FromSrgb(0xFC, 0xF9, 0xF1);
-	const FLinearColor ColorSheetHUD = FLinearColor(0.975f, 0.955f, 0.905f, 0.95f);
-	const FLinearColor ColorSilkBg = ColorPaper;
-	const FLinearColor ColorSilkPanel = ColorSheet;
-	const FLinearColor ColorInk = FromSrgb(0x11, 0x1B, 0x1C);
-	const FLinearColor ColorInkMid = FromSrgb(0x2B, 0x3B, 0x3C);
-	const FLinearColor ColorInkDim = FromSrgb(0x56, 0x67, 0x68);
-	const FLinearColor ColorRule = FromSrgb(0xC8, 0xC0, 0xAF);
-	const FLinearColor ColorRule2 = FromSrgb(0x1D, 0x56, 0x58);
-	const FLinearColor ColorQingluDeep = FromSrgb(0x0F, 0x38, 0x3A);
-	const FLinearColor ColorQinglu = FromSrgb(0x1B, 0x5D, 0x60);
-	const FLinearColor ColorQingluBorder = ColorRule2;
-	const FLinearColor ColorQingluFill = FromSrgb(0xD3, 0xE9, 0xE5);
-	const FLinearColor ColorQingluHover = FromSrgb(0xC3, 0xE0, 0xDB);
-	const FLinearColor ColorQingluPress = FromSrgb(0xB0, 0xD4, 0xCE);
-	const FLinearColor ColorAccentInk = FromSrgb(0xFB, 0xF8, 0xF0);
-	const FLinearColor ColorGoldFill = FromSrgb(0xF9, 0xF2, 0xDF);
-	const FLinearColor ColorGoldHover = FromSrgb(0xFF, 0xF9, 0xEB);
-	const FLinearColor ColorGoldPress = FromSrgb(0xEC, 0xDC, 0xB8);
-	const FLinearColor ColorGoldBorder = FromSrgb(0xB9, 0x8B, 0x38);
-	const FLinearColor ColorGoldText = FromSrgb(0x8F, 0x60, 0x12);
-	const FLinearColor ColorGoldTrail = FromSrgb(0xB9, 0x8B, 0x38);
-	const FLinearColor ColorOchre = FromSrgb(0xA9, 0x7D, 0x47);
-	const FLinearColor ColorSeal = FromSrgb(0xB3, 0x34, 0x29);
-	const FLinearColor ColorSealBg = FromSrgb(0xF6, 0xDF, 0xDB);
-	const FLinearColor ColorGuide = FLinearColor(0.06f, 0.24f, 0.25f, 0.28f);
-	const FLinearColor ColorScrimBanner = FLinearColor(0.96f, 0.94f, 0.89f, 0.90f);
-	const FLinearColor ColorGhostBorder = FLinearColor(0.11f, 0.34f, 0.35f, 0.38f);
-	const FLinearColor ColorCardHover = FLinearColor(0.11f, 0.36f, 0.38f, 0.08f);
-	const FLinearColor ColorCardPress = FLinearColor(0.11f, 0.36f, 0.38f, 0.16f);
-	const FLinearColor ColorDivider = ColorRule;
-	const FLinearColor ColorScrimMask = FLinearColor(0.07f, 0.11f, 0.11f, 0.40f);
-	const FLinearColor ColorClear = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	constexpr float TintInset = 2.0f;
 
 	FVector2D Vec2(float X, float Y)
 	{
@@ -108,16 +55,6 @@ namespace
 	WidgetType* CreateTreeWidget(UWidgetTree* WidgetTree, NameType&& WidgetName)
 	{
 		return NewObject<WidgetType>(WidgetTree, FName(Forward<NameType>(WidgetName)));
-	}
-
-	UTexture2D* GetWhiteSquareTexture()
-	{
-		static UTexture2D* WhiteTex = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-		if (!WhiteTex)
-		{
-			WhiteTex = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
-		}
-		return WhiteTex;
 	}
 
 	//保存单个对象包到磁盘
@@ -211,30 +148,6 @@ namespace
 		return Loaded;
 	}
 
-	FSlateBrush MakeRoundedBrush(const FLinearColor& FillColor, float Radius,
-		const FLinearColor& OutlineColor = ColorClear, float OutlineWidth = 0.0f)
-	{
-		FSlateBrush Brush;
-		if (UTexture2D* Texture = GetWhiteSquareTexture())
-		{
-			Brush.SetResourceObject(Texture);
-		}
-		if (Radius <= 0.0f && OutlineWidth <= 0.0f)
-		{
-			Brush.DrawAs = ESlateBrushDrawType::Box;
-		}
-		else
-		{
-			Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
-			Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-			Brush.OutlineSettings.CornerRadii = FVector4(Radius, Radius, Radius, Radius);
-			Brush.OutlineSettings.Color = OutlineColor;
-			Brush.OutlineSettings.Width = OutlineWidth;
-		}
-		Brush.TintColor = FSlateColor(FillColor);
-		return Brush;
-	}
-
 	FSlateBrush MakeTextureBrush(const FString& AssetShortName, ESlateBrushDrawType::Type DrawType = ESlateBrushDrawType::Image,
 		const FMargin& NineSliceMargin = FMargin(0.0f), const FLinearColor& Tint = FLinearColor::White)
 	{
@@ -286,21 +199,65 @@ namespace
 		return TextWidget;
 	}
 
-	UImage* MakeFlatImage(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
-		const FLinearColor& Color, FVector2D Position, FVector2D Size, int32 ZOrder)
+	UImage* MakeBrushImage(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name, const FSlateBrush& Brush,
+		FVector2D Position, FVector2D Size, int32 ZOrder)
 	{
 		UImage* ImageWidget = CreateTreeWidget<UImage>(Tree, Name);
-		FSlateBrush Brush;
-		if (UTexture2D* Texture = GetWhiteSquareTexture())
-		{
-			Brush.SetResourceObject(Texture);
-		}
-		Brush.DrawAs = ESlateBrushDrawType::Image;
-		Brush.TintColor = FSlateColor(Color);
 		ImageWidget->SetBrush(Brush);
 		ImageWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		AddToCanvas(Canvas, ImageWidget, Position, Size, ZOrder);
 		return ImageWidget;
+	}
+
+	//纯色矩形底面
+	UImage* MakeFlatImage(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
+		const FLinearColor& Color, FVector2D Position, FVector2D Size, int32 ZOrder)
+	{
+		return MakeBrushImage(Tree, Canvas, Name, MakeRoundedBrush(Color, 0.0f), Position, Size, ZOrder);
+	}
+
+	//白卡底面
+	UImage* MakeCardSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
+		FVector2D Position, FVector2D Size, int32 ZOrder)
+	{
+		return MakeBrushImage(Tree, Canvas, Name, MakeCardBrush(), Position, Size, ZOrder);
+	}
+
+	//圆角底面
+	UImage* MakeOutlinedSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
+		const FLinearColor& FillColor, const FLinearColor& OutlineColor, float OutlineWidth, float Radius,
+		FVector2D Position, FVector2D Size, int32 ZOrder)
+	{
+		return MakeBrushImage(Tree, Canvas, Name, MakeRoundedBrush(FillColor, Radius, OutlineColor, OutlineWidth), Position, Size, ZOrder);
+	}
+
+	//胶囊底面
+	UImage* MakePillSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
+		const FLinearColor& FillColor, FVector2D Position, FVector2D Size, int32 ZOrder,
+		const FLinearColor& OutlineColor = Transparent, float OutlineWidth = 0.0f)
+	{
+		return MakeBrushImage(Tree, Canvas, Name, MakePillBrush(FillColor, Size.Y, OutlineColor, OutlineWidth), Position, Size, ZOrder);
+	}
+
+	//圆形底面
+	UImage* MakeCircleSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name, float Diameter,
+		const FLinearColor& FillColor, FVector2D Position, int32 ZOrder,
+		const FLinearColor& OutlineColor = Transparent, float OutlineWidth = 0.0f)
+	{
+		return MakeBrushImage(Tree, Canvas, Name, MakeCircleBrush(Diameter, FillColor, OutlineColor, OutlineWidth),
+			Position, Vec2(Diameter, Diameter), ZOrder);
+	}
+
+	//胶囊标签：Bg_前缀底面加Txt_前缀居中文字
+	UTextBlock* MakePillLabel(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
+		const FString& LabelText, FVector2D Position, FVector2D Size, int32 ZOrder,
+		const FLinearColor& FillColor, const FLinearColor& TextColor, int32 FontSize = FontSizeMicro,
+		const FLinearColor& OutlineColor = Transparent, float OutlineWidth = 0.0f)
+	{
+		MakePillSurface(Tree, Canvas, TEXT("Bg_") + NamePrefix, FillColor, Position, Size, ZOrder, OutlineColor, OutlineWidth);
+		return MakeText(Tree, Canvas, TEXT("Txt_") + NamePrefix, LabelText, FontSize, TextColor,
+			Vec2(Position.X, Position.Y + FMath::Max(1.0f, (Size.Y - FontSize * 1.4f) * 0.5f - 1.0f)),
+			Vec2(Size.X, Size.Y), ZOrder + 1, ETextJustify::Center);
 	}
 
 	UImage* MakeTexturedImage(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
@@ -308,65 +265,7 @@ namespace
 		ESlateBrushDrawType::Type DrawType = ESlateBrushDrawType::Image,
 		const FMargin& NineSliceMargin = FMargin(0.0f), const FLinearColor& Tint = FLinearColor::White)
 	{
-		UImage* ImageWidget = CreateTreeWidget<UImage>(Tree, Name);
-		ImageWidget->SetBrush(MakeTextureBrush(TextureShortName, DrawType, NineSliceMargin, Tint));
-		ImageWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		AddToCanvas(Canvas, ImageWidget, Position, Size, ZOrder);
-		return ImageWidget;
-	}
-
-	//宋刻双线装裱栏线（--rule-double）
-	void MakeDoubleRule(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
-		FVector2D Position, float Width, const FLinearColor& RuleColor, int32 ZOrder)
-	{
-		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_Top"), RuleColor, Position, Vec2(Width, 2.0f), ZOrder);
-		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_Bot"), RuleColor, Vec2(Position.X, Position.Y + 5.0f), Vec2(Width, 1.5f), ZOrder);
-	}
-
-	//矩形1px/2px边框线框（无底色，仅四边细线）
-	void MakeBoxHairline(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
-		FVector2D Position, FVector2D Size, const FLinearColor& LineColor, float Thickness, int32 ZOrder)
-	{
-		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_T"), LineColor, Position, Vec2(Size.X, Thickness), ZOrder);
-		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_B"), LineColor, Vec2(Position.X, Position.Y + Size.Y - Thickness), Vec2(Size.X, Thickness), ZOrder);
-		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_L"), LineColor, Position, Vec2(Thickness, Size.Y), ZOrder);
-		MakeFlatImage(Tree, Canvas, NamePrefix + TEXT("_R"), LineColor, Vec2(Position.X + Size.X - Thickness, Position.Y), Vec2(Thickness, Size.Y), ZOrder);
-	}
-
-	//宋院宣卷外框与6px内嵌双线装裱细框（中心透明，不遮挡舞台）
-	void MakeFramePerimeter(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix, int32 ZOrder)
-	{
-		MakeBoxHairline(Tree, Canvas, NamePrefix + TEXT("_Outer"), Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), ColorRule2, 2.0f, ZOrder);
-		MakeBoxHairline(Tree, Canvas, NamePrefix + TEXT("_Inner"), Vec2(8.0f, 8.0f), Vec2(CanvasWidth - 16.0f, CanvasHeight - 16.0f), ColorGuide, 1.0f, ZOrder);
-	}
-
-	//朱砂/石青方印标签（.seal-chop）
-	UTextBlock* MakeSealChop(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& NamePrefix,
-		const FString& LabelText, FVector2D Position, FVector2D Size, int32 ZOrder,
-		bool bOutline = false, const FLinearColor& FillColor = ColorSeal, int32 FontSize = FontSizeMicro)
-	{
-		const FLinearColor BgCol = bOutline ? ColorSealBg : FillColor;
-		const FLinearColor TxtCol = bOutline ? FillColor : ColorAccentInk;
-		MakeFlatImage(Tree, Canvas, TEXT("Bg_") + NamePrefix, BgCol, Position, Size, ZOrder);
-		if (bOutline)
-		{
-			MakeBoxHairline(Tree, Canvas, TEXT("Border_") + NamePrefix, Position, Size, FillColor, 1.0f, ZOrder + 1);
-		}
-		return MakeText(Tree, Canvas, TEXT("Txt_") + NamePrefix, LabelText, FontSize, TxtCol,
-			Vec2(Position.X, Position.Y + FMath::Max(1.0f, (Size.Y - FontSize * 1.4f) * 0.5f - 1.0f)),
-			Vec2(Size.X, Size.Y), ZOrder + 2, ETextJustify::Center);
-	}
-
-	//纯色底与边框的圆角纸面井（替代厚重9-slice木轴卡片）
-	UImage* MakeOutlinedSurface(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
-		const FLinearColor& FillColor, const FLinearColor& OutlineColor, float OutlineWidth, float Radius,
-		FVector2D Position, FVector2D Size, int32 ZOrder)
-	{
-		UImage* ImageWidget = CreateTreeWidget<UImage>(Tree, Name);
-		ImageWidget->SetBrush(MakeRoundedBrush(FillColor, Radius, OutlineColor, OutlineWidth));
-		ImageWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		AddToCanvas(Canvas, ImageWidget, Position, Size, ZOrder);
-		return ImageWidget;
+		return MakeBrushImage(Tree, Canvas, Name, MakeTextureBrush(TextureShortName, DrawType, NineSliceMargin, Tint), Position, Size, ZOrder);
 	}
 
 	//纯色扁平血条（支持枯金缓降残影与左右镜像）
@@ -381,18 +280,11 @@ namespace
 		{
 			Style.BackgroundImage.DrawAs = ESlateBrushDrawType::NoDrawType;
 		}
-		else if (UTexture2D* WhiteTex = GetWhiteSquareTexture())
+		else
 		{
-			Style.BackgroundImage.SetResourceObject(WhiteTex);
-			Style.BackgroundImage.DrawAs = ESlateBrushDrawType::Image;
-			Style.BackgroundImage.TintColor = FSlateColor(TrackColor);
+			Style.BackgroundImage = MakePillBrush(TrackColor, Size.Y);
 		}
-		if (UTexture2D* WhiteTex = GetWhiteSquareTexture())
-		{
-			Style.FillImage.SetResourceObject(WhiteTex);
-			Style.FillImage.DrawAs = ESlateBrushDrawType::Image;
-			Style.FillImage.TintColor = FSlateColor(FillColor);
-		}
+		Style.FillImage = MakePillBrush(FillColor, Size.Y);
 		Style.MarqueeImage = Style.FillImage;
 		BarWidget->SetWidgetStyle(Style);
 		BarWidget->SetFillColorAndOpacity(FLinearColor::White);
@@ -403,25 +295,6 @@ namespace
 		return BarWidget;
 	}
 
-	//构建带上下乌木玉牙轴杆的宋画立轴面板容器
-	UCanvasPanel* MakeScrollMountPanel(UWidgetTree* Tree, UCanvasPanel* ParentCanvas, const FString& Name,
-		const FString& BgTextureName, FVector2D Position, FVector2D Size, int32 ZOrder, bool bWithRods = true)
-	{
-		UCanvasPanel* Panel = CreateTreeWidget<UCanvasPanel>(Tree, Name);
-		AddToCanvas(ParentCanvas, Panel, Position, Size, ZOrder);
-		const FMargin BoxMargin(16.0f / 256.0f);
-		MakeTexturedImage(Tree, Panel, TEXT("Bg_") + Name, BgTextureName, Vec2(0.0f, 0.0f), Size, 0, ESlateBrushDrawType::Box, BoxMargin);
-		if (bWithRods)
-		{
-			const FMargin RodMargin(32.0f / 1024.0f, 0.0f);
-			MakeTexturedImage(Tree, Panel, TEXT("RodTop_") + Name, TEXT("ui_rod_bar"),
-				Vec2(-18.0f, -10.0f), Vec2(Size.X + 36.0f, 24.0f), 8, ESlateBrushDrawType::Box, RodMargin);
-			MakeTexturedImage(Tree, Panel, TEXT("RodBot_") + Name, TEXT("ui_rod_bar"),
-				Vec2(-18.0f, Size.Y - 14.0f), Vec2(Size.X + 36.0f, 24.0f), 8, ESlateBrushDrawType::Box, RodMargin);
-		}
-		return Panel;
-	}
-
 	struct FButtonSkin
 	{
 		FLinearColor NormalFill;
@@ -429,18 +302,17 @@ namespace
 		FLinearColor PressedFill;
 		FLinearColor OutlineColor;
 		FLinearColor TextColor;
-		float Radius;
 		float OutlineWidth;
 	};
 
-	//Hallmark v2.0宋院宣卷矩形按钮样式（Radius=0+FixedRadius，全底色响应悬停/按下）
-	const FButtonSkin SkinSealSolid { ColorSeal, ColorInk, ColorInkMid, ColorSeal, ColorAccentInk, 0.0f, 2.0f };
-	const FButtonSkin SkinPillWhite { FLinearColor::White, FLinearColor(0.95f, 0.94f, 0.91f, 1.0f), FLinearColor(0.89f, 0.87f, 0.83f, 1.0f), ColorRule, ColorInkMid, 0.0f, 1.0f };
-	const FButtonSkin SkinSealLight { ColorQingluFill, ColorQingluHover, ColorQingluPress, ColorQingluBorder, ColorQingluDeep, 0.0f, 1.5f };
-	const FButtonSkin SkinGoldLight { ColorGoldFill, ColorGoldHover, ColorGoldPress, ColorGoldBorder, ColorInkMid, 0.0f, 1.0f };
-	const FButtonSkin SkinGhostLight { ColorPaper, ColorPaper2, ColorPaper3, ColorRule, ColorInkMid, 0.0f, 1.0f };
-	const FButtonSkin SkinDangerLight { ColorSheet, ColorSealBg, ColorSealBg, ColorSeal, ColorSeal, 0.0f, 1.0f };
-	const FButtonSkin SkinTransparentCard { ColorClear, ColorCardHover, ColorCardPress, ColorClear, ColorInk, 0.0f, 0.0f };
+	const FButtonSkin SkinGreenSolid { Green, GreenHover, GreenPress, Green, FLinearColor::White, EmphasisWidth };
+	const FButtonSkin SkinVermilionSolid { Vermilion, VermilionHover, Vermilion, Vermilion, FLinearColor::White, EmphasisWidth };
+	const FButtonSkin SkinPillWhite { FLinearColor::White, GreenLight, GreenLine, Line, Ink, HairlineWidth };
+	const FButtonSkin SkinGreenLight { GreenLight, GreenLine, GreenLine, GreenLine, Green, HairlineWidth };
+	const FButtonSkin SkinGoldLight { GoldLight, FLinearColor::White, GoldLight, Gold, GoldText, EmphasisWidth };
+	const FButtonSkin SkinCardGhost { Card, CardSub, GreenLight, Line, InkMid, HairlineWidth };
+	const FButtonSkin SkinDangerLight { Card, VermilionLight, VermilionLight, Vermilion, Vermilion, HairlineWidth };
+	const FButtonSkin SkinTransparentCard { Transparent, GreenLight, GreenLine, Transparent, Ink, 0.0f };
 
 	UButton* MakeButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
 		const FString& LabelText, FVector2D Position, FVector2D Size, int32 ZOrder,
@@ -448,9 +320,9 @@ namespace
 	{
 		UButton* ButtonWidget = CreateTreeWidget<UButton>(Tree, Name);
 		FButtonStyle Style;
-		Style.Normal = MakeRoundedBrush(Skin.NormalFill, Skin.Radius, Skin.OutlineColor, Skin.OutlineWidth);
-		Style.Hovered = MakeRoundedBrush(Skin.HoverFill, Skin.Radius, Skin.OutlineColor, Skin.OutlineWidth);
-		Style.Pressed = MakeRoundedBrush(Skin.PressedFill, Skin.Radius, Skin.OutlineColor, Skin.OutlineWidth);
+		Style.Normal = MakePillBrush(Skin.NormalFill, Size.Y, Skin.OutlineColor, Skin.OutlineWidth);
+		Style.Hovered = MakePillBrush(Skin.HoverFill, Size.Y, Skin.OutlineColor, Skin.OutlineWidth);
+		Style.Pressed = MakePillBrush(Skin.PressedFill, Size.Y, Skin.OutlineColor, Skin.OutlineWidth);
 		Style.Disabled = Style.Normal;
 		Style.NormalPadding = FMargin(6.0f, 3.0f);
 		Style.PressedPadding = FMargin(6.0f, 3.0f);
@@ -474,15 +346,15 @@ namespace
 		return ButtonWidget;
 	}
 
-	//创建透明矩形覆盖点击热区（全块底色改变，无椭圆高亮）
+	//创建圆角透明覆盖点击热区
 	UButton* MakeOverlayButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name,
-		FVector2D Position, FVector2D Size, int32 ZOrder)
+		FVector2D Position, FVector2D Size, int32 ZOrder, float Radius = 0.0f)
 	{
 		UButton* ButtonWidget = CreateTreeWidget<UButton>(Tree, Name);
 		FButtonStyle Style;
-		Style.Normal = MakeRoundedBrush(ColorClear, 0.0f);
-		Style.Hovered = MakeRoundedBrush(ColorCardHover, 0.0f, ColorQingluBorder, 1.0f);
-		Style.Pressed = MakeRoundedBrush(ColorCardPress, 0.0f, ColorQinglu, 1.5f);
+		Style.Normal = MakeRoundedBrush(Transparent, Radius);
+		Style.Hovered = MakeRoundedBrush(GreenLight, Radius);
+		Style.Pressed = MakeRoundedBrush(GreenLine, Radius);
 		Style.Disabled = Style.Normal;
 		Style.NormalPadding = FMargin(0.0f);
 		Style.PressedPadding = FMargin(0.0f);
@@ -504,13 +376,13 @@ namespace
 			BoxWidget->SetHintText(FText::FromString(HintText));
 		}
 		BoxWidget->WidgetStyle.TextStyle.Font.Size = FontSize;
-		BoxWidget->WidgetStyle.TextStyle.ColorAndOpacity = FSlateColor(ColorInk);
+		BoxWidget->WidgetStyle.TextStyle.ColorAndOpacity = FSlateColor(Ink);
 		BoxWidget->WidgetStyle.BackgroundColor = FSlateColor(FLinearColor::White);
-		BoxWidget->WidgetStyle.ForegroundColor = FSlateColor(ColorInk);
-		BoxWidget->WidgetStyle.BackgroundImageNormal = MakeRoundedBrush(ColorSheet, 0.0f, ColorRule2, 1.0f);
-		BoxWidget->WidgetStyle.BackgroundImageHovered = MakeRoundedBrush(ColorSheet, 0.0f, ColorQinglu, 1.0f);
-		BoxWidget->WidgetStyle.BackgroundImageFocused = MakeRoundedBrush(ColorSheet, 0.0f, ColorSeal, 1.5f);
-		BoxWidget->WidgetStyle.Padding = FMargin(10.0f, 6.0f);
+		BoxWidget->WidgetStyle.ForegroundColor = FSlateColor(Ink);
+		BoxWidget->WidgetStyle.BackgroundImageNormal = MakePillBrush(CardSub, Size.Y, Line, HairlineWidth);
+		BoxWidget->WidgetStyle.BackgroundImageHovered = MakePillBrush(CardSub, Size.Y, GreenLine, HairlineWidth);
+		BoxWidget->WidgetStyle.BackgroundImageFocused = MakePillBrush(Card, Size.Y, Green, EmphasisWidth);
+		BoxWidget->WidgetStyle.Padding = FMargin(16.0f, 6.0f);
 		AddToCanvas(Canvas, BoxWidget, Position, Size, ZOrder);
 		return BoxWidget;
 	}
@@ -528,109 +400,98 @@ namespace
 		return ComboWidget;
 	}
 
-	//=====================================================================================
-	//WBP_MainShell顶栏：宋院宣卷双线卷首题跋（移除左侧废弃导轨与空壳分页）
-	//=====================================================================================
+	//***WBP_MainShell顶栏***//
 	void BuildMainChrome(UWidgetTree* Tree, UCanvasPanel* Root)
 	{
-		MakeFlatImage(Tree, Root, TEXT("Bg_MainPaper"), ColorPaper, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
-		MakeTexturedImage(Tree, Root, TEXT("Img_MainBgScroll"), TEXT("ui_bg_qianli"),
-			Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 1, ESlateBrushDrawType::Image,
-			FMargin(0.0f), FLinearColor(1.0f, 1.0f, 1.0f, 0.18f));
-		MakeFramePerimeter(Tree, Root, TEXT("Frame_MainShell"), 40);
+		MakeFlatImage(Tree, Root, TEXT("Bg_MainPaper"), CanvasColor, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
 
-		const float HeaderWidth = CanvasWidth - ShellMargin * 2.0f;
+		const float HeaderWidth = CanvasWidth - SafeMargin * 2.0f;
+		const float HeaderHeight = 96.0f;
 		UCanvasPanel* PoemHeader = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("PoemHeader"));
-		AddToCanvas(Root, PoemHeader, Vec2(ShellMargin, 36.0f), Vec2(HeaderWidth, 86.0f), 26);
+		AddToCanvas(Root, PoemHeader, Vec2(SafeMargin, 40.0f), Vec2(HeaderWidth, HeaderHeight), 26);
+		MakeCardSurface(Tree, PoemHeader, TEXT("Bg_PoemHeader"),
+			Vec2(0.0f, 0.0f), Vec2(HeaderWidth, HeaderHeight), 0);
 
-		MakeSealChop(Tree, PoemHeader, TEXT("HdrChop"), TEXT("论剑"), Vec2(0.0f, 14.0f), Vec2(70.0f, 38.0f), 2, false, ColorSeal, FontSizeCaption);
-		MakeText(Tree, PoemHeader, TEXT("Txt_HdrTitle"), TEXT("寒潭论剑 / 演武布阵台"), 32, ColorInk,
-			Vec2(88.0f, 6.0f), Vec2(480.0f, 52.0f), 2);
-		MakeText(Tree, PoemHeader, TEXT("Txt_HdrSub"), TEXT("携 1 只灵宠与 1 门主动招式, 任意搭配心法秘术, 择定强敌后即可开战"), FontSizeCaption, ColorInkDim,
-			Vec2(576.0f, 22.0f), Vec2(1280.0f, 32.0f), 2);
-
-		MakeDoubleRule(Tree, PoemHeader, TEXT("Img_HdrDivider"), Vec2(0.0f, 76.0f), HeaderWidth, ColorRule2, 2);
+		MakePillLabel(Tree, PoemHeader, TEXT("HdrChop"), TEXT("论剑"), Vec2(24.0f, 29.0f), Vec2(84.0f, 38.0f), 2,
+			Green, FLinearColor::White, FontSizeCaption);
+		MakeText(Tree, PoemHeader, TEXT("Txt_HdrTitle"), TEXT("寒潭论剑 / 演武布阵台"), 32, Ink,
+			Vec2(124.0f, 22.0f), Vec2(520.0f, 52.0f), 2);
+		MakeText(Tree, PoemHeader, TEXT("Txt_HdrSub"), TEXT("携 1 只灵宠与 1 门主动招式, 任意搭配心法秘术, 择定强敌后即可开战"),
+			FontSizeCaption, InkMid, Vec2(660.0f, 34.0f), Vec2(HeaderWidth - 684.0f, 32.0f), 2, ETextJustify::Right);
 	}
 
-	//=====================================================================================
-	//WBP_MainShell主体：双栏黄金分割（5 : 6.5）零套娃乌丝栏演武配装台
-	//=====================================================================================
+	//***WBP_MainShell演武配装台***//
 	void BuildMainBattlePrepPage(UWidgetTree* Tree, UCanvasPanel* Root)
 	{
 		UCanvasPanel* PagePrep = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Page_BattlePrep"));
 		AddToCanvas(Root, PagePrep, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 12);
 
-		const float WorkspaceTop = 142.0f;
-		const float WorkspaceHeight = 1246.0f;
-		const float LeftWidth = 1052.0f;
-		const float ColumnGap = 32.0f;
-		const float RightLeft = ShellMargin + LeftWidth + ColumnGap;
-		const float RightWidth = CanvasWidth - ShellMargin - RightLeft;
+		const float WorkspaceTop = 152.0f;
+		const float WorkspaceHeight = CanvasHeight - WorkspaceTop - SafeMargin;
+		const float LeftWidth = 1040.0f;
+		const float RightLeft = SafeMargin + LeftWidth + GridGap;
+		const float RightWidth = CanvasWidth - SafeMargin - RightLeft;
 
-		//-------------------- 左栏：对弈预览井 + 三象出战槽 + 秘术横卷带 + 回合命令行 --------------------
+		//-------------------- 左栏：对弈预览卡 + 三象出战槽 + 已携秘术卡 + 回合命令卡 --------------------
 		UCanvasPanel* PrepLeft = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepLeft"));
-		AddToCanvas(PagePrep, PrepLeft, Vec2(ShellMargin, WorkspaceTop), Vec2(LeftWidth, WorkspaceHeight), 2);
+		AddToCanvas(PagePrep, PrepLeft, Vec2(SafeMargin, WorkspaceTop), Vec2(LeftWidth, WorkspaceHeight), 2);
 
-		//1. 对弈预览井 （Rung 3: Sheet well + 顶2px/底1px线 + 4项数值对比带）
+		//1. 对弈预览卡
+		const float DuelHeight = 300.0f;
 		UCanvasPanel* DuelBanner = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepDuel"));
-		AddToCanvas(PrepLeft, DuelBanner, Vec2(0.0f, 0.0f), Vec2(LeftWidth, 312.0f), 2);
-		MakeFlatImage(Tree, DuelBanner, TEXT("Img_PrepDuelBg"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(LeftWidth, 312.0f), 0);
-		MakeFlatImage(Tree, DuelBanner, TEXT("Line_PrepDuelTop"), ColorRule2, Vec2(0.0f, 0.0f), Vec2(LeftWidth, 2.0f), 4);
-		MakeFlatImage(Tree, DuelBanner, TEXT("Line_PrepDuelBot"), ColorRule, Vec2(0.0f, 311.0f), Vec2(LeftWidth, 1.0f), 4);
+		AddToCanvas(PrepLeft, DuelBanner, Vec2(0.0f, 0.0f), Vec2(LeftWidth, DuelHeight), 2);
+		MakeCardSurface(Tree, DuelBanner, TEXT("Bg_PrepDuelBg"),
+			Vec2(0.0f, 0.0f), Vec2(LeftWidth, DuelHeight), 0);
 
 		//我方对弈簇
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Frame_PrepDuelHero"), TEXT("ui_circle_frame_qinglu"),
-			Vec2(24.0f, 40.0f), Vec2(96.0f, 96.0f), 2);
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelHero"), TEXT("ui_ico_home"),
-			Vec2(32.0f, 48.0f), Vec2(80.0f, 80.0f), 3);
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Frame_PrepDuelPet"), TEXT("ui_circle_frame_qinglu"),
-			Vec2(92.0f, 88.0f), Vec2(50.0f, 50.0f), 4);
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelPet"), TEXT("ui_ico_home"),
-			Vec2(97.0f, 93.0f), Vec2(40.0f, 40.0f), 5);
+		MakeCircleSurface(Tree, DuelBanner, TEXT("Frame_PrepDuelHero"), 96.0f, CardSub, Vec2(28.0f, 32.0f), 2, Green, EmphasisWidth);
+		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelHero"), TEXT("ui_ico_home"), Vec2(36.0f, 40.0f), Vec2(80.0f, 80.0f), 3);
+		MakeCircleSurface(Tree, DuelBanner, TEXT("Frame_PrepDuelPet"), 50.0f, CardSub, Vec2(100.0f, 86.0f), 4, Green, HairlineWidth);
+		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelPet"), TEXT("ui_ico_home"), Vec2(105.0f, 91.0f), Vec2(40.0f, 40.0f), 5);
 
-		MakeSealChop(Tree, DuelBanner, TEXT("PrepAllyChop"), TEXT("我方"), Vec2(158.0f, 40.0f), Vec2(54.0f, 28.0f), 3, false, ColorQinglu, FontSizeMicro);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepAllyTitle"), TEXT("无名剑修 / 灵狐"), 19, ColorInk,
-			Vec2(222.0f, 36.0f), Vec2(232.0f, 36.0f), 3);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepAllySub"), TEXT("招式: 斩仙剑诀 / 秘术 0 门"), 13, ColorInkMid,
-			Vec2(158.0f, 80.0f), Vec2(296.0f, 30.0f), 3);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepAllyPower"), TEXT("我方综合评估 12,480"), 15, ColorQinglu,
-			Vec2(158.0f, 114.0f), Vec2(296.0f, 32.0f), 3);
+		MakePillLabel(Tree, DuelBanner, TEXT("PrepAllyChop"), TEXT("我方"), Vec2(168.0f, 34.0f), Vec2(60.0f, 30.0f), 3,
+			Green, FLinearColor::White, FontSizeMicro);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepAllyTitle"), TEXT("无名剑修 / 灵狐"), 19, Ink,
+			Vec2(240.0f, 30.0f), Vec2(300.0f, 36.0f), 3);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepAllySub"), TEXT("招式: 斩仙剑诀 / 秘术 0 门"), 13, InkMid,
+			Vec2(168.0f, 76.0f), Vec2(330.0f, 30.0f), 3);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepAllyPower"), TEXT("我方综合评估 12,480"), 15, Green,
+			Vec2(168.0f, 110.0f), Vec2(330.0f, 32.0f), 3);
 
 		//中央弈印与先手提示
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelCenterSeal"), TEXT("ui_circle_frame_qinglu"),
-			Vec2(488.0f, 38.0f), Vec2(76.0f, 76.0f), 3);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepDuelCenterSeal"), TEXT("弈"), 26, ColorSeal,
-			Vec2(488.0f, 50.0f), Vec2(76.0f, 52.0f), 4, ETextJustify::Center);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepSpeedHint"), TEXT("我方先手 (320:260)"), 12, ColorInkDim,
-			Vec2(436.0f, 124.0f), Vec2(180.0f, 28.0f), 3, ETextJustify::Center);
+		MakeCircleSurface(Tree, DuelBanner, TEXT("Img_PrepDuelCenterSeal"), 84.0f, GreenLight, Vec2(478.0f, 26.0f), 3, GreenLine, HairlineWidth);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepDuelCenterSeal"), TEXT("弈"), 26, Green,
+			Vec2(478.0f, 42.0f), Vec2(84.0f, 52.0f), 4, ETextJustify::Center);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepSpeedHint"), TEXT("我方先手 (320:260)"), FontSizeMicro, InkDim,
+			Vec2(428.0f, 122.0f), Vec2(184.0f, 28.0f), 3, ETextJustify::Center);
 
 		//敌方对弈簇
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Frame_PrepDuelEnemy"), TEXT("ui_circle_frame_seal"),
-			Vec2(LeftWidth - 120.0f, 40.0f), Vec2(96.0f, 96.0f), 2);
-		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelEnemy"), TEXT("ui_ico_battle"),
-			Vec2(LeftWidth - 112.0f, 48.0f), Vec2(80.0f, 80.0f), 3);
-		UImage* DuelFoePetFrame = MakeTexturedImage(Tree, DuelBanner, TEXT("Frame_PrepDuelFoePet"), TEXT("ui_circle_frame_seal"),
-			Vec2(LeftWidth - 148.0f, 88.0f), Vec2(50.0f, 50.0f), 4);
+		MakeCircleSurface(Tree, DuelBanner, TEXT("Frame_PrepDuelEnemy"), 96.0f, CardSub, Vec2(LeftWidth - 124.0f, 32.0f), 2, Vermilion, EmphasisWidth);
+		MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelEnemy"), TEXT("ui_ico_battle"), Vec2(LeftWidth - 116.0f, 40.0f), Vec2(80.0f, 80.0f), 3);
+		UImage* DuelFoePetFrame = MakeCircleSurface(Tree, DuelBanner, TEXT("Frame_PrepDuelFoePet"), 50.0f, CardSub,
+			Vec2(LeftWidth - 152.0f, 86.0f), 4, Vermilion, HairlineWidth);
 		UImage* DuelFoePetImg = MakeTexturedImage(Tree, DuelBanner, TEXT("Img_PrepDuelFoePet"), TEXT("ui_ico_battle"),
-			Vec2(LeftWidth - 143.0f, 93.0f), Vec2(40.0f, 40.0f), 5);
+			Vec2(LeftWidth - 147.0f, 91.0f), Vec2(40.0f, 40.0f), 5);
 		DuelFoePetFrame->SetVisibility(ESlateVisibility::Collapsed);
 		DuelFoePetImg->SetVisibility(ESlateVisibility::Collapsed);
 
-		MakeSealChop(Tree, DuelBanner, TEXT("PrepEnemyChop"), TEXT("强敌"), Vec2(LeftWidth - 212.0f, 40.0f), Vec2(54.0f, 28.0f), 3, false, ColorSeal, FontSizeMicro);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepEnemyTitle"), TEXT("镇双山 / 白泽"), 19, ColorInk,
-			Vec2(LeftWidth - 454.0f, 36.0f), Vec2(232.0f, 36.0f), 3, ETextJustify::Right);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepEnemySub"), TEXT("敌方绝技: 青莲断岳剑诀 / 秘术 2 门"), 13, ColorInkMid,
-			Vec2(LeftWidth - 454.0f, 80.0f), Vec2(296.0f, 30.0f), 3, ETextJustify::Right);
-		MakeText(Tree, DuelBanner, TEXT("Txt_PrepEnemyPower"), TEXT("敌方综合评估 18,420"), 15, ColorSeal,
-			Vec2(LeftWidth - 454.0f, 114.0f), Vec2(296.0f, 32.0f), 3, ETextJustify::Right);
+		MakePillLabel(Tree, DuelBanner, TEXT("PrepEnemyChop"), TEXT("强敌"), Vec2(LeftWidth - 212.0f, 34.0f), Vec2(60.0f, 30.0f), 3,
+			Vermilion, FLinearColor::White, FontSizeMicro);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepEnemyTitle"), TEXT("镇双山 / 白泽"), 19, Ink,
+			Vec2(LeftWidth - 470.0f, 30.0f), Vec2(240.0f, 36.0f), 3, ETextJustify::Right);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepEnemySub"), TEXT("敌方绝技: 青莲断岳剑诀 / 秘术 2 门"), 13, InkMid,
+			Vec2(LeftWidth - 470.0f, 76.0f), Vec2(300.0f, 30.0f), 3, ETextJustify::Right);
+		MakeText(Tree, DuelBanner, TEXT("Txt_PrepEnemyPower"), TEXT("敌方综合评估 18,420"), 15, Vermilion,
+			Vec2(LeftWidth - 470.0f, 110.0f), Vec2(300.0f, 32.0f), 3, ETextJustify::Right);
 
-		//4格数值对比带
-		const float StripTop = 206.0f;
-		const float StripWidth = LeftWidth - 48.0f;
-		const float ColWidth = StripWidth / 4.0f;
-		MakeFlatImage(Tree, DuelBanner, TEXT("Line_PrepStatStrip"), ColorRule, Vec2(24.0f, StripTop), Vec2(StripWidth, 1.0f), 3);
+		//4格数值对比子卡
+		const float StripTop = 176.0f;
+		const float StripHeight = 100.0f;
+		const float StripWidth = LeftWidth - CardPadding * 2.0f;
+		const float StatGap = 12.0f;
+		const float ColWidth = (StripWidth - StatGap * 3.0f) / 4.0f;
 
-		struct FStatPairDef { const TCHAR* Label; const TCHAR* AllyKey; const TCHAR* FoeKey; const TCHAR* InitAlly; const TCHAR* InitFoe; bool bFoeMuted; };
+		struct FStatPairDef { const TCHAR* Label; const TCHAR* AllyKey; const TCHAR* FoeKey; const TCHAR* InitAlly; const TCHAR* InitFoe; bool bFoeEnergy; };
 		const FStatPairDef StatPairs[4] = {
 			{ TEXT("攻击 (我方 / 敌方)"), TEXT("Txt_CmpAtkAlly"), TEXT("Txt_CmpAtkFoe"), TEXT("2,460"), TEXT("2,350"), false },
 			{ TEXT("防御 (我方 / 敌方)"), TEXT("Txt_CmpDefAlly"), TEXT("Txt_CmpDefFoe"), TEXT("885"),   TEXT("1,180"), false },
@@ -639,41 +500,26 @@ namespace
 		};
 		for (int32 Index = 0; Index < 4; ++Index)
 		{
-			const float ColX = 24.0f + Index * ColWidth;
-			const float PadX = (Index == 0) ? 0.0f : 12.0f;
-			if (Index > 0)
-			{
-				MakeFlatImage(Tree, DuelBanner, FString::Printf(TEXT("Line_PrepStatCol_%d"), Index),
-					ColorRule, Vec2(ColX, StripTop + 14.0f), Vec2(1.0f, 70.0f), 3);
-			}
-			MakeText(Tree, DuelBanner, FString::Printf(TEXT("Lbl_CmpStat_%d"), Index), StatPairs[Index].Label, 12, ColorInkDim,
-				Vec2(ColX + PadX, StripTop + 14.0f), Vec2(ColWidth - PadX - 10.0f, 26.0f), 3);
-			MakeText(Tree, DuelBanner, StatPairs[Index].AllyKey, StatPairs[Index].InitAlly, 16, ColorQinglu,
-				Vec2(ColX + PadX, StripTop + 48.0f), Vec2((ColWidth - PadX - 10.0f) * 0.56f, 32.0f), 3);
-			MakeText(Tree, DuelBanner, StatPairs[Index].FoeKey, StatPairs[Index].InitFoe, StatPairs[Index].bFoeMuted ? 13 : 16,
-				StatPairs[Index].bFoeMuted ? ColorInkDim : ColorSeal,
-				Vec2(ColX + PadX + (ColWidth - PadX - 10.0f) * 0.44f, StripTop + (StatPairs[Index].bFoeMuted ? 51.0f : 48.0f)),
-				Vec2((ColWidth - PadX - 10.0f) * 0.56f, 32.0f), 3, ETextJustify::Right);
+			const float ColX = CardPadding + Index * (ColWidth + StatGap);
+			MakeOutlinedSurface(Tree, DuelBanner, FString::Printf(TEXT("Card_PrepStat_%d"), Index),
+				CardSub, Line, HairlineWidth, SubRadius, Vec2(ColX, StripTop), Vec2(ColWidth, StripHeight), 1);
+			MakeText(Tree, DuelBanner, FString::Printf(TEXT("Lbl_CmpStat_%d"), Index), StatPairs[Index].Label, FontSizeMicro, InkDim,
+				Vec2(ColX + 16.0f, StripTop + 12.0f), Vec2(ColWidth - 32.0f, 26.0f), 3);
+			MakeText(Tree, DuelBanner, StatPairs[Index].AllyKey, StatPairs[Index].InitAlly, FontSizeBody, Green,
+				Vec2(ColX + 16.0f, StripTop + 44.0f), Vec2((ColWidth - 32.0f) * 0.56f, 32.0f), 3);
+			MakeText(Tree, DuelBanner, StatPairs[Index].FoeKey, StatPairs[Index].InitFoe,
+				StatPairs[Index].bFoeEnergy ? 13 : FontSizeBody,
+				StatPairs[Index].bFoeEnergy ? GoldText : Vermilion,
+				Vec2(ColX + 16.0f + (ColWidth - 32.0f) * 0.44f, StripTop + (StatPairs[Index].bFoeEnergy ? 47.0f : 44.0f)),
+				Vec2((ColWidth - 32.0f) * 0.56f, 32.0f), 3, ETextJustify::Right);
 		}
 
-		//2. 三象核心出战槽Section Header
-		const float SectionTop = 330.0f;
-		MakeFlatImage(Tree, PrepLeft, TEXT("Line_PrepSlotsTop"), ColorInk, Vec2(0.0f, SectionTop), Vec2(LeftWidth, 2.0f), 3);
-		MakeFlatImage(Tree, PrepLeft, TEXT("Img_PrepSlotsLine"), ColorRule, Vec2(0.0f, SectionTop + 45.0f), Vec2(LeftWidth, 1.0f), 3);
-		MakeSealChop(Tree, PrepLeft, TEXT("PrepSlots"), TEXT("阵席"), Vec2(0.0f, SectionTop + 9.0f), Vec2(62.0f, 28.0f), 3, true, ColorSeal, FontSizeMicro);
-		MakeText(Tree, PrepLeft, TEXT("Txt_PrepSlotsHdr"), TEXT("出战配置 (点击下方槽位切换右侧列表)"), 17, ColorInk,
-			Vec2(74.0f, SectionTop + 8.0f), Vec2(720.0f, 32.0f), 3);
-
-		//3. 三象核心出战槽Matrix （零卡片套娃：乌丝栏三格直拼）
-		const float TrioTop = 376.0f;
-		const float TrioHeight = 162.0f;
-		const float CellWidth = LeftWidth / 3.0f;
+		//2. 三象核心出战槽
+		const float TrioTop = DuelHeight + GridGap;
+		const float TrioHeight = 176.0f;
+		const float CellWidth = (LeftWidth - GridGap * 2.0f) / 3.0f;
 		UCanvasPanel* TrioPanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_LoadoutTrio"));
 		AddToCanvas(PrepLeft, TrioPanel, Vec2(0.0f, TrioTop), Vec2(LeftWidth, TrioHeight), 2);
-		MakeFlatImage(Tree, TrioPanel, TEXT("Bg_LoadoutTrio"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(LeftWidth, TrioHeight), 0);
-		MakeFlatImage(Tree, TrioPanel, TEXT("Line_LoadoutTrioBot"), ColorRule, Vec2(0.0f, TrioHeight - 1.0f), Vec2(LeftWidth, 1.0f), 5);
-		MakeFlatImage(Tree, TrioPanel, TEXT("Line_LoadoutSep1"), ColorRule, Vec2(CellWidth, 0.0f), Vec2(1.0f, TrioHeight), 5);
-		MakeFlatImage(Tree, TrioPanel, TEXT("Line_LoadoutSep2"), ColorRule, Vec2(CellWidth * 2.0f, 0.0f), Vec2(1.0f, TrioHeight), 5);
 
 		struct FSlotMatrixDef
 		{
@@ -693,76 +539,88 @@ namespace
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
 			const FSlotMatrixDef& Def = SlotMatrixDefs[Index];
-			const float CellX = Index * CellWidth;
+			const float CellX = Index * (CellWidth + GridGap);
 			UCanvasPanel* Cell = CreateTreeWidget<UCanvasPanel>(Tree, FString::Printf(TEXT("Panel_PrepSlot%s"), Def.Key));
 			AddToCanvas(TrioPanel, Cell, Vec2(CellX, 0.0f), Vec2(CellWidth, TrioHeight), 2);
 
-			MakeFlatImage(Tree, Cell, FString::Printf(TEXT("Bg_PrepSlot%s"), Def.Key),
-				Index == 0 ? ColorQingluFill : ColorClear, Vec2(0.0f, 0.0f), Vec2(CellWidth, TrioHeight), 0);
-			UImage* FocusBar = MakeFlatImage(Tree, Cell, FString::Printf(TEXT("Bar_PrepSlot%s"), Def.Key),
-				Def.bIsEnemy ? ColorSeal : ColorQinglu, Vec2(0.0f, TrioHeight - 3.0f), Vec2(CellWidth, 3.0f), 4);
+			MakeOutlinedSurface(Tree, Cell, FString::Printf(TEXT("Card_PrepSlot%s"), Def.Key),
+				Card, Line, HairlineWidth, SubRadius, Vec2(0.0f, 0.0f), Vec2(CellWidth, TrioHeight), 0);
+			MakeOutlinedSurface(Tree, Cell, FString::Printf(TEXT("Bg_PrepSlot%s"), Def.Key),
+				FLinearColor::White, Transparent, 0.0f, SubRadius - TintInset, Vec2(TintInset, TintInset),
+				Vec2(CellWidth - TintInset * 2.0f, TrioHeight - TintInset * 2.0f), 1);
+			UImage* FocusBar = MakePillSurface(Tree, Cell, FString::Printf(TEXT("Bar_PrepSlot%s"), Def.Key),
+				Def.bIsEnemy ? Vermilion : Green, Vec2((CellWidth - 64.0f) * 0.5f, TrioHeight - 18.0f), Vec2(64.0f, 6.0f), 4);
 			FocusBar->SetVisibility(Index == 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 
-			MakeText(Tree, Cell, FString::Printf(TEXT("Txt_PrepRole_%s"), Def.Key), Def.TopLabel, 12, ColorInkDim,
-				Vec2(16.0f, 14.0f), Vec2(236.0f, 24.0f), 2);
+			MakeText(Tree, Cell, FString::Printf(TEXT("Txt_PrepRole_%s"), Def.Key), Def.TopLabel, FontSizeMicro, InkDim,
+				Vec2(20.0f, 18.0f), Vec2(180.0f, 24.0f), 2);
 			if (Def.bIsEnemy)
 			{
-				MakeSealChop(Tree, Cell, TEXT("PrepSlotEnemyBadge"), Def.TopRightInit,
-					Vec2(CellWidth - 78.0f, 12.0f), Vec2(62.0f, 24.0f), 3, false, ColorSeal, 11);
+				MakePillLabel(Tree, Cell, TEXT("PrepSlotEnemyBadge"), Def.TopRightInit,
+					Vec2(CellWidth - 92.0f, 16.0f), Vec2(72.0f, 28.0f), 3, Vermilion, FLinearColor::White, 11);
 			}
 			else
 			{
-				MakeText(Tree, Cell, Def.TopRightName, Def.TopRightInit, 12, ColorInkDim,
-					Vec2(CellWidth - 108.0f, 14.0f), Vec2(92.0f, 24.0f), 2, ETextJustify::Right);
+				MakeText(Tree, Cell, Def.TopRightName, Def.TopRightInit, FontSizeMicro, InkDim,
+					Vec2(CellWidth - 140.0f, 18.0f), Vec2(120.0f, 24.0f), 2, ETextJustify::Right);
 			}
 
-			MakeTexturedImage(Tree, Cell, FString::Printf(TEXT("Frame_PrepSlot%s"), Def.Key),
-				Def.bIsEnemy ? TEXT("ui_circle_frame_seal") : TEXT("ui_circle_frame_qinglu"),
-				Vec2(16.0f, 54.0f), Vec2(70.0f, 70.0f), 2);
+			MakeCircleSurface(Tree, Cell, FString::Printf(TEXT("Frame_PrepSlot%s"), Def.Key), 76.0f, CardSub,
+				Vec2(20.0f, 58.0f), 2, Def.bIsEnemy ? Vermilion : Green, EmphasisWidth);
 			MakeTexturedImage(Tree, Cell, FString::Printf(TEXT("Img_PrepSlot%s"), Def.Key),
 				Def.bIsEnemy ? TEXT("ui_ico_battle") : TEXT("ui_ico_home"),
-				Vec2(23.0f, 61.0f), Vec2(56.0f, 56.0f), 3);
-			MakeText(Tree, Cell, FString::Printf(TEXT("Txt_PrepSlot%sName"), Def.Key), Def.FallbackName, 18, ColorInk,
-				Vec2(98.0f, 56.0f), Vec2(CellWidth - 114.0f, 34.0f), 2);
-			MakeText(Tree, Cell, FString::Printf(TEXT("Txt_PrepSlot%sSub"), Def.Key), Def.FallbackSub, 12, ColorInkMid,
-				Vec2(98.0f, 94.0f), Vec2(CellWidth - 114.0f, 44.0f), 2, ETextJustify::Left, true);
+				Vec2(28.0f, 66.0f), Vec2(60.0f, 60.0f), 3);
+			MakeText(Tree, Cell, FString::Printf(TEXT("Txt_PrepSlot%sName"), Def.Key), Def.FallbackName, 18, Ink,
+				Vec2(110.0f, 60.0f), Vec2(CellWidth - 130.0f, 34.0f), 2);
+			MakeText(Tree, Cell, FString::Printf(TEXT("Txt_PrepSlot%sSub"), Def.Key), Def.FallbackSub, FontSizeMicro, InkMid,
+				Vec2(110.0f, 98.0f), Vec2(CellWidth - 130.0f, 44.0f), 2, ETextJustify::Left, true);
 
-			MakeOverlayButton(Tree, Cell, FString::Printf(TEXT("Btn_PrepSlot%s"), Def.Key), Vec2(0.0f, 0.0f), Vec2(CellWidth, TrioHeight), 6);
+			MakeOverlayButton(Tree, Cell, FString::Printf(TEXT("Btn_PrepSlot%s"), Def.Key),
+				Vec2(0.0f, 0.0f), Vec2(CellWidth, TrioHeight), 6, SubRadius);
 		}
 
-		//4. 已携被动秘术横卷带 （任意数量秘术印章网格 + 快捷操作）
-		const float RibbonTop = 538.0f;
-		const float RibbonHeight = 576.0f;
+		//3. 已携被动秘术卡
+		const float CommandHeight = 96.0f;
+		const float CommandTop = WorkspaceHeight - CommandHeight;
+		const float RibbonTop = TrioTop + TrioHeight + GridGap;
+		const float RibbonHeight = CommandTop - GridGap - RibbonTop;
 		UCanvasPanel* DetailPanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepSelectedDetail"));
 		AddToCanvas(PrepLeft, DetailPanel, Vec2(0.0f, RibbonTop), Vec2(LeftWidth, RibbonHeight), 2);
-		MakeFlatImage(Tree, DetailPanel, TEXT("Bg_OccRibbon"), ColorPaper2, Vec2(0.0f, 0.0f), Vec2(LeftWidth, RibbonHeight), 0);
-		MakeFlatImage(Tree, DetailPanel, TEXT("Line_OccRibbonBot"), ColorRule, Vec2(0.0f, RibbonHeight - 1.0f), Vec2(LeftWidth, 1.0f), 4);
+		MakeCardSurface(Tree, DetailPanel, TEXT("Bg_OccRibbon"),
+			Vec2(0.0f, 0.0f), Vec2(LeftWidth, RibbonHeight), 0);
 
-		MakeSealChop(Tree, DetailPanel, TEXT("OccRibbonChop"), TEXT("秘术卷"), Vec2(20.0f, 16.0f), Vec2(68.0f, 28.0f), 3, true, ColorSeal, FontSizeMicro);
-		MakeText(Tree, DetailPanel, TEXT("Txt_PrepDetailTitle"), TEXT("已携秘术 (点击下方可卸下)"), 16, ColorInk,
-			Vec2(98.0f, 15.0f), Vec2(436.0f, 32.0f), 3);
-		MakeText(Tree, DetailPanel, TEXT("Txt_OccCountBadge"), TEXT("已携 0 / 51"), 13, ColorSeal,
-			Vec2(538.0f, 18.0f), Vec2(108.0f, 28.0f), 3, ETextJustify::Right);
+		MakePillLabel(Tree, DetailPanel, TEXT("OccRibbonChop"), TEXT("秘术卷"), Vec2(CardPadding, 24.0f), Vec2(84.0f, 32.0f), 3,
+			Green, FLinearColor::White, FontSizeMicro);
+		MakeText(Tree, DetailPanel, TEXT("Txt_PrepDetailTitle"), TEXT("已携秘术 (点击下方可卸下)"), FontSizeBody, Ink,
+			Vec2(120.0f, 22.0f), Vec2(400.0f, 34.0f), 3);
+		MakeText(Tree, DetailPanel, TEXT("Txt_OccCountBadge"), TEXT("已携 0 / 51"), 13, Green,
+			Vec2(530.0f, 24.0f), Vec2(120.0f, 30.0f), 3, ETextJustify::Right);
 
-		MakeButton(Tree, DetailPanel, TEXT("Btn_OccPreset4"), TEXT("推荐四秘术"), Vec2(660.0f, 12.0f), Vec2(124.0f, 36.0f), 4, SkinGhostLight, 12);
-		MakeButton(Tree, DetailPanel, TEXT("Btn_OccSelectAll"), TEXT("全选秘术"), Vec2(794.0f, 12.0f), Vec2(114.0f, 36.0f), 4, SkinGhostLight, 12);
-		MakeButton(Tree, DetailPanel, TEXT("Btn_OccClear"), TEXT("全部卸下"), Vec2(918.0f, 12.0f), Vec2(114.0f, 36.0f), 4, SkinGhostLight, 12);
+		MakeButton(Tree, DetailPanel, TEXT("Btn_OccPreset4"), TEXT("推荐四秘术"), Vec2(664.0f, 18.0f), Vec2(124.0f, 44.0f), 4, SkinCardGhost, FontSizeMicro);
+		MakeButton(Tree, DetailPanel, TEXT("Btn_OccSelectAll"), TEXT("全选秘术"), Vec2(798.0f, 18.0f), Vec2(104.0f, 44.0f), 4, SkinCardGhost, FontSizeMicro);
+		MakeButton(Tree, DetailPanel, TEXT("Btn_OccClear"), TEXT("全部卸下"), Vec2(912.0f, 18.0f), Vec2(104.0f, 44.0f), 4, SkinCardGhost, FontSizeMicro);
+
+		const float OccScrollTop = 76.0f;
+		const float OccScrollHeight = RibbonHeight - OccScrollTop - 64.0f;
+		const float OccInnerWidth = LeftWidth - CardPadding * 2.0f;
+		const float ChipWidth = (OccInnerWidth - 24.0f) / 3.0f;
+		const float ChipHeight = 56.0f;
 
 		MakeText(Tree, DetailPanel, TEXT("Txt_OccEmptyHint"),
 			TEXT("当前未携带秘术 - 点击右侧「选秘术(多选)」自由搭配任意数量"),
-			14, ColorInkDim, Vec2(20.0f, 88.0f), Vec2(LeftWidth - 40.0f, 44.0f), 3);
+			FontSizeCaption, InkDim, Vec2(CardPadding, 96.0f), Vec2(OccInnerWidth, 40.0f), 3);
 
 		UScrollBox* OccScroll = CreateTreeWidget<UScrollBox>(Tree, TEXT("Scroll_EquippedOcc"));
-		AddToCanvas(DetailPanel, OccScroll, Vec2(20.0f, 64.0f), Vec2(LeftWidth - 40.0f, 448.0f), 3);
+		AddToCanvas(DetailPanel, OccScroll, Vec2(CardPadding, OccScrollTop), Vec2(OccInnerWidth, OccScrollHeight), 3);
 		UUniformGridPanel* OccGrid = CreateTreeWidget<UUniformGridPanel>(Tree, TEXT("Grid_EquippedOcc"));
-		OccGrid->SetSlotPadding(FMargin(5.0f, 5.0f));
+		OccGrid->SetSlotPadding(FMargin(0.0f, 0.0f, 12.0f, 12.0f));
 		OccScroll->AddChild(OccGrid);
 
 		for (int32 Index = 0; Index < OccChipCapacity; ++Index)
 		{
 			USizeBox* ChipBox = CreateTreeWidget<USizeBox>(Tree, FString::Printf(TEXT("OccChip_%d"), Index));
-			ChipBox->SetWidthOverride(324.0f);
-			ChipBox->SetHeightOverride(52.0f);
+			ChipBox->SetWidthOverride(ChipWidth);
+			ChipBox->SetHeightOverride(ChipHeight);
 			UUniformGridSlot* GridSlot = OccGrid->AddChildToUniformGrid(ChipBox, Index / 3, Index % 3);
 			GridSlot->SetHorizontalAlignment(HAlign_Fill);
 			GridSlot->SetVerticalAlignment(VAlign_Fill);
@@ -770,93 +628,90 @@ namespace
 			UCanvasPanel* ChipCanvas = CreateTreeWidget<UCanvasPanel>(Tree, FString::Printf(TEXT("OccChipCanvas_%d"), Index));
 			ChipBox->AddChild(ChipCanvas);
 
-			MakeOutlinedSurface(Tree, ChipCanvas, FString::Printf(TEXT("Bg_OccChip_%d"), Index),
-				ColorSheet, ColorRule2, 1.0f, 0.0f, Vec2(0.0f, 0.0f), Vec2(324.0f, 52.0f), 0);
+			MakePillSurface(Tree, ChipCanvas, FString::Printf(TEXT("Bg_OccChip_%d"), Index),
+				CardSub, Vec2(0.0f, 0.0f), Vec2(ChipWidth, ChipHeight), 0, Line, HairlineWidth);
 			MakeTexturedImage(Tree, ChipCanvas, FString::Printf(TEXT("Img_OccChipIcon_%d"), Index), TEXT("ui_ico_codex"),
-				Vec2(10.0f, 9.0f), Vec2(34.0f, 34.0f), 2);
-			MakeText(Tree, ChipCanvas, FString::Printf(TEXT("Txt_OccChipName_%d"), Index), TEXT("秘术"), 14, ColorInk,
-				Vec2(52.0f, 14.0f), Vec2(138.0f, 26.0f), 2);
-			MakeText(Tree, ChipCanvas, FString::Printf(TEXT("Txt_OccChipTiming_%d"), Index), TEXT("[开战常驻] x"), 12, ColorInkDim,
-				Vec2(188.0f, 16.0f), Vec2(124.0f, 24.0f), 2, ETextJustify::Right);
-			MakeOverlayButton(Tree, ChipCanvas, FString::Printf(TEXT("Btn_OccChip_%d"), Index), Vec2(0.0f, 0.0f), Vec2(324.0f, 52.0f), 5);
+				Vec2(10.0f, 10.0f), Vec2(36.0f, 36.0f), 2);
+			MakeText(Tree, ChipCanvas, FString::Printf(TEXT("Txt_OccChipName_%d"), Index), TEXT("秘术"), FontSizeCaption, Ink,
+				Vec2(54.0f, 16.0f), Vec2(ChipWidth - 190.0f, 26.0f), 2);
+			MakeText(Tree, ChipCanvas, FString::Printf(TEXT("Txt_OccChipTiming_%d"), Index), TEXT("[开战常驻] x"), FontSizeMicro, Green,
+				Vec2(ChipWidth - 132.0f, 18.0f), Vec2(122.0f, 24.0f), 2, ETextJustify::Right);
+			MakeOverlayButton(Tree, ChipCanvas, FString::Printf(TEXT("Btn_OccChip_%d"), Index),
+				Vec2(0.0f, 0.0f), Vec2(ChipWidth, ChipHeight), 5, PillRadius(ChipHeight));
 			ChipBox->SetVisibility(ESlateVisibility::Collapsed);
 		}
 
 		MakeText(Tree, DetailPanel, TEXT("Txt_PrepDetailStats"),
 			TEXT("招式: 斩仙剑诀 | 敌宠: 无 (敌方秘术 0 门)"),
-			13, ColorInkMid, Vec2(20.0f, 524.0f), Vec2(LeftWidth - 40.0f, 36.0f), 3);
+			13, InkMid, Vec2(CardPadding, RibbonHeight - 48.0f), Vec2(OccInnerWidth, 32.0f), 3);
 
-		//5. 底部命令栏 （回合上限 + 挥墨拔剑CTA）
-		const float CommandTop = 1134.0f;
-		MakeFlatImage(Tree, PrepLeft, TEXT("Line_PrepCommandTop"), ColorRule, Vec2(0.0f, CommandTop), Vec2(LeftWidth, 1.0f), 3);
-		MakeText(Tree, PrepLeft, TEXT("Txt_PrepRoundLbl"), TEXT("回合上限:"), 14, ColorInkDim,
-			Vec2(0.0f, CommandTop + 36.0f), Vec2(96.0f, 34.0f), 2);
-		MakeButton(Tree, PrepLeft, TEXT("Btn_PrepRound_10"), TEXT("10 回合"), Vec2(104.0f, CommandTop + 26.0f), Vec2(108.0f, 52.0f), 3, SkinPillWhite, FontSizeCaption);
-		MakeButton(Tree, PrepLeft, TEXT("Btn_PrepRound_20"), TEXT("20 回合"), Vec2(222.0f, CommandTop + 26.0f), Vec2(108.0f, 52.0f), 3, SkinPillWhite, FontSizeCaption);
-		MakeButton(Tree, PrepLeft, TEXT("Btn_PrepRound_30"), TEXT("30 回合"), Vec2(340.0f, CommandTop + 26.0f), Vec2(108.0f, 52.0f), 3, SkinPillWhite, FontSizeCaption);
+		//4. 回合命令卡
+		MakeCardSurface(Tree, PrepLeft, TEXT("Bg_PrepCommand"),
+			Vec2(0.0f, CommandTop), Vec2(LeftWidth, CommandHeight), 1);
+		MakeText(Tree, PrepLeft, TEXT("Txt_PrepRoundLbl"), TEXT("回合上限:"), FontSizeCaption, InkMid,
+			Vec2(CardPadding, CommandTop + 31.0f), Vec2(110.0f, 34.0f), 2);
+		MakeButton(Tree, PrepLeft, TEXT("Btn_PrepRound_10"), TEXT("10 回合"), Vec2(140.0f, CommandTop + 22.0f), Vec2(116.0f, 52.0f), 3, SkinPillWhite, FontSizeCaption);
+		MakeButton(Tree, PrepLeft, TEXT("Btn_PrepRound_20"), TEXT("20 回合"), Vec2(268.0f, CommandTop + 22.0f), Vec2(116.0f, 52.0f), 3, SkinPillWhite, FontSizeCaption);
+		MakeButton(Tree, PrepLeft, TEXT("Btn_PrepRound_30"), TEXT("30 回合"), Vec2(396.0f, CommandTop + 22.0f), Vec2(116.0f, 52.0f), 3, SkinPillWhite, FontSizeCaption);
 
 		MakeButton(Tree, PrepLeft, TEXT("Btn_EnterCombat"), TEXT("挥墨拔剑 / 进入实战演武"),
-			Vec2(LeftWidth - 400.0f, CommandTop + 18.0f), Vec2(400.0f, 74.0f), 4, SkinSealSolid, 21);
+			Vec2(LeftWidth - CardPadding - 420.0f, CommandTop + 14.0f), Vec2(420.0f, 68.0f), 4, SkinVermilionSolid, 21);
 
-		//-------------------- 右栏：四卷乌丝栏百宝名录谱 （双列2px/1px细线网格式） --------------------
+		//-------------------- 右栏：名录卡（四卷胶囊页签 + 检索条 + 双列圆角条目卡） --------------------
 		UCanvasPanel* PrepRight = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_PrepRight"));
 		AddToCanvas(PagePrep, PrepRight, Vec2(RightLeft, WorkspaceTop), Vec2(RightWidth, WorkspaceHeight), 2);
-		MakeFlatImage(Tree, PrepRight, TEXT("Bg_PrepRightSheet"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(RightWidth, WorkspaceHeight), 0);
-		MakeDoubleRule(Tree, PrepRight, TEXT("Line_CatalogTop"), Vec2(0.0f, 0.0f), RightWidth, ColorRule2, 6);
-		MakeFlatImage(Tree, PrepRight, TEXT("Line_CatalogBot"), ColorRule2, Vec2(0.0f, WorkspaceHeight - 2.0f), Vec2(RightWidth, 2.0f), 6);
+		MakeCardSurface(Tree, PrepRight, TEXT("Bg_PrepRightSheet"),
+			Vec2(0.0f, 0.0f), Vec2(RightWidth, WorkspaceHeight), 0);
 
 		//四卷切换栏
-		const float TabsTop = 7.0f;
+		const float TabsTop = CardPadding;
 		const float TabsHeight = 64.0f;
-		MakeFlatImage(Tree, PrepRight, TEXT("Bg_CatalogTabsBar"), ColorPaper2, Vec2(0.0f, TabsTop), Vec2(RightWidth, TabsHeight), 1);
-		MakeFlatImage(Tree, PrepRight, TEXT("Img_PrepTabLine"), ColorInk, Vec2(0.0f, TabsTop + TabsHeight), Vec2(RightWidth, 2.0f), 5);
-
 		struct FTabDef { const TCHAR* Key; const TCHAR* Label; float Width; };
 		const FTabDef TabDefs[4] = {
-			{ TEXT("pets"),       TEXT("选灵宠"),      216.0f },
-			{ TEXT("techniques"), TEXT("选招式"),      216.0f },
-			{ TEXT("occultisms"), TEXT("选秘术(多选)"),252.0f },
-			{ TEXT("enemies"),    TEXT("择强敌"),      216.0f },
+			{ TEXT("pets"),       TEXT("选灵宠"),       180.0f },
+			{ TEXT("techniques"), TEXT("选招式"),       180.0f },
+			{ TEXT("occultisms"), TEXT("选秘术(多选)"), 220.0f },
+			{ TEXT("enemies"),    TEXT("择强敌"),       180.0f },
 		};
-		float TabCursorX = 0.0f;
+		float TabCursorX = CardPadding;
 		for (int32 Index = 0; Index < 4; ++Index)
 		{
 			const FTabDef& Tab = TabDefs[Index];
-			MakeFlatImage(Tree, PrepRight, FString::Printf(TEXT("Bg_PrepTab_%s"), Tab.Key),
-				Index == 0 ? ColorSheet : ColorClear, Vec2(TabCursorX, TabsTop), Vec2(Tab.Width, TabsHeight), 2);
-			UImage* TabBar = MakeFlatImage(Tree, PrepRight, FString::Printf(TEXT("Bar_PrepTab_%s"), Tab.Key),
-				ColorSeal, Vec2(TabCursorX, TabsTop), Vec2(Tab.Width, 3.0f), 4);
+			MakePillSurface(Tree, PrepRight, FString::Printf(TEXT("Card_PrepTab_%s"), Tab.Key),
+				CardSub, Vec2(TabCursorX, TabsTop), Vec2(Tab.Width, TabsHeight), 1, Line, HairlineWidth);
+			MakePillSurface(Tree, PrepRight, FString::Printf(TEXT("Bg_PrepTab_%s"), Tab.Key),
+				FLinearColor::White, Vec2(TabCursorX + TintInset, TabsTop + TintInset),
+				Vec2(Tab.Width - TintInset * 2.0f, TabsHeight - TintInset * 2.0f), 2);
+			UImage* TabBar = MakePillSurface(Tree, PrepRight, FString::Printf(TEXT("Bar_PrepTab_%s"), Tab.Key),
+				Green, Vec2(TabCursorX + (Tab.Width - 40.0f) * 0.5f, TabsTop + TabsHeight - 14.0f), Vec2(40.0f, 6.0f), 4);
 			TabBar->SetVisibility(Index == 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-			MakeFlatImage(Tree, PrepRight, FString::Printf(TEXT("Sep_PrepTab_%d"), Index),
-				ColorRule, Vec2(TabCursorX + Tab.Width, TabsTop), Vec2(1.0f, TabsHeight), 4);
 			MakeButton(Tree, PrepRight, FString::Printf(TEXT("Btn_PrepTab_%s"), Tab.Key),
 				Tab.Label, Vec2(TabCursorX, TabsTop), Vec2(Tab.Width, TabsHeight), 3, SkinTransparentCard, 18);
-			TabCursorX += Tab.Width + 1.0f;
+			TabCursorX += Tab.Width + 12.0f;
 		}
-		MakeText(Tree, PrepRight, TEXT("Txt_PrepPoolHint"), TEXT("单选 1 只随行灵宠"), 13, ColorQinglu,
-			Vec2(TabCursorX + 12.0f, TabsTop + 18.0f), Vec2(RightWidth - TabCursorX - 28.0f, 30.0f), 3, ETextJustify::Right);
+		MakeText(Tree, PrepRight, TEXT("Txt_PrepPoolHint"), TEXT("单选 1 只随行灵宠"), 13, Green,
+			Vec2(TabCursorX + 12.0f, TabsTop + 18.0f), Vec2(RightWidth - CardPadding - TabCursorX - 12.0f, 30.0f), 3, ETextJustify::Right);
 
 		//检索工具条
-		const float ToolbarTop = TabsTop + TabsHeight + 2.0f;
-		const float ToolbarHeight = 56.0f;
-		MakeFlatImage(Tree, PrepRight, TEXT("Bg_CatalogToolbar"), ColorPaper, Vec2(0.0f, ToolbarTop), Vec2(RightWidth, ToolbarHeight), 1);
-		MakeFlatImage(Tree, PrepRight, TEXT("Line_CatalogToolbarBot"), ColorRule, Vec2(0.0f, ToolbarTop + ToolbarHeight), Vec2(RightWidth, 1.0f), 4);
+		const float ToolbarTop = TabsTop + TabsHeight + GridGap;
+		const float ToolbarHeight = 52.0f;
 		MakeEditableBox(Tree, PrepRight, TEXT("Input_PrepSearch"), FString(), TEXT("搜索名称或效果..."),
-			Vec2(20.0f, ToolbarTop + 9.0f), Vec2(620.0f, 38.0f), 3, 13);
-		MakeText(Tree, PrepRight, TEXT("Txt_PrepCatalogCount"), TEXT("共 12 项"), 12, ColorInkDim,
-			Vec2(660.0f, ToolbarTop + 15.0f), Vec2(RightWidth - 680.0f, 28.0f), 3, ETextJustify::Right);
+			Vec2(CardPadding, ToolbarTop), Vec2(700.0f, ToolbarHeight), 3, 13);
+		MakeText(Tree, PrepRight, TEXT("Txt_PrepCatalogCount"), TEXT("共 12 项"), FontSizeMicro, InkDim,
+			Vec2(CardPadding + 716.0f, ToolbarTop + 12.0f), Vec2(RightWidth - CardPadding * 2.0f - 716.0f, 28.0f), 3, ETextJustify::Right);
 
-		//双列乌丝栏名录网格（零嵌套边框，1px内分隔线）
-		const float GridTop = ToolbarTop + ToolbarHeight + 1.0f;
-		const float GridHeight = WorkspaceHeight - GridTop - 2.0f;
+		//双列圆角条目卡
+		const float GridTop = ToolbarTop + ToolbarHeight + GridGap;
+		const float GridHeight = WorkspaceHeight - GridTop - CardPadding;
+		const float PoolInnerWidth = RightWidth - CardPadding * 2.0f;
+		const float RowCardW = (PoolInnerWidth - GridGap) * 0.5f;
+		const float RowCardH = 132.0f;
 		UScrollBox* PrepScroll = CreateTreeWidget<UScrollBox>(Tree, TEXT("Scroll_PrepPool"));
-		AddToCanvas(PrepRight, PrepScroll, Vec2(0.0f, GridTop), Vec2(RightWidth, GridHeight), 3);
+		AddToCanvas(PrepRight, PrepScroll, Vec2(CardPadding, GridTop), Vec2(PoolInnerWidth, GridHeight), 3);
 		UUniformGridPanel* PrepGrid = CreateTreeWidget<UUniformGridPanel>(Tree, TEXT("Grid_PrepPool"));
-		PrepGrid->SetSlotPadding(FMargin(0.0f, 0.0f));
+		PrepGrid->SetSlotPadding(FMargin(0.0f, 0.0f, GridGap, GridGap));
 		PrepScroll->AddChild(PrepGrid);
 
-		const float RowCardW = (RightWidth - 20.0f) * 0.5f;
-		const float RowCardH = 114.0f;
 		for (int32 Index = 0; Index < PrepPoolCapacity; ++Index)
 		{
 			USizeBox* CardBox = CreateTreeWidget<USizeBox>(Tree, FString::Printf(TEXT("PrepCard_%d"), Index));
@@ -869,33 +724,31 @@ namespace
 			UCanvasPanel* CardCanvas = CreateTreeWidget<UCanvasPanel>(Tree, FString::Printf(TEXT("PrepCardCanvas_%d"), Index));
 			CardBox->AddChild(CardCanvas);
 
-			MakeFlatImage(Tree, CardCanvas, FString::Printf(TEXT("Img_PrepBg_%d"), Index),
-				ColorClear, Vec2(0.0f, 0.0f), Vec2(RowCardW, RowCardH), 0);
-			MakeFlatImage(Tree, CardCanvas, FString::Printf(TEXT("Line_PrepRowBot_%d"), Index),
-				ColorRule, Vec2(0.0f, RowCardH - 1.0f), Vec2(RowCardW, 1.0f), 4);
-			if (Index % 2 == 0)
-			{
-				MakeFlatImage(Tree, CardCanvas, FString::Printf(TEXT("Line_PrepRowRight_%d"), Index),
-					ColorRule, Vec2(RowCardW - 1.0f, 0.0f), Vec2(1.0f, RowCardH), 4);
-			}
-
-			MakeOutlinedSurface(Tree, CardCanvas, FString::Printf(TEXT("Frame_PrepArt_%d"), Index),
-				ColorPaper, ColorRule2, 1.0f, 0.0f, Vec2(18.0f, 29.0f), Vec2(56.0f, 56.0f), 1);
+			MakeOutlinedSurface(Tree, CardCanvas, FString::Printf(TEXT("Card_PrepBg_%d"), Index),
+				Card, Line, HairlineWidth, SubRadius, Vec2(0.0f, 0.0f), Vec2(RowCardW, RowCardH), 0);
+			MakeOutlinedSurface(Tree, CardCanvas, FString::Printf(TEXT("Img_PrepBg_%d"), Index),
+				FLinearColor::White, Transparent, 0.0f, SubRadius - TintInset, Vec2(TintInset, TintInset),
+				Vec2(RowCardW - TintInset * 2.0f, RowCardH - TintInset * 2.0f), 1);
+			MakeCircleSurface(Tree, CardCanvas, FString::Printf(TEXT("Frame_PrepArt_%d"), Index), 64.0f, CardSub,
+				Vec2(20.0f, 34.0f), 2, Line, HairlineWidth);
 			MakeTexturedImage(Tree, CardCanvas, FString::Printf(TEXT("Img_PrepArt_%d"), Index), TEXT("ui_ico_home"),
-				Vec2(22.0f, 33.0f), Vec2(48.0f, 48.0f), 2);
-			MakeText(Tree, CardCanvas, FString::Printf(TEXT("Txt_PrepName_%d"), Index), TEXT("条目"), 17, ColorInk,
-				Vec2(88.0f, 14.0f), Vec2(RowCardW - 210.0f, 30.0f), 2);
-			MakeText(Tree, CardCanvas, FString::Printf(TEXT("Txt_PrepSub_%d"), Index), TEXT("属性"), 12, ColorInkMid,
-				Vec2(88.0f, 48.0f), Vec2(RowCardW - 208.0f, 56.0f), 2, ETextJustify::Left, true);
+				Vec2(26.0f, 40.0f), Vec2(52.0f, 52.0f), 3);
+			MakeText(Tree, CardCanvas, FString::Printf(TEXT("Txt_PrepName_%d"), Index), TEXT("条目"), 17, Ink,
+				Vec2(100.0f, 24.0f), Vec2(RowCardW - 240.0f, 30.0f), 2);
+			MakeText(Tree, CardCanvas, FString::Printf(TEXT("Txt_PrepSub_%d"), Index), TEXT("属性"), FontSizeMicro, InkMid,
+				Vec2(100.0f, 58.0f), Vec2(RowCardW - 240.0f, 56.0f), 2, ETextJustify::Left, true);
 
 			UCanvasPanel* EqBadge = CreateTreeWidget<UCanvasPanel>(Tree, FString::Printf(TEXT("Seal_PrepEq_%d"), Index));
-			AddToCanvas(CardCanvas, EqBadge, Vec2(RowCardW - 112.0f, 42.0f), Vec2(94.0f, 30.0f), 3);
-			MakeOutlinedSurface(Tree, EqBadge, FString::Printf(TEXT("Bg_PrepEq_%d"), Index),
-				FLinearColor::White, ColorRule, 1.0f, 0.0f, Vec2(0.0f, 0.0f), Vec2(94.0f, 30.0f), 0);
-			MakeText(Tree, EqBadge, FString::Printf(TEXT("Txt_PrepEq_%d"), Index), TEXT("点选出战"), 11, ColorInkDim,
-				Vec2(0.0f, 5.0f), Vec2(94.0f, 22.0f), 1, ETextJustify::Center);
+			AddToCanvas(CardCanvas, EqBadge, Vec2(RowCardW - 132.0f, 50.0f), Vec2(112.0f, 32.0f), 3);
+			MakePillSurface(Tree, EqBadge, FString::Printf(TEXT("Card_PrepEq_%d"), Index),
+				CardSub, Vec2(0.0f, 0.0f), Vec2(112.0f, 32.0f), 0, Line, HairlineWidth);
+			MakePillSurface(Tree, EqBadge, FString::Printf(TEXT("Bg_PrepEq_%d"), Index),
+				FLinearColor::White, Vec2(TintInset, TintInset), Vec2(112.0f - TintInset * 2.0f, 32.0f - TintInset * 2.0f), 1);
+			MakeText(Tree, EqBadge, FString::Printf(TEXT("Txt_PrepEq_%d"), Index), TEXT("点选出战"), 11, InkDim,
+				Vec2(0.0f, 6.0f), Vec2(112.0f, 22.0f), 1, ETextJustify::Center);
 
-			MakeOverlayButton(Tree, CardCanvas, FString::Printf(TEXT("Btn_PrepCard_%d"), Index), Vec2(0.0f, 0.0f), Vec2(RowCardW, RowCardH), 6);
+			MakeOverlayButton(Tree, CardCanvas, FString::Printf(TEXT("Btn_PrepCard_%d"), Index),
+				Vec2(0.0f, 0.0f), Vec2(RowCardW, RowCardH), 6, SubRadius);
 		}
 	}
 
@@ -925,9 +778,7 @@ namespace
 		return MissingCount;
 	}
 
-	//=====================================================================================
-	//WBP_MainShell: Hallmark v2.0宋院宣卷 + 双栏黄金分割演武配装主壳
-	//=====================================================================================
+	//***WBP_MainShell***//
 	bool BuildMainShell(UWidgetTree* Tree)
 	{
 		UCanvasPanel* Root = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("RootCanvas"));
@@ -952,104 +803,92 @@ namespace
 		return VerifyWidgetNames(Tree, TEXT("MainShell"), RequiredNames) == 0;
 	}
 
-	//=====================================================================================
-	//WBP_BattleHUD: Hallmark v2.0宋院宣卷 + 顶栏三联流觞卷实战演武界面
-	//=====================================================================================
+	//***WBP_BattleHUD***//
 	bool BuildBattleHUD(UWidgetTree* Tree)
 	{
 		UCanvasPanel* Root = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("RootCanvas"));
 		Tree->RootWidget = Root;
 
-		//外框双线装裱细框（中心透明，不遮挡Spine2D舞台）
-		MakeFramePerimeter(Tree, Root, TEXT("Frame_BattleHUD"), 35);
-
 		//兼容旧PNG舞台占位控件名（运行期由WBP_BattleHUD.lua隐藏，交由Spine2D舞台演绎）
 		MakeTexturedImage(Tree, Root, TEXT("Img_BattleBg"), TEXT("ui_bg_qianli"), Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
 		MakeTexturedImage(Tree, Root, TEXT("Img_ArenaGround"), TEXT("ui_arena_ground"), Vec2(270.0f, 960.0f), Vec2(1980.0f, 290.0f), 1);
 
-		//顶栏三联流觞卷 (Left 768 + Gap 24 + Center 864 + Gap 24 + Right 768 = 2448)
-		const float HudMargin = 56.0f;
-		const float HeaderTop = 42.0f;
-		const float SideCardWidth = 768.0f;
-		const float SideCardHeight = 176.0f;
+		//顶栏三联卡 (Left 779 + Gap 16 + Center 864 + Gap 16 + Right 779 = 2454)
+		const float HudMargin = SafeMargin;
+		const float HeaderTop = 40.0f;
+		const float SideCardWidth = 779.0f;
+		const float SideCardHeight = 184.0f;
 		const float CenterWidth = 864.0f;
-		const float CenterLeft = HudMargin + SideCardWidth + 24.0f;
-		const float FoeLeft = CenterLeft + CenterWidth + 24.0f;
+		const float CenterLeft = HudMargin + SideCardWidth + GridGap;
+		const float FoeLeft = CenterLeft + CenterWidth + GridGap;
 
-		//1. 顶左：我方宣卷气血卡（枯金缓降残影 + 石青主血条）
+		//1. 顶左：我方气血卡（枯金缓降残影 + 松绿主血条）
 		UCanvasPanel* AllyPanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Ally"));
 		AddToCanvas(Root, AllyPanel, Vec2(HudMargin, HeaderTop), Vec2(SideCardWidth, SideCardHeight), 22);
-		MakeFlatImage(Tree, AllyPanel, TEXT("Bg_AllyScroll"), ColorSheetHUD, Vec2(0.0f, 0.0f), Vec2(SideCardWidth, SideCardHeight), 0);
-		MakeFlatImage(Tree, AllyPanel, TEXT("Line_AllyTop"), ColorQinglu, Vec2(0.0f, 0.0f), Vec2(SideCardWidth, 3.0f), 5);
-		MakeFlatImage(Tree, AllyPanel, TEXT("Line_AllyBot"), ColorRule, Vec2(0.0f, SideCardHeight - 1.0f), Vec2(SideCardWidth, 1.0f), 5);
+		MakeCardSurface(Tree, AllyPanel, TEXT("Bg_AllyScroll"),
+			Vec2(0.0f, 0.0f), Vec2(SideCardWidth, SideCardHeight), 0);
 
-		MakeTexturedImage(Tree, AllyPanel, TEXT("Img_HeroFrame"), TEXT("ui_circle_frame_qinglu"),
-			Vec2(18.0f, 44.0f), Vec2(88.0f, 88.0f), 2);
-		MakeTexturedImage(Tree, AllyPanel, TEXT("Img_HeroAvatar"), TEXT("ui_ico_home"),
-			Vec2(25.0f, 51.0f), Vec2(74.0f, 74.0f), 3);
+		MakeCircleSurface(Tree, AllyPanel, TEXT("Img_HeroFrame"), 96.0f, CardSub, Vec2(24.0f, 44.0f), 2, Green, EmphasisWidth);
+		MakeTexturedImage(Tree, AllyPanel, TEXT("Img_HeroAvatar"), TEXT("ui_ico_home"), Vec2(30.0f, 50.0f), Vec2(84.0f, 84.0f), 3);
 
-		MakeSealChop(Tree, AllyPanel, TEXT("AllyChop"), TEXT("我方"), Vec2(120.0f, 24.0f), Vec2(50.0f, 28.0f), 3, false, ColorQinglu, FontSizeMicro);
-		MakeText(Tree, AllyPanel, TEXT("Txt_HeroName"), TEXT("无名剑修"), 20, ColorInk,
-			Vec2(180.0f, 20.0f), Vec2(180.0f, 36.0f), 2);
-		MakeText(Tree, AllyPanel, TEXT("Txt_HeroPetTag"), TEXT("伴: 灵狐"), 12, ColorInkDim,
-			Vec2(362.0f, 26.0f), Vec2(106.0f, 26.0f), 2);
-		MakeText(Tree, AllyPanel, TEXT("Txt_HeroHp"), TEXT("12,000 / 12,000"), 15, ColorQinglu,
-			Vec2(464.0f, 24.0f), Vec2(130.0f, 30.0f), 2, ETextJustify::Right);
-		MakeText(Tree, AllyPanel, TEXT("Txt_HeroPct"), TEXT("100%"), 15, ColorQinglu,
-			Vec2(598.0f, 24.0f), Vec2(52.0f, 30.0f), 2, ETextJustify::Right);
+		MakePillLabel(Tree, AllyPanel, TEXT("AllyChop"), TEXT("我方"), Vec2(136.0f, 26.0f), Vec2(60.0f, 30.0f), 3,
+			Green, FLinearColor::White, FontSizeMicro);
+		MakeText(Tree, AllyPanel, TEXT("Txt_HeroName"), TEXT("无名剑修"), FontSizeTitle, Ink,
+			Vec2(206.0f, 22.0f), Vec2(190.0f, 36.0f), 2);
+		MakeText(Tree, AllyPanel, TEXT("Txt_HeroPetTag"), TEXT("伴: 灵狐"), FontSizeMicro, InkDim,
+			Vec2(398.0f, 28.0f), Vec2(96.0f, 26.0f), 2);
+		MakeText(Tree, AllyPanel, TEXT("Txt_HeroHp"), TEXT("12,000 / 12,000"), 15, Green,
+			Vec2(430.0f, 24.0f), Vec2(140.0f, 30.0f), 2, ETextJustify::Right);
+		MakeText(Tree, AllyPanel, TEXT("Txt_HeroPct"), TEXT("100%"), 15, Green,
+			Vec2(578.0f, 24.0f), Vec2(52.0f, 30.0f), 2, ETextJustify::Right);
 
-		MakeFlatImage(Tree, AllyPanel, TEXT("Bg_HeroHpBorder"), ColorRule2, Vec2(120.0f, 74.0f), Vec2(530.0f, 24.0f), 1);
-		MakeFlatProgressBar(Tree, AllyPanel, TEXT("PB_HeroTrail"), ColorGoldTrail, ColorPaper3,
-			Vec2(121.0f, 75.0f), Vec2(528.0f, 22.0f), 2, 1.0f, EProgressBarFillType::LeftToRight);
-		MakeFlatProgressBar(Tree, AllyPanel, TEXT("PB_Hero"), ColorQinglu, ColorClear,
-			Vec2(121.0f, 75.0f), Vec2(528.0f, 22.0f), 3, 1.0f, EProgressBarFillType::LeftToRight);
+		MakeFlatProgressBar(Tree, AllyPanel, TEXT("PB_HeroTrail"), Gold, Line,
+			Vec2(136.0f, 78.0f), Vec2(511.0f, 20.0f), 2, 1.0f, EProgressBarFillType::LeftToRight);
+		MakeFlatProgressBar(Tree, AllyPanel, TEXT("PB_Hero"), Green, Transparent,
+			Vec2(136.0f, 78.0f), Vec2(511.0f, 20.0f), 3, 1.0f, EProgressBarFillType::LeftToRight);
 
-		MakeText(Tree, AllyPanel, TEXT("Txt_HeroTag"), TEXT("攻 2,400 / 速 320 / 怒 0%"), 12, ColorInkMid,
-			Vec2(120.0f, 118.0f), Vec2(356.0f, 28.0f), 2);
-		MakeText(Tree, AllyPanel, TEXT("Txt_HeroStateBadges"), TEXT("秘术 0 门生效中"), 12, ColorInkDim,
-			Vec2(478.0f, 118.0f), Vec2(172.0f, 28.0f), 2, ETextJustify::Right);
+		MakeText(Tree, AllyPanel, TEXT("Txt_HeroTag"), TEXT("攻 2,400 / 速 320 / 怒 0%"), FontSizeMicro, InkMid,
+			Vec2(136.0f, 114.0f), Vec2(330.0f, 28.0f), 2);
+		MakeText(Tree, AllyPanel, TEXT("Txt_HeroStateBadges"), TEXT("秘术 0 门生效中"), FontSizeMicro, InkDim,
+			Vec2(470.0f, 114.0f), Vec2(177.0f, 28.0f), 2, ETextJustify::Right);
 
 		UCanvasPanel* AllyPetBadge = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_AllyPetBadge"));
-		AddToCanvas(AllyPanel, AllyPetBadge, Vec2(662.0f, 22.0f), Vec2(96.0f, 132.0f), 3);
-		MakeFlatImage(Tree, AllyPetBadge, TEXT("Img_AllyPetSep"), ColorRule, Vec2(0.0f, 10.0f), Vec2(1.0f, 112.0f), 0);
-		MakeTexturedImage(Tree, AllyPetBadge, TEXT("Img_HeroPetFrame"), TEXT("ui_circle_frame_qinglu"),
-			Vec2(16.0f, 14.0f), Vec2(68.0f, 68.0f), 1);
-		MakeTexturedImage(Tree, AllyPetBadge, TEXT("Img_HeroPetAvatar"), TEXT("ui_ico_home"),
-			Vec2(22.0f, 20.0f), Vec2(56.0f, 56.0f), 2);
-		MakeText(Tree, AllyPetBadge, TEXT("Txt_HeroPetName"), TEXT("灵狐"), 11, ColorInkMid,
-			Vec2(4.0f, 92.0f), Vec2(88.0f, 24.0f), 2, ETextJustify::Center);
+		AddToCanvas(AllyPanel, AllyPetBadge, Vec2(663.0f, 26.0f), Vec2(96.0f, 132.0f), 3);
+		MakeCircleSurface(Tree, AllyPetBadge, TEXT("Img_HeroPetFrame"), 68.0f, CardSub, Vec2(14.0f, 14.0f), 1, Green, HairlineWidth);
+		MakeTexturedImage(Tree, AllyPetBadge, TEXT("Img_HeroPetAvatar"), TEXT("ui_ico_home"), Vec2(20.0f, 20.0f), Vec2(56.0f, 56.0f), 2);
+		MakeText(Tree, AllyPetBadge, TEXT("Txt_HeroPetName"), TEXT("灵狐"), 11, InkMid,
+			Vec2(4.0f, 90.0f), Vec2(88.0f, 24.0f), 2, ETextJustify::Center);
 
-		//2. 顶中：行动进度条
+		//2. 顶中：行动进度卡
 		UCanvasPanel* QueuePanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("RoundPill"));
 		AddToCanvas(Root, QueuePanel, Vec2(CenterLeft, HeaderTop), Vec2(CenterWidth, SideCardHeight), 22);
-		MakeFlatImage(Tree, QueuePanel, TEXT("Bg_ActionRiver"), ColorSheetHUD, Vec2(0.0f, 0.0f), Vec2(CenterWidth, SideCardHeight), 0);
-		MakeDoubleRule(Tree, QueuePanel, TEXT("Line_RiverTop"), Vec2(0.0f, 0.0f), CenterWidth, ColorRule2, 5);
-		MakeFlatImage(Tree, QueuePanel, TEXT("Line_RiverBot"), ColorRule, Vec2(0.0f, SideCardHeight - 1.0f), Vec2(CenterWidth, 1.0f), 5);
+		MakeCardSurface(Tree, QueuePanel, TEXT("Bg_ActionRiver"),
+			Vec2(0.0f, 0.0f), Vec2(CenterWidth, SideCardHeight), 0);
 
-		MakeText(Tree, QueuePanel, TEXT("Txt_RoundLabel"), TEXT("行动进度"), 13, ColorInkDim,
-			Vec2(22.0f, 20.0f), Vec2(330.0f, 28.0f), 2);
-		MakeText(Tree, QueuePanel, TEXT("Txt_RoundPrefix"), TEXT("回合"), 13, ColorInkMid,
-			Vec2(376.0f, 22.0f), Vec2(48.0f, 26.0f), 2, ETextJustify::Right);
-		MakeText(Tree, QueuePanel, TEXT("Txt_Round"), TEXT("01"), 24, ColorSeal,
-			Vec2(428.0f, 14.0f), Vec2(54.0f, 38.0f), 2, ETextJustify::Right);
-		MakeText(Tree, QueuePanel, TEXT("Txt_RoundCap"), TEXT("/ 30"), 15, ColorInkMid,
-			Vec2(486.0f, 21.0f), Vec2(64.0f, 28.0f), 2);
-		MakeText(Tree, QueuePanel, TEXT("Txt_StatusNow"), TEXT("蓄势待发"), 14, ColorQinglu,
-			Vec2(560.0f, 20.0f), Vec2(282.0f, 30.0f), 2, ETextJustify::Right);
+		MakeText(Tree, QueuePanel, TEXT("Txt_RoundLabel"), TEXT("行动进度"), 13, InkDim,
+			Vec2(32.0f, 24.0f), Vec2(200.0f, 28.0f), 2);
+		MakeText(Tree, QueuePanel, TEXT("Txt_RoundPrefix"), TEXT("回合"), 13, InkMid,
+			Vec2(376.0f, 26.0f), Vec2(48.0f, 26.0f), 2, ETextJustify::Right);
+		MakeText(Tree, QueuePanel, TEXT("Txt_Round"), TEXT("01"), 24, Vermilion,
+			Vec2(428.0f, 18.0f), Vec2(54.0f, 38.0f), 2, ETextJustify::Right);
+		MakeText(Tree, QueuePanel, TEXT("Txt_RoundCap"), TEXT("/ 30"), 15, InkMid,
+			Vec2(486.0f, 25.0f), Vec2(64.0f, 28.0f), 2);
+		MakeText(Tree, QueuePanel, TEXT("Txt_StatusNow"), TEXT("蓄势待发"), FontSizeCaption, Green,
+			Vec2(560.0f, 24.0f), Vec2(272.0f, 30.0f), 2, ETextJustify::Right);
 
-		MakeTexturedImage(Tree, QueuePanel, TEXT("Img_ActionRiver"), TEXT("ui_action_river"),
-			Vec2(40.0f, 90.0f), Vec2(746.0f, 52.0f), 1);
-		MakeText(Tree, QueuePanel, TEXT("Txt_TriggerMark"), TEXT("出手▲"), 11, ColorSeal,
+		MakePillSurface(Tree, QueuePanel, TEXT("Track_ActionRiver"), CardSub,
+			Vec2(40.0f, 97.0f), Vec2(682.0f, 12.0f), 1, Line, HairlineWidth);
+		MakeText(Tree, QueuePanel, TEXT("Txt_TriggerMark"), TEXT("出手▲"), 11, Vermilion,
 			Vec2(772.0f, 128.0f), Vec2(74.0f, 24.0f), 2, ETextJustify::Right);
 
 		UCanvasPanel* QAlly = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Q_Ally"));
 		AddToCanvas(QueuePanel, QAlly, Vec2(720.0f, 70.0f), Vec2(66.0f, 66.0f), 6);
-		MakeTexturedImage(Tree, QAlly, TEXT("Img_QAllyFrame"), TEXT("ui_circle_frame_qinglu"), Vec2(0.0f, 0.0f), Vec2(66.0f, 66.0f), 0);
+		MakeCircleSurface(Tree, QAlly, TEXT("Img_QAllyFrame"), 66.0f, CardSub, Vec2(0.0f, 0.0f), 0, Green, EmphasisWidth);
 		MakeTexturedImage(Tree, QAlly, TEXT("Img_QAllyAvatar"), TEXT("ui_ico_home"), Vec2(6.0f, 6.0f), Vec2(54.0f, 54.0f), 1);
 
 		UCanvasPanel* QFoe = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Q_Foe"));
 		AddToCanvas(QueuePanel, QFoe, Vec2(260.0f, 70.0f), Vec2(66.0f, 66.0f), 5);
-		MakeTexturedImage(Tree, QFoe, TEXT("Img_QFoeFrame"), TEXT("ui_circle_frame_seal"), Vec2(0.0f, 0.0f), Vec2(66.0f, 66.0f), 0);
+		MakeCircleSurface(Tree, QFoe, TEXT("Img_QFoeFrame"), 66.0f, CardSub, Vec2(0.0f, 0.0f), 0, Vermilion, EmphasisWidth);
 		MakeTexturedImage(Tree, QFoe, TEXT("Img_QFoeAvatar"), TEXT("ui_ico_battle"), Vec2(6.0f, 6.0f), Vec2(54.0f, 54.0f), 1);
 
 		UCanvasPanel* QAllyPet = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Q_AllyPet"));
@@ -1059,51 +898,45 @@ namespace
 		AddToCanvas(QueuePanel, QFoePet, Vec2(0.0f, 70.0f), Vec2(54.0f, 54.0f), 4);
 		QFoePet->SetVisibility(ESlateVisibility::Collapsed);
 
-		//3. 顶右：敌方朱砂宣卷气血卡（镜像布局）
+		//3. 顶右：敌方气血卡（镜像布局）
 		UCanvasPanel* FoePanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_Foe"));
 		AddToCanvas(Root, FoePanel, Vec2(FoeLeft, HeaderTop), Vec2(SideCardWidth, SideCardHeight), 22);
-		MakeFlatImage(Tree, FoePanel, TEXT("Bg_FoeScroll"), ColorSheetHUD, Vec2(0.0f, 0.0f), Vec2(SideCardWidth, SideCardHeight), 0);
-		MakeFlatImage(Tree, FoePanel, TEXT("Line_FoeTop"), ColorSeal, Vec2(0.0f, 0.0f), Vec2(SideCardWidth, 3.0f), 5);
-		MakeFlatImage(Tree, FoePanel, TEXT("Line_FoeBot"), ColorRule, Vec2(0.0f, SideCardHeight - 1.0f), Vec2(SideCardWidth, 1.0f), 5);
+		MakeCardSurface(Tree, FoePanel, TEXT("Bg_FoeScroll"),
+			Vec2(0.0f, 0.0f), Vec2(SideCardWidth, SideCardHeight), 0);
 
-		MakeTexturedImage(Tree, FoePanel, TEXT("Img_FoeFrame"), TEXT("ui_circle_frame_seal"),
-			Vec2(SideCardWidth - 106.0f, 44.0f), Vec2(88.0f, 88.0f), 2);
-		MakeTexturedImage(Tree, FoePanel, TEXT("Img_FoeAvatar"), TEXT("ui_ico_battle"),
-			Vec2(SideCardWidth - 99.0f, 51.0f), Vec2(74.0f, 74.0f), 3);
+		MakeCircleSurface(Tree, FoePanel, TEXT("Img_FoeFrame"), 96.0f, CardSub, Vec2(SideCardWidth - 120.0f, 44.0f), 2, Vermilion, EmphasisWidth);
+		MakeTexturedImage(Tree, FoePanel, TEXT("Img_FoeAvatar"), TEXT("ui_ico_battle"), Vec2(SideCardWidth - 114.0f, 50.0f), Vec2(84.0f, 84.0f), 3);
 
-		MakeText(Tree, FoePanel, TEXT("Txt_FoePct"), TEXT("100%"), 15, ColorSeal,
-			Vec2(118.0f, 24.0f), Vec2(52.0f, 30.0f), 2);
-		MakeText(Tree, FoePanel, TEXT("Txt_FoeHp"), TEXT("21,500 / 21,500"), 15, ColorSeal,
-			Vec2(174.0f, 24.0f), Vec2(130.0f, 30.0f), 2);
-		MakeText(Tree, FoePanel, TEXT("Txt_FoePetTag"), TEXT("伴: 白泽"), 12, ColorInkDim,
-			Vec2(306.0f, 26.0f), Vec2(102.0f, 26.0f), 2, ETextJustify::Right);
-		MakeText(Tree, FoePanel, TEXT("Txt_FoeName"), TEXT("镇双山"), 20, ColorInk,
-			Vec2(410.0f, 20.0f), Vec2(178.0f, 36.0f), 2, ETextJustify::Right);
-		MakeSealChop(Tree, FoePanel, TEXT("FoeChop"), TEXT("强敌"), Vec2(598.0f, 24.0f), Vec2(50.0f, 28.0f), 3, false, ColorSeal, FontSizeMicro);
+		MakeText(Tree, FoePanel, TEXT("Txt_FoePct"), TEXT("100%"), 15, Vermilion,
+			Vec2(112.0f, 24.0f), Vec2(52.0f, 30.0f), 2);
+		MakeText(Tree, FoePanel, TEXT("Txt_FoeHp"), TEXT("21,500 / 21,500"), 15, Vermilion,
+			Vec2(170.0f, 24.0f), Vec2(130.0f, 30.0f), 2);
+		MakeText(Tree, FoePanel, TEXT("Txt_FoePetTag"), TEXT("伴: 白泽"), FontSizeMicro, InkDim,
+			Vec2(300.0f, 28.0f), Vec2(100.0f, 26.0f), 2, ETextJustify::Right);
+		MakeText(Tree, FoePanel, TEXT("Txt_FoeName"), TEXT("镇双山"), FontSizeTitle, Ink,
+			Vec2(410.0f, 22.0f), Vec2(180.0f, 36.0f), 2, ETextJustify::Right);
+		MakePillLabel(Tree, FoePanel, TEXT("FoeChop"), TEXT("强敌"), Vec2(599.0f, 26.0f), Vec2(60.0f, 30.0f), 3,
+			Vermilion, FLinearColor::White, FontSizeMicro);
 
-		MakeFlatImage(Tree, FoePanel, TEXT("Bg_FoeHpBorder"), ColorRule2, Vec2(118.0f, 74.0f), Vec2(530.0f, 24.0f), 1);
-		MakeFlatProgressBar(Tree, FoePanel, TEXT("PB_FoeTrail"), ColorGoldTrail, ColorPaper3,
-			Vec2(119.0f, 75.0f), Vec2(528.0f, 22.0f), 2, 1.0f, EProgressBarFillType::RightToLeft);
-		MakeFlatProgressBar(Tree, FoePanel, TEXT("PB_Foe"), ColorSeal, ColorClear,
-			Vec2(119.0f, 75.0f), Vec2(528.0f, 22.0f), 3, 1.0f, EProgressBarFillType::RightToLeft);
+		MakeFlatProgressBar(Tree, FoePanel, TEXT("PB_FoeTrail"), Gold, Line,
+			Vec2(128.0f, 78.0f), Vec2(515.0f, 20.0f), 2, 1.0f, EProgressBarFillType::RightToLeft);
+		MakeFlatProgressBar(Tree, FoePanel, TEXT("PB_Foe"), Vermilion, Transparent,
+			Vec2(128.0f, 78.0f), Vec2(515.0f, 20.0f), 3, 1.0f, EProgressBarFillType::RightToLeft);
 
-		MakeText(Tree, FoePanel, TEXT("Txt_FoeStateBadges"), TEXT("[五品妖王]"), 12, ColorInkDim,
-			Vec2(118.0f, 118.0f), Vec2(172.0f, 28.0f), 2);
-		MakeText(Tree, FoePanel, TEXT("Txt_FoeTag"), TEXT("攻 2,350 / 速 275 / 怒 0%"), 12, ColorInkMid,
-			Vec2(292.0f, 118.0f), Vec2(356.0f, 28.0f), 2, ETextJustify::Right);
+		MakeText(Tree, FoePanel, TEXT("Txt_FoeStateBadges"), TEXT("[五品妖王]"), FontSizeMicro, InkDim,
+			Vec2(128.0f, 114.0f), Vec2(177.0f, 28.0f), 2);
+		MakeText(Tree, FoePanel, TEXT("Txt_FoeTag"), TEXT("攻 2,350 / 速 275 / 怒 0%"), FontSizeMicro, InkMid,
+			Vec2(308.0f, 114.0f), Vec2(335.0f, 28.0f), 2, ETextJustify::Right);
 
 		UCanvasPanel* FoePetBadge = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_FoePetBadge"));
-		AddToCanvas(FoePanel, FoePetBadge, Vec2(10.0f, 22.0f), Vec2(96.0f, 132.0f), 3);
-		MakeFlatImage(Tree, FoePetBadge, TEXT("Img_FoePetSep"), ColorRule, Vec2(95.0f, 10.0f), Vec2(1.0f, 112.0f), 0);
-		MakeTexturedImage(Tree, FoePetBadge, TEXT("Img_FoePetFrame"), TEXT("ui_circle_frame_seal"),
-			Vec2(12.0f, 14.0f), Vec2(68.0f, 68.0f), 1);
-		MakeTexturedImage(Tree, FoePetBadge, TEXT("Img_FoePetAvatar"), TEXT("ui_ico_battle"),
-			Vec2(18.0f, 20.0f), Vec2(56.0f, 56.0f), 2);
-		MakeText(Tree, FoePetBadge, TEXT("Txt_FoePetName"), TEXT("白泽"), 11, ColorInkMid,
-			Vec2(0.0f, 92.0f), Vec2(88.0f, 24.0f), 2, ETextJustify::Center);
+		AddToCanvas(FoePanel, FoePetBadge, Vec2(16.0f, 26.0f), Vec2(96.0f, 132.0f), 3);
+		MakeCircleSurface(Tree, FoePetBadge, TEXT("Img_FoePetFrame"), 68.0f, CardSub, Vec2(14.0f, 14.0f), 1, Vermilion, HairlineWidth);
+		MakeTexturedImage(Tree, FoePetBadge, TEXT("Img_FoePetAvatar"), TEXT("ui_ico_battle"), Vec2(20.0f, 20.0f), Vec2(56.0f, 56.0f), 2);
+		MakeText(Tree, FoePetBadge, TEXT("Txt_FoePetName"), TEXT("白泽"), 11, InkMid,
+			Vec2(4.0f, 90.0f), Vec2(88.0f, 24.0f), 2, ETextJustify::Center);
 		FoePetBadge->SetVisibility(ESlateVisibility::Collapsed);
 
-		//中央舞台区：书法招式横幅 + 兼容隐藏占位 + 伤害飘字
+		//中央舞台区：招式横幅 + 兼容隐藏占位 + 伤害飘字
 		UCanvasPanel* StagePanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_CombatStage"));
 		AddToCanvas(Root, StagePanel, Vec2(180.0f, 240.0f), Vec2(2200.0f, 1000.0f), 12);
 
@@ -1111,12 +944,11 @@ namespace
 		const float BannerH = 74.0f;
 		UCanvasPanel* BannerPanel = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("Panel_SkillBanner"));
 		AddToCanvas(StagePanel, BannerPanel, Vec2((2200.0f - BannerW) * 0.5f, 10.0f), Vec2(BannerW, BannerH), 20);
-		MakeFlatImage(Tree, BannerPanel, TEXT("Img_SkillBannerBg"), ColorScrimBanner, Vec2(0.0f, 0.0f), Vec2(BannerW, BannerH), 0);
-		MakeFlatImage(Tree, BannerPanel, TEXT("Line_BannerTop"), ColorRule2, Vec2(0.0f, 0.0f), Vec2(BannerW, 2.0f), 3);
-		MakeFlatImage(Tree, BannerPanel, TEXT("Line_BannerBot"), ColorRule2, Vec2(0.0f, BannerH - 2.0f), Vec2(BannerW, 2.0f), 3);
-		MakeSealChop(Tree, BannerPanel, TEXT("BannerSeal"), TEXT("待战"), Vec2(36.0f, 19.0f), Vec2(64.0f, 36.0f), 2, false, ColorSeal, FontSizeCaption);
-		MakeText(Tree, BannerPanel, TEXT("Txt_SkillBanner"), TEXT("无名剑修 / 蓄势待发"), 26, ColorInk,
-			Vec2(114.0f, 15.0f), Vec2(BannerW - 150.0f, 44.0f), 2, ETextJustify::Center);
+		MakePillSurface(Tree, BannerPanel, TEXT("Img_SkillBannerBg"), Green, Vec2(0.0f, 0.0f), Vec2(BannerW, BannerH), 0);
+		MakePillLabel(Tree, BannerPanel, TEXT("BannerSeal"), TEXT("待战"), Vec2(28.0f, 19.0f), Vec2(84.0f, 36.0f), 2,
+			Card, Green, FontSizeCaption);
+		MakeText(Tree, BannerPanel, TEXT("Txt_SkillBanner"), TEXT("无名剑修 / 蓄势待发"), 26, FLinearColor::White,
+			Vec2(126.0f, 15.0f), Vec2(BannerW - 154.0f, 44.0f), 2, ETextJustify::Center);
 
 		//旧PNG舞台占位控件（仅保留命名兼容，由Lua隐藏）
 		MakeTexturedImage(Tree, StagePanel, TEXT("Img_StageAllyPet"), TEXT("ui_circle_frame_qinglu"), Vec2(150.0f, 600.0f), Vec2(228.0f, 228.0f), 4);
@@ -1130,79 +962,73 @@ namespace
 		UImage* SlashImg = MakeTexturedImage(Tree, StagePanel, TEXT("Img_SlashVfx"), TEXT("ui_slash_vfx"), Vec2(1340.0f, 340.0f), Vec2(460.0f, 270.0f), 25);
 		SlashImg->SetVisibility(ESlateVisibility::Collapsed);
 
-		UTextBlock* DmgText = MakeText(Tree, StagePanel, TEXT("Txt_Damage"), FString(), 44, ColorSeal,
+		UTextBlock* DmgText = MakeText(Tree, StagePanel, TEXT("Txt_Damage"), FString(), 44, Vermilion,
 			Vec2(1260.0f, 240.0f), Vec2(620.0f, 80.0f), 28, ETextJustify::Center);
 		DmgText->SetVisibility(ESlateVisibility::Collapsed);
 
-		//底部控制栏与1px分割细线
-		const float DockDividerTop = CanvasHeight - 134.0f;
-		const float DockTop = CanvasHeight - 116.0f;
-		MakeFlatImage(Tree, Root, TEXT("Line_HudDockTop"), ColorRule, Vec2(HudMargin, DockDividerTop), Vec2(CanvasWidth - HudMargin * 2.0f, 1.0f), 22);
+		//底部控制栏
+		const float DockHeight = 66.0f;
+		const float DockTop = CanvasHeight - SafeMargin - DockHeight;
 
-		MakeButton(Tree, Root, TEXT("Btn_Start"), TEXT("开始战斗"), Vec2(HudMargin, DockTop), Vec2(196.0f, 66.0f), 24, SkinSealSolid, 18);
-		MakeButton(Tree, Root, TEXT("Btn_Pause"), TEXT("暂停"), Vec2(HudMargin + 214.0f, DockTop), Vec2(140.0f, 66.0f), 24, SkinGhostLight, 16);
-		MakeButton(Tree, Root, TEXT("Btn_Sp2"), TEXT("倍速 x1"), Vec2(HudMargin + 372.0f, DockTop), Vec2(160.0f, 66.0f), 24, SkinGhostLight, 16);
-		MakeButton(Tree, Root, TEXT("Btn_End"), TEXT("中止战斗"), Vec2(HudMargin + 214.0f, DockTop), Vec2(180.0f, 66.0f), 24, SkinDangerLight, 16);
-		MakeButton(Tree, Root, TEXT("Btn_BackToPrep"), TEXT("返回配装"), Vec2(HudMargin + 412.0f, DockTop), Vec2(180.0f, 66.0f), 24, SkinGoldLight, 16);
+		MakeButton(Tree, Root, TEXT("Btn_Start"), TEXT("开始战斗"), Vec2(HudMargin, DockTop), Vec2(196.0f, DockHeight), 24, SkinVermilionSolid, 18);
+		MakeButton(Tree, Root, TEXT("Btn_Pause"), TEXT("暂停"), Vec2(HudMargin + 214.0f, DockTop), Vec2(140.0f, DockHeight), 24, SkinCardGhost, FontSizeBody);
+		MakeButton(Tree, Root, TEXT("Btn_Sp2"), TEXT("倍速 x1"), Vec2(HudMargin + 372.0f, DockTop), Vec2(160.0f, DockHeight), 24, SkinCardGhost, FontSizeBody);
+		MakeButton(Tree, Root, TEXT("Btn_End"), TEXT("中止战斗"), Vec2(HudMargin + 550.0f, DockTop), Vec2(180.0f, DockHeight), 24, SkinDangerLight, FontSizeBody);
+		MakeButton(Tree, Root, TEXT("Btn_BackToPrep"), TEXT("返回配装"), Vec2(HudMargin + 412.0f, DockTop), Vec2(180.0f, DockHeight), 24, SkinGoldLight, FontSizeBody);
 
-		//右下角战报开关与可折叠战报抽屉
+		//右下角战报开关与可折叠战报卡
 		MakeButton(Tree, Root, TEXT("Btn_LogToggle"), TEXT("战斗日志 (0)"),
-			Vec2(CanvasWidth - HudMargin - 210.0f, DockTop), Vec2(210.0f, 66.0f), 24, SkinGhostLight, 16);
+			Vec2(CanvasWidth - HudMargin - 210.0f, DockTop), Vec2(210.0f, DockHeight), 24, SkinCardGhost, FontSizeBody);
 
 		const float LogW = 684.0f;
 		const float LogH = 446.0f;
 		UCanvasPanel* LogContainer = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("LogPanel"));
-		AddToCanvas(Root, LogContainer, Vec2(CanvasWidth - HudMargin - LogW, DockDividerTop - LogH - 12.0f), Vec2(LogW, LogH), 28);
+		AddToCanvas(Root, LogContainer, Vec2(CanvasWidth - HudMargin - LogW, DockTop - GridGap - LogH), Vec2(LogW, LogH), 28);
 		LogContainer->SetVisibility(ESlateVisibility::Collapsed);
 
-		MakeFlatImage(Tree, LogContainer, TEXT("Bg_LogSheet"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(LogW, LogH), 0);
-		MakeBoxHairline(Tree, LogContainer, TEXT("Border_LogSheet"), Vec2(0.0f, 0.0f), Vec2(LogW, LogH), ColorRule2, 2.0f, 6);
-		MakeSealChop(Tree, LogContainer, TEXT("LogHdr"), TEXT("战报"), Vec2(24.0f, 20.0f), Vec2(62.0f, 30.0f), 2, false, ColorSeal, FontSizeMicro);
-		MakeText(Tree, LogContainer, TEXT("Txt_LogTitle"), TEXT("战斗记录"), 18, ColorInk,
-			Vec2(98.0f, 18.0f), Vec2(420.0f, 36.0f), 2);
+		MakeCardSurface(Tree, LogContainer, TEXT("Bg_LogSheet"),
+			Vec2(0.0f, 0.0f), Vec2(LogW, LogH), 0);
+		MakePillLabel(Tree, LogContainer, TEXT("LogHdr"), TEXT("战报"), Vec2(CardPadding, 24.0f), Vec2(76.0f, 32.0f), 2,
+			Green, FLinearColor::White, FontSizeMicro);
+		MakeText(Tree, LogContainer, TEXT("Txt_LogTitle"), TEXT("战斗记录"), 18, Ink,
+			Vec2(112.0f, 22.0f), Vec2(400.0f, 36.0f), 2);
 		MakeButton(Tree, LogContainer, TEXT("Btn_LogClose"), TEXT("收起"),
-			Vec2(LogW - 108.0f, 16.0f), Vec2(84.0f, 36.0f), 4, SkinGhostLight, 13);
-		MakeFlatImage(Tree, LogContainer, TEXT("Line_LogHdr"), ColorRule, Vec2(24.0f, 64.0f), Vec2(LogW - 48.0f, 1.0f), 2);
-		MakeText(Tree, LogContainer, TEXT("Txt_LogEmpty"), TEXT("开战后将在此记录每回合交锋详情"), 14, ColorInkDim,
-			Vec2(24.0f, 82.0f), Vec2(LogW - 48.0f, 34.0f), 2);
+			Vec2(LogW - CardPadding - 96.0f, 20.0f), Vec2(96.0f, 40.0f), 4, SkinCardGhost, 13);
+		MakeText(Tree, LogContainer, TEXT("Txt_LogEmpty"), TEXT("开战后将在此记录每回合交锋详情"), FontSizeCaption, InkDim,
+			Vec2(CardPadding, 84.0f), Vec2(LogW - CardPadding * 2.0f, 34.0f), 2);
 		for (int32 LineIndex = 0; LineIndex < BattleLogLineCount; ++LineIndex)
 		{
 			const float LineY = 76.0f + LineIndex * 42.0f;
-			MakeText(Tree, LogContainer, FString::Printf(TEXT("Txt_Log_%d"), LineIndex), FString(), 14, ColorInkMid,
-				Vec2(24.0f, LineY), Vec2(LogW - 48.0f, 34.0f), 3);
-			MakeFlatImage(Tree, LogContainer, FString::Printf(TEXT("Line_Log_%d"), LineIndex), ColorRule,
-				Vec2(24.0f, LineY + 38.0f), Vec2(LogW - 48.0f, 1.0f), 2);
+			MakeText(Tree, LogContainer, FString::Printf(TEXT("Txt_Log_%d"), LineIndex), FString(), FontSizeCaption, InkMid,
+				Vec2(CardPadding, LineY), Vec2(LogW - CardPadding * 2.0f, 34.0f), 3);
 		}
 
-		//居中水墨立轴结算弹窗
+		//居中圆角结算弹窗
 		UCanvasPanel* ResultOverlay = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("ResultOverlay"));
 		AddToCanvas(Root, ResultOverlay, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 48);
 		ResultOverlay->SetVisibility(ESlateVisibility::Collapsed);
 
-		MakeFlatImage(Tree, ResultOverlay, TEXT("ResultMask"), ColorScrimMask, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
+		MakeFlatImage(Tree, ResultOverlay, TEXT("ResultMask"), Scrim, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
 		const float CardW = 720.0f;
 		const float CardH = 440.0f;
 		const float CardX = (CanvasWidth - CardW) * 0.5f;
 		const float CardY = (CanvasHeight - CardH) * 0.5f;
 		UCanvasPanel* ResultCard = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("ResultCard"));
 		AddToCanvas(ResultOverlay, ResultCard, Vec2(CardX, CardY), Vec2(CardW, CardH), 2);
-		MakeFlatImage(Tree, ResultCard, TEXT("Bg_ResultCard"), ColorSheet, Vec2(0.0f, 0.0f), Vec2(CardW, CardH), 0);
-		MakeDoubleRule(Tree, ResultCard, TEXT("Line_ResultTop"), Vec2(0.0f, 0.0f), CardW, ColorRule2, 4);
-		MakeDoubleRule(Tree, ResultCard, TEXT("Line_ResultBot"), Vec2(0.0f, CardH - 7.0f), CardW, ColorRule2, 4);
-		MakeFlatImage(Tree, ResultCard, TEXT("Line_ResultL"), ColorRule, Vec2(0.0f, 0.0f), Vec2(1.0f, CardH), 4);
-		MakeFlatImage(Tree, ResultCard, TEXT("Line_ResultR"), ColorRule, Vec2(CardW - 1.0f, 0.0f), Vec2(1.0f, CardH), 4);
+		MakeCardSurface(Tree, ResultCard, TEXT("Bg_ResultCard"),
+			Vec2(0.0f, 0.0f), Vec2(CardW, CardH), 0);
 
-		MakeFlatImage(Tree, ResultCard, TEXT("ResultBadgeBg"), ColorSeal, Vec2((CardW - 120.0f) * 0.5f, 44.0f), Vec2(120.0f, 54.0f), 2);
-		MakeText(Tree, ResultCard, TEXT("Txt_ResultBadge"), TEXT("大捷"), 26, ColorAccentInk,
-			Vec2((CardW - 120.0f) * 0.5f, 51.0f), Vec2(120.0f, 42.0f), 3, ETextJustify::Center);
-		MakeText(Tree, ResultCard, TEXT("Txt_ResultTitle"), TEXT("战斗胜利"), 32, ColorInk,
-			Vec2(40.0f, 134.0f), Vec2(CardW - 80.0f, 60.0f), 3, ETextJustify::Center);
-		MakeText(Tree, ResultCard, TEXT("Txt_ResultDetail"), TEXT("第 01 / 30 回合结算"), 17, ColorInkMid,
-			Vec2(40.0f, 212.0f), Vec2(CardW - 80.0f, 38.0f), 3, ETextJustify::Center);
+		MakePillSurface(Tree, ResultCard, TEXT("ResultBadgeBg"), Green, Vec2((CardW - 140.0f) * 0.5f, 48.0f), Vec2(140.0f, 58.0f), 2);
+		MakeText(Tree, ResultCard, TEXT("Txt_ResultBadge"), TEXT("大捷"), 26, FLinearColor::White,
+			Vec2((CardW - 140.0f) * 0.5f, 56.0f), Vec2(140.0f, 42.0f), 3, ETextJustify::Center);
+		MakeText(Tree, ResultCard, TEXT("Txt_ResultTitle"), TEXT("战斗胜利"), 32, Ink,
+			Vec2(40.0f, 140.0f), Vec2(CardW - 80.0f, 60.0f), 3, ETextJustify::Center);
+		MakeText(Tree, ResultCard, TEXT("Txt_ResultDetail"), TEXT("第 01 / 30 回合结算"), 17, InkMid,
+			Vec2(40.0f, 214.0f), Vec2(CardW - 80.0f, 38.0f), 3, ETextJustify::Center);
 		MakeButton(Tree, ResultCard, TEXT("Btn_Rematch"), TEXT("再战一场"),
-			Vec2(142.0f, 306.0f), Vec2(226.0f, 68.0f), 4, SkinSealSolid, 18);
+			Vec2(142.0f, 306.0f), Vec2(226.0f, 68.0f), 4, SkinVermilionSolid, 18);
 		MakeButton(Tree, ResultCard, TEXT("Btn_ResultClose"), TEXT("关闭弹窗"),
-			Vec2(396.0f, 306.0f), Vec2(182.0f, 68.0f), 4, SkinGhostLight, 18);
+			Vec2(396.0f, 306.0f), Vec2(182.0f, 68.0f), 4, SkinCardGhost, 18);
 
 		const TArray<FString> RequiredNames = {
 			TEXT("RootCanvas"), TEXT("Panel_Ally"), TEXT("Txt_HeroName"), TEXT("Txt_HeroPetTag"),
@@ -1222,13 +1048,11 @@ namespace
 		return VerifyWidgetNames(Tree, TEXT("BattleHUD"), RequiredNames) == 0;
 	}
 
-	//=====================================================================================
-	//WBP_GM：千里江山浅色卷轴版GM调试抽屉（保留指令入口，未实装分页隐藏）
-	//=====================================================================================
+	//***WBP_GM***//
 	UCanvasPanel* MakeGMPage(UWidgetTree* Tree, UCanvasPanel* ParentPanel, int32 PageIndex, float PanelWidth)
 	{
 		UCanvasPanel* PageCanvas = CreateTreeWidget<UCanvasPanel>(Tree, FString::Printf(TEXT("Panel_Page_%d"), PageIndex));
-		AddToCanvas(ParentPanel, PageCanvas, Vec2(28.0f, 200.0f), Vec2(PanelWidth - 56.0f, 1140.0f), 10);
+		AddToCanvas(ParentPanel, PageCanvas, Vec2(32.0f, 196.0f), Vec2(PanelWidth - 64.0f, 1140.0f), 10);
 		return PageCanvas;
 	}
 
@@ -1251,7 +1075,7 @@ namespace
 			MakeEditableBox(Tree, Page, TEXT("Ed_AVal_T") + TeamTag + TEXT("_R") + RowTag, FString(), TEXT("数值"),
 				Vec2(NameWidth + KeyWidth + 20.0f, Y), Vec2(ValWidth, RowHeight), 12);
 			MakeButton(Tree, Page, TEXT("Btn_ADel_T") + TeamTag + TEXT("_R") + RowTag, TEXT("×"),
-				Vec2(NameWidth + KeyWidth + ValWidth + 30.0f, Y), Vec2(48.0f, RowHeight), 12, SkinGhostLight, FontSizeCaption);
+				Vec2(NameWidth + KeyWidth + ValWidth + 30.0f, Y), Vec2(48.0f, RowHeight), 12, SkinCardGhost, FontSizeCaption);
 		}
 
 		const float NewRowY = TopOffset + 6 * (RowHeight + 10.0f) + 8.0f;
@@ -1259,43 +1083,43 @@ namespace
 		MakeEditableBox(Tree, Page, TEXT("Ed_ANewKey_T") + TeamTag, FString(), TEXT("标识"), Vec2(NameWidth + 10.0f, NewRowY), Vec2(KeyWidth, RowHeight), 12);
 		MakeEditableBox(Tree, Page, TEXT("Ed_ANewVal_T") + TeamTag, TEXT("0"), TEXT("数值"), Vec2(NameWidth + KeyWidth + 20.0f, NewRowY), Vec2(ValWidth, RowHeight), 12);
 		MakeButton(Tree, Page, TEXT("Btn_AAdd_T") + TeamTag, TEXT("+添加"),
-			Vec2(NameWidth + KeyWidth + ValWidth + 30.0f, NewRowY), Vec2(100.0f, RowHeight), 12, SkinGoldLight, FontSizeMicro);
+			Vec2(NameWidth + KeyWidth + ValWidth + 30.0f, NewRowY), Vec2(100.0f, RowHeight), 12, SkinGreenLight, FontSizeMicro);
 	}
 
 	void BuildGMTeamLoadout(UWidgetTree* Tree, UCanvasPanel* Page, int32 TeamIndex, float TopOffset)
 	{
 		const FString TeamTag = FString::FromInt(TeamIndex);
-		MakeText(Tree, Page, TEXT("Txt_PetTitle_T") + TeamTag, TEXT("灵宠"), FontSizeCaption, ColorInk, Vec2(0.0f, TopOffset), Vec2(120.0f, 30.0f), 12);
+		MakeText(Tree, Page, TEXT("Txt_PetTitle_T") + TeamTag, TEXT("灵宠"), FontSizeCaption, Ink, Vec2(0.0f, TopOffset), Vec2(120.0f, 30.0f), 12);
 		MakeEditableBox(Tree, Page, TEXT("Ed_PetName_T") + TeamTag, FString(), TEXT("灵宠 ID"), Vec2(0.0f, TopOffset + 34.0f), Vec2(240.0f, 44.0f), 12);
-		MakeButton(Tree, Page, TEXT("Btn_PickPet_T") + TeamTag, TEXT("设置"), Vec2(256.0f, TopOffset + 34.0f), Vec2(100.0f, 44.0f), 12, SkinGoldLight, FontSizeMicro);
+		MakeButton(Tree, Page, TEXT("Btn_PickPet_T") + TeamTag, TEXT("设置"), Vec2(256.0f, TopOffset + 34.0f), Vec2(100.0f, 44.0f), 12, SkinGreenLight, FontSizeMicro);
 
 		const float OccTop = TopOffset + 104.0f;
-		MakeText(Tree, Page, TEXT("Txt_KfTitle_T") + TeamTag, TEXT("功法"), FontSizeCaption, ColorInk, Vec2(0.0f, OccTop), Vec2(120.0f, 30.0f), 12);
+		MakeText(Tree, Page, TEXT("Txt_KfTitle_T") + TeamTag, TEXT("功法"), FontSizeCaption, Ink, Vec2(0.0f, OccTop), Vec2(120.0f, 30.0f), 12);
 		for (int32 SlotIndex = 0; SlotIndex < 3; ++SlotIndex)
 		{
 			const FString SlotTag = FString::FromInt(SlotIndex);
-			MakeText(Tree, Page, TEXT("Txt_KfChip_T") + TeamTag + TEXT("_C") + SlotTag, FString(), FontSizeMicro, ColorInkMid,
+			MakeText(Tree, Page, TEXT("Txt_KfChip_T") + TeamTag + TEXT("_C") + SlotTag, FString(), FontSizeMicro, InkMid,
 				Vec2(SlotIndex * 190.0f, OccTop + 34.0f), Vec2(140.0f, 28.0f), 12);
 			MakeButton(Tree, Page, TEXT("Btn_KfDel_T") + TeamTag + TEXT("_C") + SlotTag, TEXT("×"),
-				Vec2(SlotIndex * 190.0f + 144.0f, OccTop + 30.0f), Vec2(36.0f, 34.0f), 12, SkinGhostLight, FontSizeMicro);
+				Vec2(SlotIndex * 190.0f + 144.0f, OccTop + 30.0f), Vec2(36.0f, 34.0f), 12, SkinCardGhost, FontSizeMicro);
 		}
 		MakeEditableBox(Tree, Page, TEXT("Ed_KfIn_T") + TeamTag, FString(), TEXT("功法 ID"), Vec2(0.0f, OccTop + 74.0f), Vec2(240.0f, 44.0f), 12);
-		MakeButton(Tree, Page, TEXT("Btn_KfAdd_T") + TeamTag, TEXT("添加"), Vec2(256.0f, OccTop + 74.0f), Vec2(100.0f, 44.0f), 12, SkinGoldLight, FontSizeMicro);
+		MakeButton(Tree, Page, TEXT("Btn_KfAdd_T") + TeamTag, TEXT("添加"), Vec2(256.0f, OccTop + 74.0f), Vec2(100.0f, 44.0f), 12, SkinGreenLight, FontSizeMicro);
 
 		const float SkillTop = OccTop + 144.0f;
-		MakeText(Tree, Page, TEXT("Txt_PwTitle_T") + TeamTag, TEXT("招式"), FontSizeCaption, ColorInk, Vec2(0.0f, SkillTop), Vec2(120.0f, 30.0f), 12);
+		MakeText(Tree, Page, TEXT("Txt_PwTitle_T") + TeamTag, TEXT("招式"), FontSizeCaption, Ink, Vec2(0.0f, SkillTop), Vec2(120.0f, 30.0f), 12);
 		for (int32 SlotIndex = 0; SlotIndex < 3; ++SlotIndex)
 		{
 			const FString SlotTag = FString::FromInt(SlotIndex);
-			MakeText(Tree, Page, TEXT("Txt_PwChip_T") + TeamTag + TEXT("_C") + SlotTag, FString(), FontSizeMicro, ColorInkMid,
+			MakeText(Tree, Page, TEXT("Txt_PwChip_T") + TeamTag + TEXT("_C") + SlotTag, FString(), FontSizeMicro, InkMid,
 				Vec2(SlotIndex * 190.0f, SkillTop + 34.0f), Vec2(140.0f, 28.0f), 12);
 			MakeButton(Tree, Page, TEXT("Btn_PwDel_T") + TeamTag + TEXT("_C") + SlotTag, TEXT("×"),
-				Vec2(SlotIndex * 190.0f + 144.0f, SkillTop + 30.0f), Vec2(36.0f, 34.0f), 12, SkinGhostLight, FontSizeMicro);
+				Vec2(SlotIndex * 190.0f + 144.0f, SkillTop + 30.0f), Vec2(36.0f, 34.0f), 12, SkinCardGhost, FontSizeMicro);
 		}
 		MakeEditableBox(Tree, Page, TEXT("Ed_PwIn_T") + TeamTag, FString(), TEXT("招式 ID"), Vec2(0.0f, SkillTop + 74.0f), Vec2(240.0f, 44.0f), 12);
-		MakeButton(Tree, Page, TEXT("Btn_PwAdd_T") + TeamTag, TEXT("添加"), Vec2(256.0f, SkillTop + 74.0f), Vec2(100.0f, 44.0f), 12, SkinGoldLight, FontSizeMicro);
+		MakeButton(Tree, Page, TEXT("Btn_PwAdd_T") + TeamTag, TEXT("添加"), Vec2(256.0f, SkillTop + 74.0f), Vec2(100.0f, 44.0f), 12, SkinGreenLight, FontSizeMicro);
 
-		MakeButton(Tree, Page, TEXT("Btn_Apply_T") + TeamTag, TEXT("应用本页"), Vec2(0.0f, SkillTop + 140.0f), Vec2(180.0f, 52.0f), 14, SkinSealLight, FontSizeCaption);
+		MakeButton(Tree, Page, TEXT("Btn_Apply_T") + TeamTag, TEXT("应用本页"), Vec2(0.0f, SkillTop + 140.0f), Vec2(180.0f, 52.0f), 14, SkinGreenSolid, FontSizeCaption);
 	}
 
 	bool BuildGM(UWidgetTree* Tree)
@@ -1303,34 +1127,37 @@ namespace
 		UCanvasPanel* RootCanvas = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("RootCanvas"));
 		Tree->RootWidget = RootCanvas;
 
-		//右上角避让Header与战斗EnemyCard的常驻小印章入口
+		//右上角避让Header与战斗EnemyCard的常驻小胶囊入口
 		MakeButton(Tree, RootCanvas, TEXT("Btn_GMToggle"), TEXT("GM"),
-			Vec2(CanvasWidth - SafeMargin - 84.0f, 6.0f), Vec2(84.0f, 32.0f), 30, SkinGhostLight, FontSizeMicro);
+			Vec2(CanvasWidth - SafeMargin - 96.0f, 12.0f), Vec2(96.0f, 40.0f), 30, SkinCardGhost, FontSizeMicro);
 
 		UCanvasPanel* GMWindow = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("GMWindow"));
 		AddToCanvas(RootCanvas, GMWindow, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 20);
 		GMWindow->SetVisibility(ESlateVisibility::Collapsed);
 
-		const float DrawerWidth = 680.0f;
-		const float DrawerLeft = CanvasWidth - DrawerWidth - 28.0f;
-		MakeFlatImage(Tree, GMWindow, TEXT("GMMask"), ColorScrimMask, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
+		const float DrawerWidth = 720.0f;
+		const float DrawerHeight = CanvasHeight - 68.0f;
+		const float DrawerLeft = CanvasWidth - DrawerWidth - SafeMargin;
+		MakeFlatImage(Tree, GMWindow, TEXT("GMMask"), Scrim, Vec2(0.0f, 0.0f), Vec2(CanvasWidth, CanvasHeight), 0);
 
-		UCanvasPanel* Drawer = MakeScrollMountPanel(Tree, GMWindow, TEXT("GMDrawer"),
-			TEXT("ui_scroll_panel_light"), Vec2(DrawerLeft, 34.0f), Vec2(DrawerWidth, CanvasHeight - 68.0f), 2, true);
-		MakeFlatImage(Tree, Drawer, TEXT("GMPanel"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f),
-			Vec2(0.0f, 0.0f), Vec2(DrawerWidth, CanvasHeight - 68.0f), 0);
+		UCanvasPanel* Drawer = CreateTreeWidget<UCanvasPanel>(Tree, TEXT("GMDrawer"));
+		AddToCanvas(GMWindow, Drawer, Vec2(DrawerLeft, 34.0f), Vec2(DrawerWidth, DrawerHeight), 2);
+		MakeCardSurface(Tree, Drawer, TEXT("Bg_GMDrawer"),
+			Vec2(0.0f, 0.0f), Vec2(DrawerWidth, DrawerHeight), 0);
+		MakeFlatImage(Tree, Drawer, TEXT("GMPanel"), Transparent,
+			Vec2(0.0f, 0.0f), Vec2(DrawerWidth, DrawerHeight), 0);
 
-		MakeText(Tree, Drawer, TEXT("Txt_GMTitle"), TEXT("GM 调试卷"), FontSizeTitle, ColorInk, Vec2(28.0f, 28.0f), Vec2(360.0f, 42.0f), 3);
-		MakeText(Tree, Drawer, TEXT("Txt_GMSub"), TEXT("编辑器调试专用 . 支持命令行与玩法指令"), FontSizeMicro, ColorInkDim, Vec2(28.0f, 70.0f), Vec2(500.0f, 28.0f), 3);
-		MakeButton(Tree, Drawer, TEXT("Btn_GMClose"), TEXT("×"), Vec2(DrawerWidth - 80.0f, 24.0f), Vec2(52.0f, 52.0f), 3, SkinGhostLight, FontSizeTitle);
+		MakeText(Tree, Drawer, TEXT("Txt_GMTitle"), TEXT("GM 调试卷"), FontSizeTitle, Ink, Vec2(32.0f, 30.0f), Vec2(400.0f, 42.0f), 3);
+		MakeText(Tree, Drawer, TEXT("Txt_GMSub"), TEXT("编辑器调试专用 . 支持命令行与玩法指令"), FontSizeMicro, InkDim, Vec2(32.0f, 76.0f), Vec2(520.0f, 28.0f), 3);
+		MakeButton(Tree, Drawer, TEXT("Btn_GMClose"), TEXT("×"), Vec2(DrawerWidth - 32.0f - 52.0f, 26.0f), Vec2(52.0f, 52.0f), 3, SkinCardGhost, FontSizeTitle);
 
 		static const TCHAR* PageNames[4] = { TEXT("指令台"), TEXT("我方"), TEXT("敌方"), TEXT("进度") };
-		const float TabWidth = (DrawerWidth - 56.0f - 36.0f) / 4.0f;
+		const float TabWidth = (DrawerWidth - 64.0f - 36.0f) / 4.0f;
 		for (int32 PageIndex = 0; PageIndex < 4; ++PageIndex)
 		{
 			UButton* TabBtn = MakeButton(Tree, Drawer, FString::Printf(TEXT("Btn_Page_%d"), PageIndex), PageNames[PageIndex],
-				Vec2(28.0f + PageIndex * (TabWidth + 12.0f), 118.0f), Vec2(TabWidth, 52.0f), 3,
-				PageIndex == 0 ? SkinSealLight : SkinGhostLight, FontSizeCaption);
+				Vec2(32.0f + PageIndex * (TabWidth + 12.0f), 120.0f), Vec2(TabWidth, 52.0f), 3,
+				PageIndex == 0 ? SkinGreenLight : SkinCardGhost, FontSizeCaption);
 			//未实装阵容/进度GM页按钮保持Collapsed，所有功能收敛至Page0命令台
 			if (PageIndex > 0)
 			{
@@ -1357,43 +1184,43 @@ namespace
 			const int32 Row = Index / 3;
 			UButton* CmdBtn = MakeButton(Tree, Page0, CommandButtons[Index].Name, CommandButtons[Index].Label,
 				Vec2(CommandButtons[Index].bHide ? (Column * 208.0f) : 0.0f, CommandButtons[Index].bHide ? (Row * 68.0f) : 0.0f),
-				Vec2(196.0f, 56.0f), 12, SkinGoldLight, FontSizeCaption);
+				Vec2(196.0f, 56.0f), 12, SkinGreenLight, FontSizeCaption);
 			if (CommandButtons[Index].bHide)
 			{
 				CmdBtn->SetVisibility(ESlateVisibility::Collapsed);
 			}
 		}
-		UTextBlock* CapLbl = MakeText(Tree, Page0, TEXT("Txt_CapLbl"), TEXT("回合上限"), FontSizeMicro, ColorInkDim, Vec2(0.0f, 224.0f), Vec2(160.0f, 28.0f), 12);
+		UTextBlock* CapLbl = MakeText(Tree, Page0, TEXT("Txt_CapLbl"), TEXT("回合上限"), FontSizeMicro, InkDim, Vec2(0.0f, 224.0f), Vec2(160.0f, 28.0f), 12);
 		CapLbl->SetVisibility(ESlateVisibility::Collapsed);
 		UComboBoxString* CmbRound = MakeComboBox(Tree, Page0, TEXT("Cmb_Round"), { TEXT("10"), TEXT("20"), TEXT("30") }, TEXT("30"), Vec2(0.0f, 256.0f), Vec2(180.0f, 48.0f), 12);
 		CmbRound->SetVisibility(ESlateVisibility::Collapsed);
 
 		MakeEditableBox(Tree, Page0, TEXT("Input_Command"), FString(), TEXT("输入已注册GM命令, 如 Default.PlayAnim idle1"),
-			Vec2(0.0f, 84.0f), Vec2(476.0f, 54.0f), 12, FontSizeCaption);
-		MakeButton(Tree, Page0, TEXT("Btn_Exec"), TEXT("执行"), Vec2(492.0f, 84.0f), Vec2(124.0f, 54.0f), 12, SkinSealLight, FontSizeCaption);
+			Vec2(0.0f, 84.0f), Vec2(500.0f, 54.0f), 12, FontSizeCaption);
+		MakeButton(Tree, Page0, TEXT("Btn_Exec"), TEXT("执行"), Vec2(512.0f, 84.0f), Vec2(144.0f, 54.0f), 12, SkinGreenSolid, FontSizeCaption);
 		for (int32 LineIndex = 0; LineIndex < 3; ++LineIndex)
 		{
-			MakeText(Tree, Page0, FString::Printf(TEXT("Txt_Gm_%d"), LineIndex), FString(), FontSizeCaption, ColorInkMid,
-				Vec2(0.0f, 166.0f + LineIndex * 42.0f), Vec2(DrawerWidth - 56.0f, 36.0f), 12);
+			MakeText(Tree, Page0, FString::Printf(TEXT("Txt_Gm_%d"), LineIndex), FString(), FontSizeCaption, InkMid,
+				Vec2(0.0f, 166.0f + LineIndex * 42.0f), Vec2(DrawerWidth - 64.0f, 36.0f), 12);
 		}
 
 		UCanvasPanel* Page1 = MakeGMPage(Tree, Drawer, 1, DrawerWidth);
-		MakeText(Tree, Page1, TEXT("Txt_AttrTitle_T0"), TEXT("我方属性编辑"), FontSizeBody, ColorInk, Vec2(0.0f, 0.0f), Vec2(320.0f, 36.0f), 12);
+		MakeText(Tree, Page1, TEXT("Txt_AttrTitle_T0"), TEXT("我方属性编辑"), FontSizeBody, Ink, Vec2(0.0f, 0.0f), Vec2(320.0f, 36.0f), 12);
 		BuildGMTeamAttributes(Tree, Page1, 0, 44.0f);
 		BuildGMTeamLoadout(Tree, Page1, 0, 440.0f);
 
 		UCanvasPanel* Page2 = MakeGMPage(Tree, Drawer, 2, DrawerWidth);
-		MakeText(Tree, Page2, TEXT("Txt_AttrTitle_T1"), TEXT("敌方属性编辑"), FontSizeBody, ColorInk, Vec2(0.0f, 0.0f), Vec2(320.0f, 36.0f), 12);
+		MakeText(Tree, Page2, TEXT("Txt_AttrTitle_T1"), TEXT("敌方属性编辑"), FontSizeBody, Ink, Vec2(0.0f, 0.0f), Vec2(320.0f, 36.0f), 12);
 		BuildGMTeamAttributes(Tree, Page2, 1, 44.0f);
 		BuildGMTeamLoadout(Tree, Page2, 1, 440.0f);
 
 		UCanvasPanel* Page3 = MakeGMPage(Tree, Drawer, 3, DrawerWidth);
-		MakeButton(Tree, Page3, TEXT("Btn_Give_Stone"), TEXT("灵石 +10000"), Vec2(0.0f, 0.0f), Vec2(240.0f, 56.0f), 12, SkinGhostLight, FontSizeCaption);
-		MakeButton(Tree, Page3, TEXT("Btn_Give_Core"), TEXT("妖丹 +50"), Vec2(0.0f, 72.0f), Vec2(240.0f, 56.0f), 12, SkinGhostLight, FontSizeCaption);
-		MakeButton(Tree, Page3, TEXT("Btn_Give_Cultivation"), TEXT("修为 +50%"), Vec2(0.0f, 144.0f), Vec2(240.0f, 56.0f), 12, SkinGhostLight, FontSizeCaption);
-		MakeButton(Tree, Page3, TEXT("Btn_GM_Secret"), TEXT("秘境 +1 层"), Vec2(0.0f, 216.0f), Vec2(240.0f, 56.0f), 12, SkinGhostLight, FontSizeCaption);
+		MakeButton(Tree, Page3, TEXT("Btn_Give_Stone"), TEXT("灵石 +10000"), Vec2(0.0f, 0.0f), Vec2(240.0f, 56.0f), 12, SkinCardGhost, FontSizeCaption);
+		MakeButton(Tree, Page3, TEXT("Btn_Give_Core"), TEXT("妖丹 +50"), Vec2(0.0f, 72.0f), Vec2(240.0f, 56.0f), 12, SkinCardGhost, FontSizeCaption);
+		MakeButton(Tree, Page3, TEXT("Btn_Give_Cultivation"), TEXT("修为 +50%"), Vec2(0.0f, 144.0f), Vec2(240.0f, 56.0f), 12, SkinCardGhost, FontSizeCaption);
+		MakeButton(Tree, Page3, TEXT("Btn_GM_Secret"), TEXT("秘境 +1 层"), Vec2(0.0f, 216.0f), Vec2(240.0f, 56.0f), 12, SkinCardGhost, FontSizeCaption);
 		MakeButton(Tree, Page3, TEXT("Btn_ResetProgress"), TEXT("重置进度"), Vec2(0.0f, 288.0f), Vec2(240.0f, 56.0f), 12, SkinDangerLight, FontSizeCaption);
-		MakeText(Tree, Page3, TEXT("Txt_Progress"), TEXT("养成数据层未实装"), FontSizeCaption, ColorInkDim, Vec2(0.0f, 368.0f), Vec2(DrawerWidth - 56.0f, 32.0f), 12);
+		MakeText(Tree, Page3, TEXT("Txt_Progress"), TEXT("养成数据层未实装"), FontSizeCaption, InkDim, Vec2(0.0f, 368.0f), Vec2(DrawerWidth - 64.0f, 32.0f), 12);
 
 		for (int32 PageIndex = 0; PageIndex < 4; ++PageIndex)
 		{

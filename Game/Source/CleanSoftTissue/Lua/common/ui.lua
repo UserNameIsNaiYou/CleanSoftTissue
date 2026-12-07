@@ -1,4 +1,4 @@
---common/ui.lua - Hallmark v2.0宋院宣卷共享UI工具，色板与场景桥接
+--common/ui.lua - 共享UI工具，青岚Bento色板与场景桥接
 local M = {}
 
 local function srgb(c)
@@ -11,28 +11,28 @@ function M.Col(r, g, b, a)
     return UE.FLinearColor(srgb(r), srgb(g), srgb(b), (a or 255) / 255)
 end
 
---Hallmark v2.0宋院宣卷 （Atelier / 千里青绿） 亮色色板
+--青岚Bento亮色色板
 M.Theme = {
-    Paper       = M.Col(0xF6, 0xF0, 0xE3),
-    Paper2      = M.Col(0xED, 0xE6, 0xD5),
-    Paper3      = M.Col(0xE2, 0xD9, 0xC5),
-    Sheet       = M.Col(0xFC, 0xF9, 0xF1),
-    Ink         = M.Col(0x11, 0x1B, 0x1C),
-    InkMid      = M.Col(0x2B, 0x3B, 0x3C),
-    InkDim      = M.Col(0x56, 0x67, 0x68),
-    Rule        = M.Col(0xC8, 0xC0, 0xAF),
-    Rule2       = M.Col(0x1D, 0x56, 0x58),
-    QingluDeep  = M.Col(0x0F, 0x38, 0x3A),
-    Qinglu      = M.Col(0x1B, 0x5D, 0x60),
-    QingluFill  = M.Col(0xD3, 0xE9, 0xE5),
-    QingluHover = M.Col(0xC3, 0xE0, 0xDB),
-    QingluLine  = M.Col(0x1D, 0x56, 0x58),
-    GoldFill    = M.Col(0xF9, 0xF2, 0xDF),
-    GoldBorder  = M.Col(0xB9, 0x8B, 0x38),
-    GoldText    = M.Col(0x8F, 0x60, 0x12),
-    Seal        = M.Col(0xB3, 0x34, 0x29),
-    SealSoft    = M.Col(0xF6, 0xDF, 0xDB),
-    SilkBg      = M.Col(0xFC, 0xF9, 0xF1),
+    Paper       = M.Col(0xF4, 0xF2, 0xEC),
+    Paper2      = M.Col(0xFA, 0xF9, 0xF5),
+    Paper3      = M.Col(0xD4, 0xD1, 0xC6),
+    Sheet       = M.Col(0xFF, 0xFF, 0xFF),
+    Ink         = M.Col(0x1B, 0x24, 0x20),
+    InkMid      = M.Col(0x5C, 0x67, 0x62),
+    InkDim      = M.Col(0x8B, 0x97, 0x91),
+    Rule        = M.Col(0xE6, 0xE4, 0xDC),
+    Rule2       = M.Col(0xD4, 0xD1, 0xC6),
+    QingluDeep  = M.Col(0x1F, 0x4F, 0x40),
+    Qinglu      = M.Col(0x2C, 0x6B, 0x57),
+    QingluFill  = M.Col(0xE7, 0xF1, 0xEC),
+    QingluHover = M.Col(0xDC, 0xEB, 0xE3),
+    QingluLine  = M.Col(0xCF, 0xE0, 0xD8),
+    GoldFill    = M.Col(0xF7, 0xF0, 0xDA),
+    GoldBorder  = M.Col(0xC9, 0xA2, 0x27),
+    GoldText    = M.Col(0x8A, 0x6D, 0x12),
+    Seal        = M.Col(0xC4, 0x54, 0x3E),
+    SealSoft    = M.Col(0xF7, 0xE9, 0xE5),
+    SilkBg      = M.Col(0xF4, 0xF2, 0xEC),
     White       = UE.FLinearColor(1, 1, 1, 1),
     Clear       = UE.FLinearColor(0, 0, 0, 0),
 }
@@ -146,7 +146,7 @@ function M.SetButtonActive(btn, textWidget, bActive, activeBg, activeText, idleB
         btn:SetBackgroundColor(activeBg or M.Theme.Qinglu)
         M.SetTextColor(textWidget, activeText or M.Theme.Sheet)
     else
-        btn:SetBackgroundColor(idleBg or M.Theme.Paper)
+        btn:SetBackgroundColor(idleBg or M.Theme.Sheet)
         M.SetTextColor(textWidget, idleText or M.Theme.InkMid)
     end
 end

@@ -1,4 +1,4 @@
---WBP_BattleHUD.lua - Hallmark v2.0宋院宣卷 + 顶栏三联流觞卷实战演武HUD
+--WBP_BattleHUD.lua - 青岚Bento实战演武HUD
 --职责：订阅BattlePlaybackComponent战报演出委托，驱动血条、状态、飘字、战报与暂停倍速跳过
 local M = UnLua.Class()
 local UI = require "common.ui"

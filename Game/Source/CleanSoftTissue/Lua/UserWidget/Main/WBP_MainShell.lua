@@ -1,4 +1,4 @@
---UserWidget/Main/WBP_MainShell.lua - Hallmark v2.0宋院宣卷主壳（全宽直入PageBattlePrep）
+--UserWidget/Main/WBP_MainShell.lua - 青岚Bento主壳（全宽直入PageBattlePrep）
 local M = UnLua.Class()
 local UI = require "common.ui"
 local PageBattlePrep = require "UserWidget.Main.PageBattlePrep"

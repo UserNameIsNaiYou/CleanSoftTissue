@@ -80,10 +80,9 @@
 
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
-| `Docs/Design/UI_Design_Schemes/` | 人 | 历史方案 | 竖屏滚动 UI 四方案 |
-| `Docs/Design/UI_Design_V2/` | 人 | 历史方案 | UI 视觉第二版四方向 |
-| `Docs/Design/UI_Design_Widescreen/` | 人 | 现行 | 2560x1440 宽屏 Bento 方案 |
+| `Docs/UI_Design_V3_SAP/` | 人 | 现行 | UI 视觉第三版四方向（宋卷、敦煌、圆相、Bento），其中 Bento 方向已落地为现行 UI |
 | `Docs/Reference/BattleDeferredFeatures.md` | 人 + AI | 参考 | 战斗能力延后实现清单 (原在源码树 `Private/Gameplay/Battle/Abilities/`) |
+| `Docs/SuperPetsAuto/` | 人 + AI | 参考 | 《Super Auto Pets》逆向资料与四份架构/对局/玩法/回放技能分析报告 |
 
 ## 8. 已移出版本控制的文档
 

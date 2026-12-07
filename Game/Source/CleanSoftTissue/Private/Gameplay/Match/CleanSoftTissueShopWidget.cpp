@@ -3,6 +3,7 @@
 #include "Base/Support/Library/CleanSoftTissueCommonLibrary.h"
 #include "Base/Support/Log/CleanSoftTissueLog.h"
 #include "Base/Support/Scenario/CleanSoftTissueScenarioSubsystem.h"
+#include "Base/Support/UI/CleanSoftTissueUIStyle.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
@@ -18,41 +19,15 @@
 
 namespace CleanSoftTissueShopWidgetPrivate
 {
-	constexpr float DesignWidth = 1920.0f;
-	constexpr float DesignHeight = 1080.0f;
+	using namespace CleanSoftTissueUIStyle;
 
-	FLinearColor Srgb(uint8 R, uint8 G, uint8 B, uint8 A = 255)
-	{
-		return FLinearColor::FromSRGBColor(FColor(R, G, B, A));
-	}
-
-	const FLinearColor ColPaper = Srgb(0xF6, 0xF0, 0xE3);
-	const FLinearColor ColPaper2 = Srgb(0xED, 0xE6, 0xD5);
-	const FLinearColor ColSheet = Srgb(0xFC, 0xF9, 0xF1);
-	const FLinearColor ColInk = Srgb(0x11, 0x1B, 0x1C);
-	const FLinearColor ColInkMid = Srgb(0x2B, 0x3B, 0x3C);
-	const FLinearColor ColInkDim = Srgb(0x56, 0x67, 0x68);
-	const FLinearColor ColRule = Srgb(0xC8, 0xC0, 0xAF);
-	const FLinearColor ColQinglu = Srgb(0x1B, 0x5D, 0x60);
-	const FLinearColor ColQingluHover = Srgb(0x14, 0x4B, 0x4D);
-	const FLinearColor ColQingluFill = Srgb(0xD3, 0xE9, 0xE5);
-	const FLinearColor ColSeal = Srgb(0xB3, 0x34, 0x29);
-	const FLinearColor ColSealHover = Srgb(0x96, 0x28, 0x1E);
-	const FLinearColor ColSealSoft = Srgb(0xF6, 0xDF, 0xDB);
-	const FLinearColor ColGoldFill = Srgb(0xF9, 0xF2, 0xDF);
-	const FLinearColor ColGoldBorder = Srgb(0xB9, 0x8B, 0x38);
-	const FLinearColor ColGoldText = Srgb(0x8F, 0x60, 0x12);
-	const FLinearColor ColFrozenBg = Srgb(0xE1, 0xEE, 0xF5);
-	const FLinearColor ColFrozenBorder = Srgb(0x2B, 0x73, 0x9E);
-	const FLinearColor ColMuted = Srgb(0xDF, 0xD8, 0xC8);
-	const FLinearColor ColScrim = FLinearColor(0.06f, 0.09f, 0.10f, 0.62f);
-	const FLinearColor ColClear = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-
-	UTexture2D* GetWhiteTex()
-	{
-		static UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-		return Tex;
-	}
+	constexpr float DesignWidth = CanvasWidth;
+	constexpr float DesignHeight = CanvasHeight;
+	constexpr float TopRowY = 45.0f;
+	constexpr float TopRowHeight = 88.0f;
+	constexpr float TopPillHeight = 64.0f;
+	constexpr float KindBarHeight = 5.0f;
+	constexpr float SettleBadgeHeight = 69.0f;
 
 	UTexture2D* GetFallbackIcon(const FString& ShortName)
 	{
@@ -78,36 +53,13 @@ namespace CleanSoftTissueShopWidgetPrivate
 		}
 		else
 		{
-			ImageWidget->SetColorAndOpacity(ColPaper2);
+			ImageWidget->SetColorAndOpacity(CardSub);
 		}
 	}
 
-	FSlateBrush MakeBoxBrush(const FLinearColor& Fill, float Radius = 0.0f, const FLinearColor& Border = ColClear, float BorderWidth = 0.0f)
+	UCanvasPanelSlot* Place(UCanvasPanel* CanvasPanel, UWidget* Child, FVector2D Pos, FVector2D Size, int32 ZOrder = 1)
 	{
-		FSlateBrush Brush;
-		if (UTexture2D* Tex = GetWhiteTex())
-		{
-			Brush.SetResourceObject(Tex);
-		}
-		if (Radius > 0.0f || BorderWidth > 0.0f)
-		{
-			Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
-			Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-			Brush.OutlineSettings.CornerRadii = FVector4(Radius, Radius, Radius, Radius);
-			Brush.OutlineSettings.Color = Border;
-			Brush.OutlineSettings.Width = BorderWidth;
-		}
-		else
-		{
-			Brush.DrawAs = ESlateBrushDrawType::Box;
-		}
-		Brush.TintColor = FSlateColor(Fill);
-		return Brush;
-	}
-
-	UCanvasPanelSlot* Place(UCanvasPanel* Canvas, UWidget* Child, FVector2D Pos, FVector2D Size, int32 ZOrder = 1)
-	{
-		UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Child);
+		UCanvasPanelSlot* Slot = CanvasPanel->AddChildToCanvas(Child);
 		if (Slot)
 		{
 			Slot->SetPosition(Pos);
@@ -117,17 +69,16 @@ namespace CleanSoftTissueShopWidgetPrivate
 		return Slot;
 	}
 
-	UImage* AddPanelBg(UWidgetTree* Tree, UCanvasPanel* Canvas, const FLinearColor& Fill, FVector2D Pos, FVector2D Size, int32 ZOrder,
-		float Radius = 0.0f, const FLinearColor& Border = ColClear, float BorderWidth = 0.0f)
+	UImage* AddBrushImage(UWidgetTree* Tree, UCanvasPanel* CanvasPanel, const FSlateBrush& Brush, FVector2D Pos, FVector2D Size, int32 ZOrder)
 	{
-		UImage* Img = Tree->ConstructWidget<UImage>(UImage::StaticClass());
-		Img->SetBrush(MakeBoxBrush(Fill, Radius, Border, BorderWidth));
-		Img->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		Place(Canvas, Img, Pos, Size, ZOrder);
-		return Img;
+		UImage* Image = Tree->ConstructWidget<UImage>(UImage::StaticClass());
+		Image->SetBrush(Brush);
+		Image->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		Place(CanvasPanel, Image, Pos, Size, ZOrder);
+		return Image;
 	}
 
-	UTextBlock* AddLabel(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Text, int32 FontSize, const FLinearColor& Color,
+	UTextBlock* AddLabel(UWidgetTree* Tree, UCanvasPanel* CanvasPanel, const FString& Text, int32 FontSize, const FLinearColor& Color,
 		FVector2D Pos, FVector2D Size, int32 ZOrder = 2, ETextJustify::Type Justify = ETextJustify::Left, bool bWrap = false)
 	{
 		UTextBlock* Txt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -139,23 +90,23 @@ namespace CleanSoftTissueShopWidgetPrivate
 		Txt->SetJustification(Justify);
 		Txt->SetAutoWrapText(bWrap);
 		Txt->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		Place(Canvas, Txt, Pos, Size, ZOrder);
+		Place(CanvasPanel, Txt, Pos, Size, ZOrder);
 		return Txt;
 	}
 
 	template <typename TextPtrType>
-	UButton* AddButtonWithText(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		const FLinearColor& NormalBg, const FLinearColor& HoverBg, const FLinearColor& TextColor,
-		FVector2D Pos, FVector2D Size, int32 ZOrder, TextPtrType& OutText,
-		const FLinearColor& BorderColor = ColClear, float BorderWidth = 0.0f)
+	UButton* AddPillButton(UWidgetTree* Tree, UCanvasPanel* CanvasPanel, const FString& Label, int32 FontSize,
+		const FLinearColor& NormalFill, const FLinearColor& HoverFill, const FLinearColor& PressedFill,
+		const FLinearColor& TextColor, FVector2D Pos, FVector2D Size, int32 ZOrder, TextPtrType& OutText,
+		const FLinearColor& OutlineColor = Transparent, float OutlineWidth = 0.0f)
 	{
-		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
-		FButtonStyle Style = Btn->GetStyle();
-		Style.Normal = MakeBoxBrush(NormalBg, 6.0f, BorderColor, BorderWidth);
-		Style.Hovered = MakeBoxBrush(HoverBg, 6.0f, BorderColor, BorderWidth);
-		Style.Pressed = MakeBoxBrush(HoverBg, 6.0f, BorderColor, BorderWidth);
-		Style.Disabled = MakeBoxBrush(ColMuted, 6.0f, ColRule, 1.0f);
-		Btn->SetStyle(Style);
+		UButton* PillButton = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		FButtonStyle Style = PillButton->GetStyle();
+		Style.Normal = MakePillBrush(NormalFill, Size.Y, OutlineColor, OutlineWidth);
+		Style.Hovered = MakePillBrush(HoverFill, Size.Y, OutlineColor, OutlineWidth);
+		Style.Pressed = MakePillBrush(PressedFill, Size.Y, OutlineColor, OutlineWidth);
+		Style.Disabled = MakePillBrush(InkDim, Size.Y, Line, HairlineWidth);
+		PillButton->SetStyle(Style);
 
 		UTextBlock* LabelWidget = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		LabelWidget->SetText(FText::FromString(Label));
@@ -165,15 +116,15 @@ namespace CleanSoftTissueShopWidgetPrivate
 		LabelWidget->SetColorAndOpacity(FSlateColor(TextColor));
 		LabelWidget->SetJustification(ETextJustify::Center);
 		LabelWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
-		Btn->AddChild(LabelWidget);
+		PillButton->AddChild(LabelWidget);
 		if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(LabelWidget->Slot))
 		{
 			BtnSlot->SetHorizontalAlignment(HAlign_Center);
 			BtnSlot->SetVerticalAlignment(VAlign_Center);
 		}
 		OutText = LabelWidget;
-		Place(Canvas, Btn, Pos, Size, ZOrder);
-		return Btn;
+		Place(CanvasPanel, PillButton, Pos, Size, ZOrder);
+		return PillButton;
 	}
 
 	FString FallbackIconForKind(const FString& ItemKind)
@@ -183,10 +134,19 @@ namespace CleanSoftTissueShopWidgetPrivate
 		if (ItemKind == TEXT("occultism")) return TEXT("ui_ico_codex");
 		return TEXT("ui_ico_battle");
 	}
+
+	FLinearColor ResolveKindBarColor(const FString& ItemKind)
+	{
+		if (ItemKind == TEXT("pet")) return Green;
+		if (ItemKind == TEXT("trick")) return Gold;
+		if (ItemKind == TEXT("occultism")) return Vermilion;
+		if (ItemKind == TEXT("pill")) return InkMid;
+		return Line;
+	}
 }
 
 //*******************************************************************生命周期*******************************************************************//
-//按宋院宣卷视觉规范构建商店与阵容控件树
+//按青岚Bento视觉规范构建商店与阵容控件树
 TSharedRef<SWidget> UCleanSoftTissueShopWidget::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
@@ -273,12 +233,12 @@ void UCleanSoftTissueShopWidget::NativeTick(const FGeometry& MyGeometry, float I
 			if (RemainingSec <= 0.0f && Match.TurnEndUnixMs > 0)
 			{
 				TxtCountdown->SetText(FText::FromString(TEXT("宽限锁阵中...")));
-				TxtCountdown->SetColorAndOpacity(FSlateColor(ColSeal));
+				TxtCountdown->SetColorAndOpacity(FSlateColor(Vermilion));
 			}
 			else
 			{
 				TxtCountdown->SetText(FText::FromString(FString::Printf(TEXT("倒计时 %d 秒"), CeilSec)));
-				TxtCountdown->SetColorAndOpacity(FSlateColor(CeilSec <= 10 ? ColSeal : ColQinglu));
+				TxtCountdown->SetColorAndOpacity(FSlateColor(CeilSec <= 10 ? Vermilion : Green));
 			}
 		}
 		else
@@ -313,7 +273,7 @@ void UCleanSoftTissueShopWidget::NativeDestruct()
 
 
 //*******************************************************************界面刷新*******************************************************************//
-//构建1920x1080自适应缩放画布与商店布局
+//构建2560x1440自适应缩放画布与商店布局
 void UCleanSoftTissueShopWidget::BuildWidgetTree()
 {
 	using namespace CleanSoftTissueShopWidgetPrivate;
@@ -321,7 +281,7 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 	WidgetTree->RootWidget = RootCanvas;
 
 	UImage* FullBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	FullBg->SetBrush(MakeBoxBrush(ColPaper));
+	FullBg->SetBrush(MakeRoundedBrush(CleanSoftTissueUIStyle::CanvasColor));
 	FullBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	if (UCanvasPanelSlot* BgSlot = RootCanvas->AddChildToCanvas(FullBg))
 	{
@@ -344,191 +304,254 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 	SizeBox->SetHeightOverride(DesignHeight);
 	ScaleBox->AddChild(SizeBox);
 
-	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	SizeBox->AddChild(Canvas);
+	UCanvasPanel* DesignCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+	SizeBox->AddChild(DesignCanvas);
 
-	//1. 顶部信息栏
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, 92.0f), 1, 0.0f, ColRule, 1.5f);
-	ImgModeBadgeBg = AddPanelBg(WidgetTree, Canvas, ColSeal, FVector2D(48.0f, 20.0f), FVector2D(82.0f, 52.0f), 2, 6.0f);
-	TxtModeBadge = AddLabel(WidgetTree, Canvas, TEXT("爬塔"), 20, ColSheet, FVector2D(48.0f, 30.0f), FVector2D(82.0f, 32.0f), 3, ETextJustify::Center);
+	UTextBlock* UnusedLabel = nullptr;
 
-	TxtTurnTier = AddLabel(WidgetTree, Canvas, TEXT("第 1 回合  |  商店 1 阶"), 24, ColInk, FVector2D(150.0f, 28.0f), FVector2D(340.0f, 38.0f), 3);
-	TxtLives = AddLabel(WidgetTree, Canvas, TEXT("道心 5 / 5"), 22, ColSeal, FVector2D(506.0f, 29.0f), FVector2D(180.0f, 36.0f), 3);
-	TxtVictories = AddLabel(WidgetTree, Canvas, TEXT("胜场 0 / 10"), 22, ColQinglu, FVector2D(700.0f, 29.0f), FVector2D(250.0f, 36.0f), 3);
-	TxtGold = AddLabel(WidgetTree, Canvas, TEXT("灵石 10  |  免费刷新 1"), 22, ColGoldText, FVector2D(964.0f, 29.0f), FVector2D(360.0f, 36.0f), 3);
-	TxtCountdown = AddLabel(WidgetTree, Canvas, TEXT("倒计时 60 秒"), 22, ColSeal, FVector2D(1338.0f, 29.0f), FVector2D(196.0f, 36.0f), 3, ETextJustify::Right);
+	//1. 顶部资源栏
+	const float TopPillY = TopRowY + (TopRowHeight - TopPillHeight) * 0.5f;
+	const float TopTextY = TopRowY + 28.0f;
+
+	ImgModeBadgeBg = AddBrushImage(WidgetTree, DesignCanvas, MakePillBrush(Green, TopPillHeight),
+		FVector2D(SafeMargin, TopPillY), FVector2D(124.0f, TopPillHeight), 2);
+	TxtModeBadge = AddLabel(WidgetTree, DesignCanvas, TEXT("爬塔"), FontSizeTitle, Card,
+		FVector2D(SafeMargin, TopPillY + 15.0f), FVector2D(124.0f, 34.0f), 3, ETextJustify::Center);
+
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(193.0f, TopRowY), FVector2D(420.0f, TopRowHeight), 1);
+	TxtTurnTier = AddLabel(WidgetTree, DesignCanvas, TEXT("第 1 回合  |  商店 1 阶"), FontSizeTitle, Ink,
+		FVector2D(217.0f, TopTextY), FVector2D(372.0f, 36.0f), 3);
+
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(629.0f, TopRowY), FVector2D(270.0f, TopRowHeight), 1);
+	TxtLives = AddLabel(WidgetTree, DesignCanvas, TEXT("道心 5 / 5"), FontSizeTitle, Vermilion,
+		FVector2D(653.0f, TopTextY), FVector2D(222.0f, 36.0f), 3);
+
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(915.0f, TopRowY), FVector2D(360.0f, TopRowHeight), 1);
+	TxtVictories = AddLabel(WidgetTree, DesignCanvas, TEXT("胜场 0 / 10"), FontSizeTitle, Green,
+		FVector2D(939.0f, TopTextY), FVector2D(312.0f, 36.0f), 3);
+
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(1291.0f, TopRowY), FVector2D(500.0f, TopRowHeight), 1);
+	TxtGold = AddLabel(WidgetTree, DesignCanvas, TEXT("灵石 10  |  免费刷新 1"), FontSizeTitle, GoldText,
+		FVector2D(1315.0f, TopTextY), FVector2D(452.0f, 36.0f), 3);
+
+	TxtCountdown = AddLabel(WidgetTree, DesignCanvas, TEXT("倒计时 60 秒"), FontSizeTitle, Green,
+		FVector2D(1807.0f, TopTextY), FVector2D(270.0f, 36.0f), 3, ETextJustify::Right);
 	TxtCountdown->SetVisibility(ESlateVisibility::Collapsed);
 
-	UTextBlock* DummyTxt = nullptr;
-	BtnAbandon = AddButtonWithText(WidgetTree, Canvas, TEXT("放弃本局"), 16, ColSheet, ColSealSoft, ColSeal,
-		FVector2D(1548.0f, 22.0f), FVector2D(148.0f, 48.0f), 4, DummyTxt, ColSeal, 1.5f);
-	BtnBackLobby = AddButtonWithText(WidgetTree, Canvas, TEXT("返回大厅"), 16, ColPaper2, ColQingluFill, ColInk,
-		FVector2D(1716.0f, 22.0f), FVector2D(156.0f, 48.0f), 4, DummyTxt, ColQinglu, 1.5f);
+	BtnAbandon = AddPillButton(WidgetTree, DesignCanvas, TEXT("放弃本局"), FontSizeBody, Card, VermilionLight, VermilionLight, Vermilion,
+		FVector2D(2093.0f, TopPillY), FVector2D(200.0f, TopPillHeight), 4, UnusedLabel, Vermilion, HairlineWidth);
+	BtnBackLobby = AddPillButton(WidgetTree, DesignCanvas, TEXT("返回大厅"), FontSizeBody, Card, GreenLight, GreenLight, Ink,
+		FVector2D(2309.0f, TopPillY), FVector2D(198.0f, TopPillHeight), 4, UnusedLabel, LineStrong, HairlineWidth);
 
-	//2. 左栏：我方道体与阵容（X=48, W=760, Y=114..1040）
-	const float LeftX = 48.0f;
-	const float LeftW = 760.0f;
+	//2. 左栏：我方道体与阵容
+	const float LeftX = 64.0f;
+	const float LeftW = 1013.0f;
+	const float MainY = 152.0f;
 
 	//2a. 道体基础面板
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(LeftX, 114.0f), FVector2D(LeftW, 138.0f), 1, 8.0f, ColQinglu, 2.0f);
-	TxtHeroTitle = AddLabel(WidgetTree, Canvas, TEXT("无名剑修  |  已服丹药 0 枚"), 22, ColInk, FVector2D(LeftX + 24.0f, 130.0f), FVector2D(LeftW - 48.0f, 34.0f), 3);
-	TxtHeroStats = AddLabel(WidgetTree, Canvas, TEXT("攻 2400  |  防 860  |  血 12000  |  速 320"), 17, ColQinglu,
-		FVector2D(LeftX + 24.0f, 174.0f), FVector2D(LeftW - 48.0f, 64.0f), 3, ETextJustify::Left, true);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, MainY), FVector2D(LeftW, 184.0f), 1);
+	AddLabel(WidgetTree, DesignCanvas, TEXT("我方道体"), FontSizeCaption, InkDim,
+		FVector2D(LeftX + 32.0f, MainY + 22.0f), FVector2D(300.0f, 24.0f), 3);
+	TxtHeroTitle = AddLabel(WidgetTree, DesignCanvas, TEXT("无名剑修  |  已服丹药 0 枚"), FontSizeTitle, Ink,
+		FVector2D(LeftX + 32.0f, MainY + 52.0f), FVector2D(LeftW - 64.0f, 36.0f), 3);
+	TxtHeroStats = AddLabel(WidgetTree, DesignCanvas, TEXT("攻 2400  |  防 860  |  血 12000  |  速 320"), FontSizeBody, Green,
+		FVector2D(LeftX + 32.0f, MainY + 98.0f), FVector2D(LeftW - 64.0f, 72.0f), 3, ETextJustify::Left, true);
 
 	//2b. 灵宠槽与主动招式槽并排
-	const float TrioY = 268.0f;
-	const float HalfW = 372.0f;
-	const float TrioH = 196.0f;
+	const float TrioY = 352.0f;
+	const float HalfW = 498.0f;
+	const float TrioH = 261.0f;
+	const float TrickX = LeftX + HalfW + 17.0f;
 
 	//灵宠卡
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(LeftX, TrioY), FVector2D(HalfW, TrioH), 1, 8.0f, ColRule, 1.5f);
-	AddLabel(WidgetTree, Canvas, TEXT("伴生灵宠（1槽）"), 14, ColQinglu, FVector2D(LeftX + 18.0f, TrioY + 12.0f), FVector2D(200.0f, 24.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, TrioY), FVector2D(HalfW, TrioH), 1);
+	AddLabel(WidgetTree, DesignCanvas, TEXT("伴生灵宠（1槽）"), FontSizeCaption, InkDim,
+		FVector2D(LeftX + 24.0f, TrioY + 20.0f), FVector2D(300.0f, 24.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(LeftX + 24.0f, TrioY + 56.0f), FVector2D(88.0f, 88.0f), 2);
 	ImgPetIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	ImgPetIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	Place(Canvas, ImgPetIcon, FVector2D(LeftX + 18.0f, TrioY + 46.0f), FVector2D(64.0f, 64.0f), 3);
-	TxtPetName = AddLabel(WidgetTree, Canvas, TEXT("空槽位"), 19, ColInk, FVector2D(LeftX + 94.0f, TrioY + 46.0f), FVector2D(260.0f, 32.0f), 3);
-	TxtPetDesc = AddLabel(WidgetTree, Canvas, TEXT("在右侧商店购买灵宠上阵"), 13, ColInkMid, FVector2D(LeftX + 94.0f, TrioY + 82.0f), FVector2D(260.0f, 60.0f), 3, ETextJustify::Left, true);
-	BtnSellPet = AddButtonWithText(WidgetTree, Canvas, TEXT("卖出 (+1金)"), 14, ColPaper2, ColSealSoft, ColSeal,
-		FVector2D(LeftX + 18.0f, TrioY + 146.0f), FVector2D(HalfW - 36.0f, 38.0f), 4, TxtSellPet, ColSeal, 1.0f);
+	Place(DesignCanvas, ImgPetIcon, FVector2D(LeftX + 30.0f, TrioY + 62.0f), FVector2D(76.0f, 76.0f), 3);
+	TxtPetName = AddLabel(WidgetTree, DesignCanvas, TEXT("空槽位"), FontSizeTitle, Ink,
+		FVector2D(LeftX + 128.0f, TrioY + 56.0f), FVector2D(HalfW - 152.0f, 36.0f), 3);
+	TxtPetDesc = AddLabel(WidgetTree, DesignCanvas, TEXT("在右侧商店购买灵宠上阵"), FontSizeCaption, InkMid,
+		FVector2D(LeftX + 128.0f, TrioY + 98.0f), FVector2D(HalfW - 152.0f, 72.0f), 3, ETextJustify::Left, true);
+	BtnSellPet = AddPillButton(WidgetTree, DesignCanvas, TEXT("卖出 (+1金)"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
+		FVector2D(LeftX + 24.0f, TrioY + 190.0f), FVector2D(HalfW - 48.0f, 48.0f), 4, TxtSellPet, LineStrong, HairlineWidth);
 
 	//主动招式卡
-	const float TrickX = LeftX + HalfW + 16.0f;
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(TrickX, TrioY), FVector2D(HalfW, TrioH), 1, 8.0f, ColRule, 1.5f);
-	AddLabel(WidgetTree, Canvas, TEXT("主动绝招（1槽）"), 14, ColQinglu, FVector2D(TrickX + 18.0f, TrioY + 12.0f), FVector2D(200.0f, 24.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(TrickX, TrioY), FVector2D(HalfW, TrioH), 1);
+	AddLabel(WidgetTree, DesignCanvas, TEXT("主动绝招（1槽）"), FontSizeCaption, InkDim,
+		FVector2D(TrickX + 24.0f, TrioY + 20.0f), FVector2D(300.0f, 24.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(TrickX + 24.0f, TrioY + 56.0f), FVector2D(88.0f, 88.0f), 2);
 	ImgTrickIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	ImgTrickIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	Place(Canvas, ImgTrickIcon, FVector2D(TrickX + 18.0f, TrioY + 46.0f), FVector2D(64.0f, 64.0f), 3);
-	TxtTrickName = AddLabel(WidgetTree, Canvas, TEXT("空槽位"), 19, ColInk, FVector2D(TrickX + 94.0f, TrioY + 46.0f), FVector2D(260.0f, 32.0f), 3);
-	TxtTrickDesc = AddLabel(WidgetTree, Canvas, TEXT("在右侧商店购买主动招式"), 13, ColInkMid, FVector2D(TrickX + 94.0f, TrioY + 82.0f), FVector2D(260.0f, 60.0f), 3, ETextJustify::Left, true);
-	BtnSellTrick = AddButtonWithText(WidgetTree, Canvas, TEXT("卖出 (+1金)"), 14, ColPaper2, ColSealSoft, ColSeal,
-		FVector2D(TrickX + 18.0f, TrioY + 146.0f), FVector2D(HalfW - 36.0f, 38.0f), 4, TxtSellTrick, ColSeal, 1.0f);
+	Place(DesignCanvas, ImgTrickIcon, FVector2D(TrickX + 30.0f, TrioY + 62.0f), FVector2D(76.0f, 76.0f), 3);
+	TxtTrickName = AddLabel(WidgetTree, DesignCanvas, TEXT("空槽位"), FontSizeTitle, Ink,
+		FVector2D(TrickX + 128.0f, TrioY + 56.0f), FVector2D(HalfW - 152.0f, 36.0f), 3);
+	TxtTrickDesc = AddLabel(WidgetTree, DesignCanvas, TEXT("在右侧商店购买主动招式"), FontSizeCaption, InkMid,
+		FVector2D(TrickX + 128.0f, TrioY + 98.0f), FVector2D(HalfW - 152.0f, 72.0f), 3, ETextJustify::Left, true);
+	BtnSellTrick = AddPillButton(WidgetTree, DesignCanvas, TEXT("卖出 (+1金)"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
+		FVector2D(TrickX + 24.0f, TrioY + 190.0f), FVector2D(HalfW - 48.0f, 48.0f), 4, TxtSellTrick, LineStrong, HairlineWidth);
 
-	//2c. 秘术6槽位区（Y=480..1036）
-	const float OccPanelY = 480.0f;
-	const float OccPanelH = 556.0f;
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(LeftX, OccPanelY), FVector2D(LeftW, OccPanelH), 1, 8.0f, ColRule, 1.5f);
-	TxtOccHeader = AddLabel(WidgetTree, Canvas, TEXT("已携被动秘术（0 / 6）  ·  满6槽需卖出腾位"), 17, ColInk,
-		FVector2D(LeftX + 20.0f, OccPanelY + 16.0f), FVector2D(LeftW - 40.0f, 30.0f), 3);
+	//2c. 秘术6槽位区
+	const float OccPanelY = 629.0f;
+	const float OccPanelH = 758.0f;
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, OccPanelY), FVector2D(LeftW, OccPanelH), 1);
+	TxtOccHeader = AddLabel(WidgetTree, DesignCanvas, TEXT("已携被动秘术（0 / 6）  ·  满6槽需卖出腾位"), FontSizeTitle, Ink,
+		FVector2D(LeftX + 20.0f, OccPanelY + 24.0f), FVector2D(LeftW - 40.0f, 36.0f), 3);
 
-	const float OccCellW = 352.0f;
-	const float OccCellH = 152.0f;
+	const float OccCellW = 478.0f;
+	const float OccCellH = 208.0f;
 	for (int32 Index = 0; Index < 6; ++Index)
 	{
 		const int32 Row = Index / 2;
-		const int32 Col = Index % 2;
-		const float CellX = LeftX + 20.0f + Col * (OccCellW + 16.0f);
-		const float CellY = OccPanelY + 58.0f + Row * (OccCellH + 14.0f);
+		const int32 Column = Index % 2;
+		const float CellX = LeftX + 20.0f + Column * (OccCellW + 17.0f);
+		const float CellY = OccPanelY + 77.0f + Row * (OccCellH + 18.0f);
 
 		FOccSlotWidgets& Cell = OccSlots[Index];
-		Cell.Bg = AddPanelBg(WidgetTree, Canvas, ColPaper2, FVector2D(CellX, CellY), FVector2D(OccCellW, OccCellH), 2, 6.0f, ColRule, 1.0f);
+		Cell.Bg = AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(CellX, CellY), FVector2D(OccCellW, OccCellH), 2);
+		AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(CellX + 16.0f, CellY + 16.0f), FVector2D(68.0f, 68.0f), 2);
 		Cell.Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 		Cell.Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		Place(Canvas, Cell.Icon, FVector2D(CellX + 12.0f, CellY + 14.0f), FVector2D(46.0f, 46.0f), 3);
-		Cell.Name = AddLabel(WidgetTree, Canvas, TEXT("空秘术槽"), 16, ColInkDim, FVector2D(CellX + 68.0f, CellY + 14.0f), FVector2D(272.0f, 26.0f), 3);
-		Cell.Desc = AddLabel(WidgetTree, Canvas, TEXT(""), 12, ColInkMid, FVector2D(CellX + 68.0f, CellY + 44.0f), FVector2D(272.0f, 54.0f), 3, ETextJustify::Left, true);
-		Cell.BtnSell = AddButtonWithText(WidgetTree, Canvas, TEXT("卖出 (+1金)"), 13, ColSheet, ColSealSoft, ColSeal,
-			FVector2D(CellX + 12.0f, CellY + 106.0f), FVector2D(OccCellW - 24.0f, 34.0f), 4, Cell.TxtSell, ColSeal, 1.0f);
+		Place(DesignCanvas, Cell.Icon, FVector2D(CellX + 22.0f, CellY + 22.0f), FVector2D(56.0f, 56.0f), 3);
+		Cell.Name = AddLabel(WidgetTree, DesignCanvas, TEXT("空秘术槽"), FontSizeBody, InkDim,
+			FVector2D(CellX + 100.0f, CellY + 20.0f), FVector2D(OccCellW - 116.0f, 30.0f), 3);
+		Cell.Desc = AddLabel(WidgetTree, DesignCanvas, TEXT(""), FontSizeCaption, InkMid,
+			FVector2D(CellX + 100.0f, CellY + 54.0f), FVector2D(OccCellW - 116.0f, 88.0f), 3, ETextJustify::Left, true);
+		Cell.BtnSell = AddPillButton(WidgetTree, DesignCanvas, TEXT("卖出 (+1金)"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
+			FVector2D(CellX + 16.0f, CellY + 152.0f), FVector2D(OccCellW - 32.0f, 40.0f), 4, Cell.TxtSell, LineStrong, HairlineWidth);
 	}
 
-	//3. 右栏：本回合对手预览 + 五格玄宝商店 + 底部操作栏（X=836, W=1036）
-	const float RightX = 836.0f;
-	const float RightW = 1036.0f;
+	//3. 右栏：本回合对手预览 + 五格玄宝商店 + 底部操作栏
+	const float RightX = 1115.0f;
+	const float RightW = 1381.0f;
 
 	//3a. 本回合对手预览
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(RightX, 114.0f), FVector2D(RightW, 138.0f), 1, 8.0f, ColSeal, 2.0f);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(RightX, MainY), FVector2D(RightW, 184.0f), 1);
+	AddLabel(WidgetTree, DesignCanvas, TEXT("本回合对手"), FontSizeCaption, InkDim,
+		FVector2D(RightX + 26.0f, MainY + 22.0f), FVector2D(300.0f, 24.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(RightX + 26.0f, MainY + 50.0f), FVector2D(112.0f, 112.0f), 2);
 	ImgOppIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	ImgOppIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	Place(Canvas, ImgOppIcon, FVector2D(RightX + 24.0f, 136.0f), FVector2D(92.0f, 92.0f), 3);
-	TxtOppTitle = AddLabel(WidgetTree, Canvas, TEXT("本回合强敌：加载中..."), 22, ColSeal, FVector2D(RightX + 136.0f, 130.0f), FVector2D(876.0f, 34.0f), 3);
-	TxtOppStats = AddLabel(WidgetTree, Canvas, TEXT(""), 16, ColInkMid, FVector2D(RightX + 136.0f, 174.0f), FVector2D(876.0f, 64.0f), 3, ETextJustify::Left, true);
+	Place(DesignCanvas, ImgOppIcon, FVector2D(RightX + 34.0f, MainY + 58.0f), FVector2D(96.0f, 96.0f), 3);
+	TxtOppTitle = AddLabel(WidgetTree, DesignCanvas, TEXT("本回合强敌：加载中..."), FontSizeTitle, Ink,
+		FVector2D(RightX + 154.0f, MainY + 54.0f), FVector2D(RightW - 180.0f, 36.0f), 3);
+	TxtOppStats = AddLabel(WidgetTree, DesignCanvas, TEXT(""), FontSizeBody, InkMid,
+		FVector2D(RightX + 154.0f, MainY + 98.0f), FVector2D(RightW - 180.0f, 72.0f), 3, ETextJustify::Left, true);
 
-	//3b. 五格玄宝商店货架（Y=268..838）
-	const float ShopY = 268.0f;
-	const float ShopH = 574.0f;
-	AddPanelBg(WidgetTree, Canvas, ColSheet, FVector2D(RightX, ShopY), FVector2D(RightW, ShopH), 1, 8.0f, ColRule, 1.5f);
-	TxtShopHeader = AddLabel(WidgetTree, Canvas, TEXT("玄宝商店 · 1阶货架  （买同名自动升星 Lv1→Lv2→Lv3，异名替换返还旧星级金币）"),
-		17, ColInk, FVector2D(RightX + 20.0f, ShopY + 18.0f), FVector2D(RightW - 40.0f, 30.0f), 3);
+	//3b. 五格玄宝商店货架
+	const float ShopY = 352.0f;
+	const float ShopH = 779.0f;
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(RightX, ShopY), FVector2D(RightW, ShopH), 1);
+	TxtShopHeader = AddLabel(WidgetTree, DesignCanvas, TEXT("玄宝商店 · 1阶货架  （买同名自动升星 Lv1→Lv2→Lv3，异名替换返还旧星级金币）"),
+		FontSizeTitle, Ink, FVector2D(RightX + 26.0f, ShopY + 24.0f), FVector2D(RightW - 52.0f, 36.0f), 3);
 
-	const float SlotW = 190.0f;
-	const float SlotH = 492.0f;
-	const float SlotGap = 11.0f;
+	const float SlotW = 253.0f;
+	const float SlotH = 672.0f;
+	const float SlotGap = 16.0f;
 	for (int32 Index = 0; Index < 5; ++Index)
 	{
-		const float SlotX = RightX + 20.0f + Index * (SlotW + SlotGap);
-		const float SlotY = ShopY + 62.0f;
+		const float SlotX = RightX + 26.0f + Index * (SlotW + SlotGap);
+		const float SlotY = ShopY + 83.0f;
 
-		UCanvasPanel* CardPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-		Place(Canvas, CardPanel, FVector2D(SlotX, SlotY), FVector2D(SlotW, SlotH), 2);
+		UCanvasPanel* SlotCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+		Place(DesignCanvas, SlotCanvas, FVector2D(SlotX, SlotY), FVector2D(SlotW, SlotH), 2);
 
 		FShopSlotWidgets& SlotCard = ShopSlots[Index];
-		SlotCard.Root = CardPanel;
-		SlotCard.Bg = AddPanelBg(WidgetTree, CardPanel, ColPaper, FVector2D(0.0f, 0.0f), FVector2D(SlotW, SlotH), 0, 8.0f, ColRule, 1.5f);
-		SlotCard.KindTier = AddLabel(WidgetTree, CardPanel, TEXT("秘术 · 1阶"), 13, ColQinglu, FVector2D(10.0f, 12.0f), FVector2D(SlotW - 20.0f, 24.0f), 2, ETextJustify::Center);
+		SlotCard.Root = SlotCanvas;
+		SlotCard.Bg = AddBrushImage(WidgetTree, SlotCanvas, MakeRoundedBrush(Card, CardRadius, Line, HairlineWidth),
+			FVector2D(0.0f, 0.0f), FVector2D(SlotW, SlotH), 0);
+		SlotCard.KindBar = AddBrushImage(WidgetTree, SlotCanvas, MakePillBrush(Line, KindBarHeight),
+			FVector2D(CardRadius, 0.0f), FVector2D(SlotW - CardRadius * 2.0f, KindBarHeight), 1);
+		AddBrushImage(WidgetTree, SlotCanvas, MakePillBrush(CardSub, 34.0f, Line, HairlineWidth),
+			FVector2D(24.0f, 20.0f), FVector2D(SlotW - 48.0f, 34.0f), 1);
+		SlotCard.KindTier = AddLabel(WidgetTree, SlotCanvas, TEXT("秘术 · 1阶"), FontSizeCaption, InkMid,
+			FVector2D(24.0f, 24.0f), FVector2D(SlotW - 48.0f, 26.0f), 2, ETextJustify::Center);
 
+		AddBrushImage(WidgetTree, SlotCanvas, MakeSubCardBrush(), FVector2D(74.0f, 64.0f), FVector2D(104.0f, 104.0f), 1);
 		SlotCard.Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 		SlotCard.Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		Place(CardPanel, SlotCard.Icon, FVector2D((SlotW - 76.0f) * 0.5f, 44.0f), FVector2D(76.0f, 76.0f), 2);
+		Place(SlotCanvas, SlotCard.Icon, FVector2D(82.0f, 72.0f), FVector2D(88.0f, 88.0f), 2);
 
-		SlotCard.Name = AddLabel(WidgetTree, CardPanel, TEXT("商品"), 17, ColInk, FVector2D(10.0f, 130.0f), FVector2D(SlotW - 20.0f, 28.0f), 2, ETextJustify::Center);
-		SlotCard.UpgradeBadge = AddLabel(WidgetTree, CardPanel, TEXT(""), 13, ColGoldText, FVector2D(10.0f, 160.0f), FVector2D(SlotW - 20.0f, 24.0f), 2, ETextJustify::Center);
-		SlotCard.Desc = AddLabel(WidgetTree, CardPanel, TEXT(""), 13, ColInkMid, FVector2D(12.0f, 190.0f), FVector2D(SlotW - 24.0f, 174.0f), 2, ETextJustify::Left, true);
+		SlotCard.Name = AddLabel(WidgetTree, SlotCanvas, TEXT("商品"), FontSizeTitle, Ink,
+			FVector2D(16.0f, 184.0f), FVector2D(SlotW - 32.0f, 36.0f), 2, ETextJustify::Center);
+		SlotCard.UpgradeBadgeBg = AddBrushImage(WidgetTree, SlotCanvas, MakePillBrush(GoldLight, 32.0f, Gold, HairlineWidth),
+			FVector2D(36.0f, 226.0f), FVector2D(SlotW - 72.0f, 32.0f), 1);
+		SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::Collapsed);
+		SlotCard.UpgradeBadge = AddLabel(WidgetTree, SlotCanvas, TEXT(""), FontSizeCaption, GoldText,
+			FVector2D(16.0f, 230.0f), FVector2D(SlotW - 32.0f, 26.0f), 2, ETextJustify::Center);
+		SlotCard.Desc = AddLabel(WidgetTree, SlotCanvas, TEXT(""), FontSizeCaption, InkMid,
+			FVector2D(20.0f, 272.0f), FVector2D(SlotW - 40.0f, 250.0f), 2, ETextJustify::Left, true);
 
-		SlotCard.BtnBuy = AddButtonWithText(WidgetTree, CardPanel, TEXT("购买 (3金)"), 15, ColQinglu, ColQingluHover, ColSheet,
-			FVector2D(14.0f, 382.0f), FVector2D(SlotW - 28.0f, 44.0f), 4, SlotCard.TxtBuy);
-		SlotCard.BtnFreeze = AddButtonWithText(WidgetTree, CardPanel, TEXT("冻结"), 14, ColSheet, ColFrozenBg, ColInkMid,
-			FVector2D(14.0f, 434.0f), FVector2D(SlotW - 28.0f, 40.0f), 4, SlotCard.TxtFreeze, ColRule, 1.0f);
-		SlotCard.SoldBadge = AddLabel(WidgetTree, CardPanel, TEXT("已售罄"), 22, ColInkDim, FVector2D(10.0f, 224.0f), FVector2D(SlotW - 20.0f, 40.0f), 5, ETextJustify::Center);
+		SlotCard.BtnBuy = AddPillButton(WidgetTree, SlotCanvas, TEXT("购买 (3金)"), FontSizeBody, Green, GreenHover, GreenPress, Card,
+			FVector2D(20.0f, 536.0f), FVector2D(SlotW - 40.0f, 56.0f), 4, SlotCard.TxtBuy);
+		SlotCard.BtnFreeze = AddPillButton(WidgetTree, SlotCanvas, TEXT("冻结"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
+			FVector2D(20.0f, 604.0f), FVector2D(SlotW - 40.0f, 44.0f), 4, SlotCard.TxtFreeze, LineStrong, HairlineWidth);
+		SlotCard.SoldBadge = AddLabel(WidgetTree, SlotCanvas, TEXT("已售罄"), FontSizeTitle, InkDim,
+			FVector2D(16.0f, 300.0f), FVector2D(SlotW - 32.0f, 40.0f), 5, ETextJustify::Center);
 		SlotCard.SoldBadge->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
-	//3c. 底部命令栏（Y=860..1036）
-	AddPanelBg(WidgetTree, Canvas, ColPaper2, FVector2D(RightX, 860.0f), FVector2D(RightW, 176.0f), 1, 8.0f, ColRule, 1.5f);
-	TxtToast = AddLabel(WidgetTree, Canvas, TEXT("备战阶段：挑选灵宠、招式、秘术与丹药，搭配完成后点击「锁定阵容 · 开战」"),
-		16, ColInkMid, FVector2D(RightX + 24.0f, 880.0f), FVector2D(RightW - 48.0f, 34.0f), 3);
+	//3c. 底部命令栏
+	const float CommandY = 1147.0f;
+	const float CommandH = 240.0f;
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(RightX, CommandY), FVector2D(RightW, CommandH), 1);
+	TxtToast = AddLabel(WidgetTree, DesignCanvas, TEXT("备战阶段：挑选灵宠、招式、秘术与丹药，搭配完成后点击「锁定阵容 · 开战」"),
+		FontSizeBody, InkMid, FVector2D(RightX + 32.0f, CommandY + 32.0f), FVector2D(RightW - 64.0f, 48.0f), 3);
 
-	BtnRoll = AddButtonWithText(WidgetTree, Canvas, TEXT("刷新商店 (免费)"), 20, ColGoldFill, ColPaper, ColGoldText,
-		FVector2D(RightX + 24.0f, 936.0f), FVector2D(360.0f, 74.0f), 4, TxtRollBtn, ColGoldBorder, 2.0f);
-	BtnEndTurn = AddButtonWithText(WidgetTree, Canvas, TEXT("锁定阵容 · 开战"), 24, ColSeal, ColSealHover, ColSheet,
-		FVector2D(RightX + RightW - 424.0f, 936.0f), FVector2D(400.0f, 74.0f), 4, DummyTxt);
+	BtnRoll = AddPillButton(WidgetTree, DesignCanvas, TEXT("刷新商店 (免费)"), FontSizeTitle, Green, GreenHover, GreenPress, Card,
+		FVector2D(RightX + 32.0f, CommandY + 120.0f), FVector2D(480.0f, 96.0f), 4, TxtRollBtn);
+	BtnEndTurn = AddPillButton(WidgetTree, DesignCanvas, TEXT("锁定阵容 · 开战"), FontSizeHero, Vermilion, VermilionHover, Vermilion, Card,
+		FVector2D(RightX + RightW - 565.0f, CommandY + 120.0f), FVector2D(533.0f, 96.0f), 4, UnusedLabel);
 
 	//3d. 双人模式等待对手同步遮罩（仅WaitingOpponent显示）
 	UCanvasPanel* WaitOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, WaitOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 45);
+	Place(DesignCanvas, WaitOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 45);
 	PanelWaitingOverlay = WaitOverlay;
-	AddPanelBg(WidgetTree, WaitOverlay, ColScrim, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+	AddBrushImage(WidgetTree, WaitOverlay, MakeRoundedBrush(Scrim), FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
 
-	const float WaitX = (DesignWidth - 760.0f) * 0.5f;
-	const float WaitY = (DesignHeight - 360.0f) * 0.5f;
-	AddPanelBg(WidgetTree, WaitOverlay, ColSheet, FVector2D(WaitX, WaitY), FVector2D(760.0f, 360.0f), 2, 12.0f, ColQinglu, 3.0f);
-	AddPanelBg(WidgetTree, WaitOverlay, ColQinglu, FVector2D(WaitX + 310.0f, WaitY + 32.0f), FVector2D(140.0f, 44.0f), 3, 6.0f);
-	AddLabel(WidgetTree, WaitOverlay, TEXT("等待同步"), 20, ColSheet, FVector2D(WaitX + 310.0f, WaitY + 40.0f), FVector2D(140.0f, 30.0f), 4, ETextJustify::Center);
-	TxtWaitingTitle = AddLabel(WidgetTree, WaitOverlay, TEXT("已锁定阵容，等待对手确认..."), 28, ColInk,
-		FVector2D(WaitX + 40.0f, WaitY + 102.0f), FVector2D(680.0f, 42.0f), 3, ETextJustify::Center);
-	TxtWaitingDetail = AddLabel(WidgetTree, WaitOverlay, TEXT("双方锁阵或倒计时结束后自动同步播放战报"), 18, ColInkMid,
-		FVector2D(WaitX + 40.0f, WaitY + 162.0f), FVector2D(680.0f, 76.0f), 3, ETextJustify::Center, true);
-	BtnWaitingRefresh = AddButtonWithText(WidgetTree, WaitOverlay, TEXT("刷新同步"), 18, ColQinglu, ColQingluHover, ColSheet,
-		FVector2D(WaitX + 140.0f, WaitY + 262.0f), FVector2D(210.0f, 56.0f), 4, DummyTxt);
-	BtnWaitingAbandon = AddButtonWithText(WidgetTree, WaitOverlay, TEXT("认输退出"), 18, ColSheet, ColSealSoft, ColSeal,
-		FVector2D(WaitX + 410.0f, WaitY + 262.0f), FVector2D(210.0f, 56.0f), 4, DummyTxt, ColSeal, 1.5f);
+	const float WaitW = 1013.0f;
+	const float WaitH = 480.0f;
+	const float WaitX = (DesignWidth - WaitW) * 0.5f;
+	const float WaitY = (DesignHeight - WaitH) * 0.5f;
+	AddBrushImage(WidgetTree, WaitOverlay, MakeCardBrush(), FVector2D(WaitX, WaitY), FVector2D(WaitW, WaitH), 2);
+	AddBrushImage(WidgetTree, WaitOverlay, MakePillBrush(Green, 58.0f), FVector2D(WaitX + 413.0f, WaitY + 43.0f), FVector2D(187.0f, 58.0f), 3);
+	AddLabel(WidgetTree, WaitOverlay, TEXT("等待同步"), FontSizeTitle, Card,
+		FVector2D(WaitX + 413.0f, WaitY + 55.0f), FVector2D(187.0f, 36.0f), 4, ETextJustify::Center);
+	TxtWaitingTitle = AddLabel(WidgetTree, WaitOverlay, TEXT("已锁定阵容，等待对手确认..."), FontSizeHero, Ink,
+		FVector2D(WaitX + 53.0f, WaitY + 136.0f), FVector2D(WaitW - 106.0f, 48.0f), 3, ETextJustify::Center);
+	TxtWaitingDetail = AddLabel(WidgetTree, WaitOverlay, TEXT("双方锁阵或倒计时结束后自动同步播放战报"), FontSizeBody, InkMid,
+		FVector2D(WaitX + 53.0f, WaitY + 216.0f), FVector2D(WaitW - 106.0f, 101.0f), 3, ETextJustify::Center, true);
+	BtnWaitingRefresh = AddPillButton(WidgetTree, WaitOverlay, TEXT("刷新同步"), FontSizeTitle, Green, GreenHover, GreenPress, Card,
+		FVector2D(WaitX + 187.0f, WaitY + 349.0f), FVector2D(280.0f, 75.0f), 4, UnusedLabel);
+	BtnWaitingAbandon = AddPillButton(WidgetTree, WaitOverlay, TEXT("认输退出"), FontSizeTitle, Card, VermilionLight, VermilionLight, Vermilion,
+		FVector2D(WaitX + 547.0f, WaitY + 349.0f), FVector2D(280.0f, 75.0f), 4, UnusedLabel, Vermilion, HairlineWidth);
 	WaitOverlay->SetVisibility(ESlateVisibility::Collapsed);
 
 	//4. 终局结算遮罩（仅Finished/Abandoned显示）
 	UCanvasPanel* SettleOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, SettleOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 50);
+	Place(DesignCanvas, SettleOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 50);
 	PanelSettlement = SettleOverlay;
-	AddPanelBg(WidgetTree, SettleOverlay, ColScrim, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+	AddBrushImage(WidgetTree, SettleOverlay, MakeRoundedBrush(Scrim), FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
 
-	const float ModalX = (DesignWidth - 780.0f) * 0.5f;
-	const float ModalY = (DesignHeight - 460.0f) * 0.5f;
-	AddPanelBg(WidgetTree, SettleOverlay, ColSheet, FVector2D(ModalX, ModalY), FVector2D(780.0f, 460.0f), 2, 12.0f, ColGoldBorder, 3.0f);
-	AddPanelBg(WidgetTree, SettleOverlay, ColSeal, FVector2D(ModalX + 320.0f, ModalY + 40.0f), FVector2D(140.0f, 52.0f), 3, 6.0f);
-	TxtSettleBadge = AddLabel(WidgetTree, SettleOverlay, TEXT("十胜通关"), 22, ColSheet, FVector2D(ModalX + 320.0f, ModalY + 50.0f), FVector2D(140.0f, 34.0f), 4, ETextJustify::Center);
-	TxtSettleTitle = AddLabel(WidgetTree, SettleOverlay, TEXT("本局单机爬塔已结算"), 34, ColInk, FVector2D(ModalX + 40.0f, ModalY + 124.0f), FVector2D(700.0f, 50.0f), 3, ETextJustify::Center);
-	TxtSettleDetail = AddLabel(WidgetTree, SettleOverlay, TEXT(""), 20, ColInkMid, FVector2D(ModalX + 40.0f, ModalY + 198.0f), FVector2D(700.0f, 96.0f), 3, ETextJustify::Center, true);
-	BtnPlayAgain = AddButtonWithText(WidgetTree, SettleOverlay, TEXT("再来一局"), 20, ColSeal, ColSealHover, ColSheet,
-		FVector2D(ModalX + 120.0f, ModalY + 340.0f), FVector2D(240.0f, 68.0f), 4, DummyTxt);
-	BtnSettleBackLobby = AddButtonWithText(WidgetTree, SettleOverlay, TEXT("返回大厅"), 20, ColQinglu, ColQingluHover, ColSheet,
-		FVector2D(ModalX + 420.0f, ModalY + 340.0f), FVector2D(240.0f, 68.0f), 4, DummyTxt);
+	const float ModalW = 1040.0f;
+	const float ModalH = 613.0f;
+	const float ModalX = (DesignWidth - ModalW) * 0.5f;
+	const float ModalY = (DesignHeight - ModalH) * 0.5f;
+	AddBrushImage(WidgetTree, SettleOverlay, MakeCardBrush(), FVector2D(ModalX, ModalY), FVector2D(ModalW, ModalH), 2);
+	ImgSettleBadgeBg = AddBrushImage(WidgetTree, SettleOverlay, MakePillBrush(Green, SettleBadgeHeight),
+		FVector2D(ModalX + (ModalW - 187.0f) * 0.5f, ModalY + 53.0f), FVector2D(187.0f, SettleBadgeHeight), 3);
+	TxtSettleBadge = AddLabel(WidgetTree, SettleOverlay, TEXT("十胜通关"), FontSizeTitle, Card,
+		FVector2D(ModalX + (ModalW - 187.0f) * 0.5f, ModalY + 70.0f), FVector2D(187.0f, 36.0f), 4, ETextJustify::Center);
+	TxtSettleTitle = AddLabel(WidgetTree, SettleOverlay, TEXT("本局单机爬塔已结算"), FontSizeDisplay, Ink,
+		FVector2D(ModalX + 53.0f, ModalY + 165.0f), FVector2D(ModalW - 106.0f, 64.0f), 3, ETextJustify::Center);
+	TxtSettleDetail = AddLabel(WidgetTree, SettleOverlay, TEXT(""), FontSizeBody, InkMid,
+		FVector2D(ModalX + 53.0f, ModalY + 264.0f), FVector2D(ModalW - 106.0f, 128.0f), 3, ETextJustify::Center, true);
+	BtnPlayAgain = AddPillButton(WidgetTree, SettleOverlay, TEXT("再来一局"), FontSizeTitle, Green, GreenHover, GreenPress, Card,
+		FVector2D(ModalX + 160.0f, ModalY + 453.0f), FVector2D(320.0f, 91.0f), 4, UnusedLabel);
+	BtnSettleBackLobby = AddPillButton(WidgetTree, SettleOverlay, TEXT("返回大厅"), FontSizeTitle, Card, GreenLight, GreenLight, Ink,
+		FVector2D(ModalX + 560.0f, ModalY + 453.0f), FVector2D(320.0f, 91.0f), 4, UnusedLabel, LineStrong, HairlineWidth);
 	SettleOverlay->SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -552,8 +575,8 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	const bool bIsRandomMatch = (Match.Mode == TEXT("match"));
 	if (ImgModeBadgeBg)
 	{
-		const FLinearColor BadgeCol = bIsDuoMatch ? ColGoldBorder : (bIsRandomMatch ? ColQinglu : ColSeal);
-		ImgModeBadgeBg->SetBrush(MakeBoxBrush(BadgeCol, 6.0f));
+		const FLinearColor BadgeCol = bIsDuoMatch ? Ink : Green;
+		ImgModeBadgeBg->SetBrush(MakePillBrush(BadgeCol, TopPillHeight));
 	}
 	if (TxtModeBadge)
 	{
@@ -653,13 +676,13 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 		{
 			const FCleanSoftTissueOwnedItem& Occ = Build.Occultisms[Index];
 			CachedOccTags.Add(Occ.ItemTag);
-			if (Cell.Bg) Cell.Bg->SetBrush(MakeBoxBrush(ColSheet, 6.0f, ColQinglu, 1.5f));
+			if (Cell.Bg) Cell.Bg->SetBrush(MakeRoundedBrush(Card, SubRadius, Green, EmphasisWidth));
 			ApplyItemIcon(Cell.Icon, Occ.IconPath, TEXT("ui_ico_codex"));
 			if (Cell.Icon) Cell.Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			if (Cell.Name)
 			{
 				Cell.Name->SetText(FText::FromString(FString::Printf(TEXT("%s %s"), *Occ.DisplayName, *FormatStars(Occ.Star))));
-				Cell.Name->SetColorAndOpacity(FSlateColor(ColInk));
+				Cell.Name->SetColorAndOpacity(FSlateColor(Ink));
 			}
 			if (Cell.Desc) Cell.Desc->SetText(FText::FromString(Occ.Description));
 			if (Cell.TxtSell) Cell.TxtSell->SetText(FText::FromString(FString::Printf(TEXT("卖出 (+%d金)"), Occ.SellPrice)));
@@ -668,12 +691,12 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 		else
 		{
 			CachedOccTags.Add(FString());
-			if (Cell.Bg) Cell.Bg->SetBrush(MakeBoxBrush(ColPaper2, 6.0f, ColRule, 1.0f));
+			if (Cell.Bg) Cell.Bg->SetBrush(MakeSubCardBrush());
 			if (Cell.Icon) Cell.Icon->SetVisibility(ESlateVisibility::Hidden);
 			if (Cell.Name)
 			{
 				Cell.Name->SetText(FText::FromString(FString::Printf(TEXT("空秘术槽 %d"), Index + 1)));
-				Cell.Name->SetColorAndOpacity(FSlateColor(ColInkDim));
+				Cell.Name->SetColorAndOpacity(FSlateColor(InkDim));
 			}
 			if (Cell.Desc) Cell.Desc->SetText(FText::FromString(TEXT("从右侧商店购入被动秘术")));
 			if (Cell.BtnSell) Cell.BtnSell->SetVisibility(ESlateVisibility::Collapsed);
@@ -743,96 +766,98 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	}
 	for (int32 Index = 0; Index < 5; ++Index)
 	{
-		FShopSlotWidgets& Card = ShopSlots[Index];
+		FShopSlotWidgets& SlotCard = ShopSlots[Index];
 		if (Index >= Build.ShopSlots.Num())
 		{
-			if (Card.Root) Card.Root->SetVisibility(ESlateVisibility::Collapsed);
+			if (SlotCard.Root) SlotCard.Root->SetVisibility(ESlateVisibility::Collapsed);
 			continue;
 		}
-		if (Card.Root) Card.Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		if (SlotCard.Root) SlotCard.Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
 		const FCleanSoftTissueShopSlot& ShopItem = Build.ShopSlots[Index];
 		const bool bCanAfford = Build.Gold >= ShopItem.Price;
 		const bool bAtMaxStar = ShopItem.CurrentStar >= 3;
 
-		FLinearColor BgFill = ColPaper;
-		FLinearColor BorderCol = ColRule;
+		FSlateBrush SlotBrush = MakeRoundedBrush(Card, CardRadius, Line, HairlineWidth);
 		if (ShopItem.bSold)
 		{
-			BgFill = ColPaper2;
-			BorderCol = ColRule;
+			SlotBrush = MakeRoundedBrush(CardSub, CardRadius, Line, HairlineWidth);
 		}
 		else if (ShopItem.bFrozen)
 		{
-			BgFill = ColFrozenBg;
-			BorderCol = ColFrozenBorder;
+			SlotBrush = MakeRoundedBrush(GreenLight, CardRadius, Green, EmphasisWidth);
 		}
 		else if (ShopItem.bCanUpgrade)
 		{
-			BgFill = ColGoldFill;
-			BorderCol = ColGoldBorder;
+			SlotBrush = MakeGoldCardBrush();
 		}
-		if (Card.Bg) Card.Bg->SetBrush(MakeBoxBrush(BgFill, 8.0f, BorderCol, (ShopItem.bFrozen || ShopItem.bCanUpgrade) ? 2.5f : 1.5f));
+		if (SlotCard.Bg) SlotCard.Bg->SetBrush(SlotBrush);
+		if (SlotCard.KindBar) SlotCard.KindBar->SetBrush(MakePillBrush(ResolveKindBarColor(ShopItem.ItemKind), KindBarHeight));
 
-		if (Card.KindTier)
+		if (SlotCard.KindTier)
 		{
-			Card.KindTier->SetText(FText::FromString(FString::Printf(TEXT("%s · %d阶"), *ResolveKindLabel(ShopItem.ItemKind), ShopItem.ShopTier)));
+			SlotCard.KindTier->SetText(FText::FromString(FString::Printf(TEXT("%s · %d阶"), *ResolveKindLabel(ShopItem.ItemKind), ShopItem.ShopTier)));
 		}
-		ApplyItemIcon(Card.Icon, ShopItem.IconPath, FallbackIconForKind(ShopItem.ItemKind));
-		if (Card.Name) Card.Name->SetText(FText::FromString(ShopItem.DisplayName));
-		if (Card.Desc) Card.Desc->SetText(FText::FromString(ShopItem.Description));
+		ApplyItemIcon(SlotCard.Icon, ShopItem.IconPath, FallbackIconForKind(ShopItem.ItemKind));
+		if (SlotCard.Name) SlotCard.Name->SetText(FText::FromString(ShopItem.DisplayName));
+		if (SlotCard.Desc) SlotCard.Desc->SetText(FText::FromString(ShopItem.Description));
 
-		if (Card.UpgradeBadge)
+		if (SlotCard.UpgradeBadgeBg)
+		{
+			SlotCard.UpgradeBadgeBg->SetVisibility((!ShopItem.bSold && ShopItem.bCanUpgrade)
+				? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		}
+		if (SlotCard.UpgradeBadge)
 		{
 			if (ShopItem.bSold)
 			{
-				Card.UpgradeBadge->SetText(FText::GetEmpty());
+				SlotCard.UpgradeBadge->SetText(FText::GetEmpty());
 			}
 			else if (ShopItem.bCanUpgrade)
 			{
-				Card.UpgradeBadge->SetText(FText::FromString(FString::Printf(TEXT("可升至 %s !"), *FormatStars(ShopItem.CurrentStar + 1))));
-				Card.UpgradeBadge->SetColorAndOpacity(FSlateColor(ColGoldText));
+				SlotCard.UpgradeBadge->SetText(FText::FromString(FString::Printf(TEXT("可升至 %s !"), *FormatStars(ShopItem.CurrentStar + 1))));
+				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(GoldText));
 			}
 			else if (bAtMaxStar)
 			{
-				Card.UpgradeBadge->SetText(FText::FromString(TEXT("已满三星 ★★★")));
-				Card.UpgradeBadge->SetColorAndOpacity(FSlateColor(ColSeal));
+				SlotCard.UpgradeBadge->SetText(FText::FromString(TEXT("已满三星 ★★★")));
+				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(GoldText));
 			}
 			else if (ShopItem.ItemKind == TEXT("pill"))
 			{
-				Card.UpgradeBadge->SetText(FText::FromString(TEXT("即服永久加成")));
-				Card.UpgradeBadge->SetColorAndOpacity(FSlateColor(ColQinglu));
+				SlotCard.UpgradeBadge->SetText(FText::FromString(TEXT("即服永久加成")));
+				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(Green));
 			}
 			else
 			{
-				Card.UpgradeBadge->SetText(FText::GetEmpty());
+				SlotCard.UpgradeBadge->SetText(FText::GetEmpty());
 			}
 		}
 
-		if (Card.SoldBadge) Card.SoldBadge->SetVisibility(ShopItem.bSold ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-		if (Card.BtnBuy)
+		if (SlotCard.SoldBadge) SlotCard.SoldBadge->SetVisibility(ShopItem.bSold ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		if (SlotCard.BtnBuy)
 		{
-			Card.BtnBuy->SetVisibility(ShopItem.bSold ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-			Card.BtnBuy->SetIsEnabled(!ShopItem.bSold && bCanAfford && !bAtMaxStar);
+			SlotCard.BtnBuy->SetVisibility(ShopItem.bSold ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+			SlotCard.BtnBuy->SetIsEnabled(!ShopItem.bSold && bCanAfford && !bAtMaxStar);
 		}
-		if (Card.TxtBuy)
+		if (SlotCard.TxtBuy)
 		{
 			if (ShopItem.bCanUpgrade)
 			{
-				Card.TxtBuy->SetText(FText::FromString(FString::Printf(TEXT("升星 (%d金)"), ShopItem.Price)));
+				SlotCard.TxtBuy->SetText(FText::FromString(FString::Printf(TEXT("升星 (%d金)"), ShopItem.Price)));
 			}
 			else
 			{
-				Card.TxtBuy->SetText(FText::FromString(FString::Printf(TEXT("购买 (%d金)"), ShopItem.Price)));
+				SlotCard.TxtBuy->SetText(FText::FromString(FString::Printf(TEXT("购买 (%d金)"), ShopItem.Price)));
 			}
 		}
-		if (Card.BtnFreeze)
+		if (SlotCard.BtnFreeze)
 		{
-			Card.BtnFreeze->SetVisibility(ShopItem.bSold ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+			SlotCard.BtnFreeze->SetVisibility(ShopItem.bSold ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 		}
-		if (Card.TxtFreeze)
+		if (SlotCard.TxtFreeze)
 		{
-			Card.TxtFreeze->SetText(FText::FromString(ShopItem.bFrozen ? TEXT("取消冻结") : TEXT("冻结留存")));
+			SlotCard.TxtFreeze->SetText(FText::FromString(ShopItem.bFrozen ? TEXT("取消冻结") : TEXT("冻结留存")));
 		}
 	}
 
@@ -878,6 +903,10 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	if (bShowSettlement)
 	{
 		const FString ModeTitle = bIsDuoMatch ? TEXT("双人1v1对战") : (bIsRandomMatch ? TEXT("随机匹配") : TEXT("单机爬塔"));
+		if (ImgSettleBadgeBg)
+		{
+			ImgSettleBadgeBg->SetBrush(MakePillBrush(Match.Outcome == TEXT("victory") ? Green : Vermilion, SettleBadgeHeight));
+		}
 		if (Match.Outcome == TEXT("victory"))
 		{
 			if (TxtSettleBadge) TxtSettleBadge->SetText(FText::FromString(bIsDuoMatch ? TEXT("对决胜出") : TEXT("十胜通关")));
@@ -923,7 +952,7 @@ void UCleanSoftTissueShopWidget::SetToast(const FString& Message, bool bIsError)
 		return;
 	}
 	TxtToast->SetText(FText::FromString(Message));
-	TxtToast->SetColorAndOpacity(FSlateColor(bIsError ? ColSeal : ColQinglu));
+	TxtToast->SetColorAndOpacity(FSlateColor(bIsError ? Vermilion : Green));
 }
 
 //把星级转为星标文本

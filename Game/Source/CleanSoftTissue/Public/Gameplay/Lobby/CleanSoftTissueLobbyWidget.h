@@ -20,7 +20,7 @@ class CLEANSOFTTISSUE_API UCleanSoftTissueLobbyWidget : public UUserWidget
 protected:
 
 	//生命周期
-	virtual TSharedRef<SWidget> RebuildWidget() override; //按宋院宣卷视觉规范构建大厅控件树
+	virtual TSharedRef<SWidget> RebuildWidget() override; //按青岚Bento视觉规范构建大厅控件树
 	virtual void NativeConstruct() override; //绑定子系统事件与按钮回调并刷新显示
 	virtual void NativeDestruct() override; //解绑子系统事件
 	//生命周期
@@ -48,13 +48,20 @@ private:
 	};
 
 	//界面刷新
-	void BuildWidgetTree(); //构建1920x1080自适应缩放画布与全部控件
+	void BuildWidgetTree(); //构建2560x1440自适应缩放画布与全部控件
 	void RefreshView(); //按当前登录态与活跃对局刷新界面显示
 	void RefreshStatsDisplay(); //刷新顶栏与历史弹窗中的战绩统计
 	void RefreshHistoryModal(); //按当前历史对局缓存刷新弹窗内容
 	void RefreshDuoRoomModal(); //按当前双人房状态刷新建房进房与等待视图
 	void SetToastMessage(const FString& Message, bool bIsError = false); //更新底部状态提示
 	//界面刷新
+
+	//界面导航
+	void ShowMainMenu(); //切回大厅主菜单屏
+	void ShowModeSelect(int32 ModeIndex); //切到模式选择屏并定位指定模式
+	void RefreshModeSelectCards(); //按当前定位模式刷新三张模式详情卡底板
+	bool PassModeEntryGate(bool bIsDuoMode); //校验登录与未完成对局并给出提示
+	//界面导航
 
 	//按钮回调
 	UFUNCTION() void OnClickRename(); //提交昵称修改
@@ -66,9 +73,13 @@ private:
 	UFUNCTION() void OnClickHistoryNextPage(); //历史战报翻下一页
 	UFUNCTION() void OnClickResumeMatch(); //继续未完成对局
 	UFUNCTION() void OnClickAbandonActive(); //放弃未完成旧局
-	UFUNCTION() void OnClickStartSolo(); //开启单机游玩爬塔
-	UFUNCTION() void OnClickRandomMatch(); //开启随机匹配（异步真人幽灵池）
-	UFUNCTION() void OnClickDuoMatch(); //打开双人对战好友房间弹窗
+	UFUNCTION() void OnClickStartSolo(); //通过门禁后切到模式选择屏单机卡
+	UFUNCTION() void OnClickRandomMatch(); //通过门禁后切到模式选择屏随机匹配卡
+	UFUNCTION() void OnClickDuoMatch(); //通过门禁后切到模式选择屏双人对战卡
+	UFUNCTION() void OnClickConfirmSoloMode(); //模式选择屏开启单机游玩爬塔
+	UFUNCTION() void OnClickConfirmMatchMode(); //模式选择屏开启随机匹配
+	UFUNCTION() void OnClickConfirmDuoMode(); //模式选择屏打开双人对战好友房间弹窗
+	UFUNCTION() void OnClickReturnMainMenu(); //模式选择屏返回大厅主菜单
 	UFUNCTION() void OnClickCloseDuoModal(); //关闭双人房间弹窗
 	UFUNCTION() void OnClickCreateDuoRoom(); //创建4位房间码好友双人房
 	UFUNCTION() void OnClickJoinDuoRoom(); //按输入房间码加入好友双人房
@@ -104,6 +115,7 @@ private:
 	//子系统回调
 
 	//控件引用
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelMainMenu = nullptr; //大厅主菜单屏
 	UPROPERTY() TObjectPtr<UTextBlock> TxtServerStatus = nullptr; //服务端连接状态
 	UPROPERTY() TObjectPtr<UTextBlock> TxtUserId = nullptr; //玩家编号
 	UPROPERTY() TObjectPtr<UTextBlock> TxtPlayerStats = nullptr; //顶栏随机匹配战绩摘要
@@ -153,10 +165,23 @@ private:
 	UPROPERTY() TObjectPtr<UButton> BtnLeaveDuoRoom = nullptr; //离开双人房按钮
 	//双人房间弹窗控件
 
+	//模式选择界面控件
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelModeSelect = nullptr; //模式选择屏
+	UPROPERTY() TObjectPtr<UImage> ImgModeCardSolo = nullptr; //单机游玩模式详情卡底板
+	UPROPERTY() TObjectPtr<UImage> ImgModeCardMatch = nullptr; //随机匹配模式详情卡底板
+	UPROPERTY() TObjectPtr<UImage> ImgModeCardDuo = nullptr; //双人对战模式详情卡底板
+	UPROPERTY() TObjectPtr<UButton> BtnConfirmSoloMode = nullptr; //开始单机游玩按钮
+	UPROPERTY() TObjectPtr<UButton> BtnConfirmMatchMode = nullptr; //开始随机匹配按钮
+	UPROPERTY() TObjectPtr<UButton> BtnConfirmDuoMode = nullptr; //进入双人房间按钮
+	UPROPERTY() TObjectPtr<UButton> BtnReturnMainMenu = nullptr; //返回主菜单按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtModeToast = nullptr; //模式选择屏状态提示文本
+	//模式选择界面控件
+
 	//运行时状态
 	TArray<FString> DisplayedBattleIds; //当前右侧页展示的战报编号映射
 	int32 SelectedHistoryMatchIndex = 0; //当前选中的历史对局下标
 	int32 HistoryBattlePage = 0; //当前右侧战报页码
+	int32 FocusedModeIndex = 0; //模式选择屏当前定位的模式下标
 	bool bButtonsBound = false; //防止重复绑定按钮委托
 	bool bPendingAbandonForNewSolo = false; //点击放弃旧局后的状态标记
 	//运行时状态
