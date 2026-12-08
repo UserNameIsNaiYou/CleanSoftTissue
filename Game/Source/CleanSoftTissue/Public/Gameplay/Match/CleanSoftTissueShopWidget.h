@@ -9,6 +9,7 @@ class UButton;
 class UImage;
 class UPanelWidget;
 class UTextBlock;
+class UVerticalBox;
 
 //商店构筑与单机对局结算原生界面
 UCLASS()
@@ -39,11 +40,26 @@ private:
 		UImage* UpgradeBadgeBg = nullptr;
 		UTextBlock* UpgradeBadge = nullptr;
 		UTextBlock* Desc = nullptr;
+		UVerticalBox* PillModBox = nullptr;
+		UTextBlock* PillPositiveMods = nullptr;
+		UTextBlock* PillNegativeMods = nullptr;
+		UTextBlock* PillMetaNote = nullptr;
 		UButton* BtnBuy = nullptr;
 		UTextBlock* TxtBuy = nullptr;
 		UButton* BtnFreeze = nullptr;
 		UTextBlock* TxtFreeze = nullptr;
 		UTextBlock* SoldBadge = nullptr;
+	};
+
+	//开局道体三选一卡片控件组
+	struct FDaoBodyChoiceCardWidgets
+	{
+		UPanelWidget* Root = nullptr;
+		UTextBlock* Name = nullptr;
+		UTextBlock* DerivedSummary = nullptr;
+		UTextBlock* PenaltySummary = nullptr;
+		UButton* BtnSelect = nullptr;
+		UTextBlock* TxtSelect = nullptr;
 	};
 
 	//秘术槽位控件组
@@ -91,9 +107,13 @@ private:
 	UFUNCTION() void OnClickSellOcc3(); //卖出秘术3
 	UFUNCTION() void OnClickSellOcc4(); //卖出秘术4
 	UFUNCTION() void OnClickSellOcc5(); //卖出秘术5
+	UFUNCTION() void OnClickChoice0(); //择定候选项0
+	UFUNCTION() void OnClickChoice1(); //择定候选项1
+	UFUNCTION() void OnClickChoice2(); //择定候选项2
 	void HandleBuySlot(int32 SlotIndex); //统一购买商店槽位
 	void HandleFreezeSlot(int32 SlotIndex); //统一冻结商店槽位
 	void HandleSellOccultism(int32 OccIndex); //统一卖出秘术
+	void HandleChooseOption(int32 OptionIndex); //统一提交通用多选一事件
 	//商店操作回调
 
 	//子系统回调
@@ -114,8 +134,14 @@ private:
 	//顶栏控件
 
 	//我方阵容控件
+	UPROPERTY() TObjectPtr<UTextBlock> TxtDaoBodyBadge = nullptr; //当前已选道体标识
 	UPROPERTY() TObjectPtr<UTextBlock> TxtHeroTitle = nullptr; //主角名称与丹药数
 	UPROPERTY() TObjectPtr<UTextBlock> TxtHeroStats = nullptr; //主角四维与加成
+	UPROPERTY() TObjectPtr<UTextBlock> TxtCoreSixStats = nullptr; //核心六维与关键属性面板
+	UPROPERTY() TObjectPtr<UImage> ImgDerivedBoxBg = nullptr; //实时派生预览底板
+	UPROPERTY() TObjectPtr<UTextBlock> TxtDerivedPreview = nullptr; //服务端实时派生数值预览
+	UPROPERTY() TObjectPtr<UImage> ImgTempModifiersBg = nullptr; //下场临场反制提示底板
+	UPROPERTY() TObjectPtr<UTextBlock> TxtTempModifiers = nullptr; //下场临场反制提示文案
 	UPROPERTY() TObjectPtr<UImage> ImgPetIcon = nullptr; //灵宠头像
 	UPROPERTY() TObjectPtr<UTextBlock> TxtPetName = nullptr; //灵宠名称与星级
 	UPROPERTY() TObjectPtr<UTextBlock> TxtPetDesc = nullptr; //灵宠说明
@@ -142,6 +168,13 @@ private:
 	UPROPERTY() TObjectPtr<UButton> BtnEndTurn = nullptr; //锁定开战按钮
 	//对手与商店控件
 
+	//开局道体三选一浮层
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelChoiceOverlay = nullptr; //通用多选一遮罩浮层（开局道体三选一）
+	UPROPERTY() TObjectPtr<UTextBlock> TxtChoiceTitle = nullptr; //多选一浮层标题
+	UPROPERTY() TObjectPtr<UTextBlock> TxtChoiceSubtitle = nullptr; //多选一浮层副标题
+	FDaoBodyChoiceCardWidgets ChoiceCards[3]; //3张候选道体卡
+	//开局道体三选一浮层
+
 	//终局结算遮罩
 	UPROPERTY() TObjectPtr<UPanelWidget> PanelWaitingOverlay = nullptr; //双人模式等待对手同步遮罩
 	UPROPERTY() TObjectPtr<UTextBlock> TxtWaitingTitle = nullptr; //等待遮罩标题
@@ -159,6 +192,8 @@ private:
 
 	//运行时缓存
 	TArray<FString> CachedOccTags; //当前6格秘术对应的配置标签
+	FString CachedChoiceId; //当前待确认多选一事件编号
+	TArray<FString> CachedChoiceOptionTags; //当前3张候选卡对应的选项标签
 	bool bButtonsBound = false; //防重绑定标记
 	//运行时缓存
 };

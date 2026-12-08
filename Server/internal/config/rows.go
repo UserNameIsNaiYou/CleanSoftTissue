@@ -3,6 +3,8 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -131,29 +133,97 @@ type AtomicEffect struct {
 	ProcChanceBps             int
 }
 
+// StatModifier表示单条属性数值修正（支持正负值）。
+type StatModifier struct {
+	StatTag string  `json:"stat_tag"`
+	Value   float64 `json:"value"`
+}
+
+// ShopEffectConfig表示商店触发秘术的条件与收益配置。
+type ShopEffectConfig struct {
+	MinRemainingGold     int            `json:"min_remaining_gold,omitempty"`
+	ItemKinds            []string       `json:"item_kinds,omitempty"`
+	EveryNRolls          int            `json:"every_n_rolls,omitempty"`
+	OnlyStarUp           bool           `json:"only_star_up,omitempty"`
+	PerGoldSpent         int            `json:"per_gold_spent,omitempty"`
+	NextTurnGoldByStar   []int          `json:"next_turn_gold_by_star,omitempty"`
+	GoldBonus            int            `json:"gold_bonus,omitempty"`
+	FreeRollsBonus       int            `json:"free_rolls_bonus,omitempty"`
+	PermanentStats       []StatModifier `json:"permanent_stats,omitempty"`
+	RandomPermanentStats []StatModifier `json:"random_permanent_stats,omitempty"`
+}
+
+// DaoBodyDerivedRules表示道体的正向属性派生规则参数。
+type DaoBodyDerivedRules struct {
+	PetDamagePerDefenseBps        float64 `json:"pet_damage_per_defense_bps,omitempty"`
+	PetDamageCapBps               float64 `json:"pet_damage_cap_bps,omitempty"`
+	RoundShieldDefensePct         float64 `json:"round_shield_defense_pct,omitempty"`
+	CritPerSpeedBps               float64 `json:"crit_per_speed_bps,omitempty"`
+	CritCapBps                    float64 `json:"crit_cap_bps,omitempty"`
+	CritOverflowRatio             float64 `json:"crit_overflow_ratio,omitempty"`
+	CritDamageCapBps              float64 `json:"crit_damage_cap_bps,omitempty"`
+	DotPerMaxHpBps                float64 `json:"dot_per_max_hp_bps,omitempty"`
+	DotCapBps                     float64 `json:"dot_cap_bps,omitempty"`
+	BigHitEnergyGain              float64 `json:"big_hit_energy_gain,omitempty"`
+	FinalDamagePerEmptySlotBps    float64 `json:"final_damage_per_empty_slot_bps,omitempty"`
+	FinalReductionPerEmptySlotBps float64 `json:"final_reduction_per_empty_slot_bps,omitempty"`
+	CounterPerDefenseBps          float64 `json:"counter_per_defense_bps,omitempty"`
+	CounterCapBps                 float64 `json:"counter_cap_bps,omitempty"`
+	CounterDefenseDamageBps       float64 `json:"counter_defense_damage_bps,omitempty"`
+}
+
+// DaoBodyPenalties表示道体的代价与属性覆盖约束。
+type DaoBodyPenalties struct {
+	AttackPenaltyBps  float64  `json:"attack_penalty_bps,omitempty"`
+	MaxHpPenaltyBps   float64  `json:"max_hp_penalty_bps,omitempty"`
+	HealBonusOverride *float64 `json:"heal_bonus_override,omitempty"`
+	DodgeOverride     *float64 `json:"dodge_override,omitempty"`
+}
+
+// DaoBodyRow表示DT_DaoBody的道体配置行。
+type DaoBodyRow struct {
+	RowName               string
+	DaoBodyTag            string
+	DisplayName           string
+	Description           string
+	IconPath              string
+	DerivedRulesJson      string
+	PenaltiesJson         string
+	DerivedRules          DaoBodyDerivedRules
+	Penalties             DaoBodyPenalties
+	MaxUnitsOverride      int
+	ForbidSummon          bool
+	OnBattleStartSkillTag string
+	OnRoundStartSkillTag  string
+}
+
 // SkillRow表示DT_Trick与DT_Occultism共用的技能配置行
 type SkillRow struct {
-	RowName             string
-	SkillTag            string
-	SkillID             int
-	DisplayName         string
-	Description         string
-	Category            string
-	LuaModulePath       string
-	TriggerTiming       string
-	EnergyCost          int
-	CooldownRounds      int
-	MaxTriggerCount     int
-	AnimationSlot       string
-	DamageMultiplierBps int
-	IconPath            string
-	CastEffectTag       string
-	ProjectileEffectTag string
-	HitEffectTag        string
-	AtomicEffects       []AtomicEffect
-	Quality             int
-	ShopTier            int
-	IsTrick             bool
+	RowName                string
+	SkillTag               string
+	SkillID                int
+	DisplayName            string
+	Description            string
+	Category               string
+	LuaModulePath          string
+	TriggerTiming          string
+	EnergyCost             int
+	CooldownRounds         int
+	MaxTriggerCount        int
+	AnimationSlot          string
+	DamageMultiplierBps    int
+	IconPath               string
+	CastEffectTag          string
+	ProjectileEffectTag    string
+	HitEffectTag           string
+	AtomicEffects          []AtomicEffect
+	Quality                int
+	ShopTier               int
+	IsTrick                bool
+	ShopTriggerTiming      string
+	ShopMaxTriggersPerTurn int
+	ShopEffectJson         string
+	ShopEffect             *ShopEffectConfig
 }
 
 // CharacterRow表示DT_Character的角色配置行
@@ -213,14 +283,34 @@ type EffectRow struct {
 
 // PillRow表示DT_Pill的丹药配置行
 type PillRow struct {
-	RowName      string
-	PillTag      string
-	DisplayName  string
-	ShopTier     int
-	Price        int
-	StatTag      string
-	AddFlatValue float64
-	IconPath     string
+	RowName          string
+	PillTag          string
+	DisplayName      string
+	ShopTier         int
+	Price            int
+	StatTag          string
+	AddFlatValue     float64
+	IconPath         string
+	ModifiersJson    string
+	Modifiers        []StatModifier
+	IsNextBattleOnly bool
+	GoldPerTurn      int
+	MaxStacks        int
+	TagCategory      string
+}
+
+// EffectiveModifiers返回丹药生效的属性修正列表，兼容旧单属性行与新多词条行。
+func (p *PillRow) EffectiveModifiers() []StatModifier {
+	if p == nil {
+		return nil
+	}
+	if len(p.Modifiers) > 0 {
+		return p.Modifiers
+	}
+	if p.StatTag != "" && p.AddFlatValue != 0 {
+		return []StatModifier{{StatTag: p.StatTag, Value: p.AddFlatValue}}
+	}
+	return nil
 }
 
 // ShopRuleRow表示DT_ShopRule的商店等级规则行
@@ -376,7 +466,7 @@ func parseAtomicEffect(structValue value) AtomicEffect {
 }
 
 // parseSkillRow解析DT_Trick或DT_Occultism的一行
-func parseSkillRow(sourceTable *table, row []string, isTrick bool) *SkillRow {
+func parseSkillRow(sourceTable *table, row []string, isTrick bool) (*SkillRow, error) {
 	skill := &SkillRow{
 		RowName:             sourceTable.cell(row, "Name"),
 		SkillTag:            parseTagCell(sourceTable.cell(row, "SkillTag")),
@@ -391,6 +481,8 @@ func parseSkillRow(sourceTable *table, row []string, isTrick bool) *SkillRow {
 		ProjectileEffectTag: parseTagCell(sourceTable.cell(row, "ProjectileEffectTag")),
 		HitEffectTag:        parseTagCell(sourceTable.cell(row, "HitEffectTag")),
 		IsTrick:             isTrick,
+		ShopTriggerTiming:   strings.TrimSpace(sourceTable.cell(row, "ShopTriggerTiming")),
+		ShopEffectJson:      strings.TrimSpace(sourceTable.cell(row, "ShopEffectJson")),
 	}
 	skill.SkillID = parseIntText(sourceTable.cell(row, "SkillID"))
 	skill.EnergyCost = parseIntText(sourceTable.cell(row, "EnergyCost"))
@@ -403,7 +495,21 @@ func parseSkillRow(sourceTable *table, row []string, isTrick bool) *SkillRow {
 	if skill.SkillTag == "" {
 		skill.SkillTag = skill.RowName
 	}
-	return skill
+
+	maxTriggers, err := parseStrictInt(sourceTable.cell(row, "ShopMaxTriggersPerTurn"), "ShopMaxTriggersPerTurn", skill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	skill.ShopMaxTriggersPerTurn = maxTriggers
+
+	if skill.ShopEffectJson != "" {
+		var effect ShopEffectConfig
+		if err := unmarshalStrictJSON(skill.ShopEffectJson, &effect); err != nil {
+			return nil, fmt.Errorf("%s ShopEffectJson invalid: %w", skill.RowName, err)
+		}
+		skill.ShopEffect = &effect
+	}
+	return skill, nil
 }
 
 // parseCharacterRow解析DT_Character的一行
@@ -444,7 +550,7 @@ func parseCharacterRow(sourceTable *table, row []string) *CharacterRow {
 }
 
 // parsePetRow解析DT_Pet的一行
-func parsePetRow(sourceTable *table, row []string) *PetRow {
+func parsePetRow(sourceTable *table, row []string) (*PetRow, error) {
 	pet := &PetRow{
 		RowName:      sourceTable.cell(row, "Name"),
 		PetTag:       parseTagCell(sourceTable.cell(row, "PetTag")),
@@ -461,8 +567,12 @@ func parsePetRow(sourceTable *table, row []string) *PetRow {
 	pet.ActionIntervalRounds = parseIntText(sourceTable.cell(row, "ActionIntervalRounds"))
 	pet.ActiveSkillID = parseIntText(sourceTable.cell(row, "ActiveSkillID"))
 	pet.OccultismTags = parseTagArrayCell(sourceTable.cell(row, "OccultismTags"))
-	pet.VisualScale = parseFloatText(sourceTable.cell(row, "VisualScale"), 1)
-	return pet
+	visualScale, err := parseStrictFloat(sourceTable.cell(row, "VisualScale"), 1, "VisualScale", pet.RowName)
+	if err != nil {
+		return nil, err
+	}
+	pet.VisualScale = visualScale
+	return pet, nil
 }
 
 // parseEffectRow解析DT_BattleEffect的一行
@@ -494,18 +604,95 @@ func parseEffectRow(sourceTable *table, row []string) *EffectRow {
 }
 
 // parsePillRow解析DT_Pill的一行
-func parsePillRow(sourceTable *table, row []string) *PillRow {
+func parsePillRow(sourceTable *table, row []string) (*PillRow, error) {
 	pill := &PillRow{
-		RowName:     sourceTable.cell(row, "Name"),
-		PillTag:     sourceTable.cell(row, "PillTag"),
-		DisplayName: sourceTable.cell(row, "DisplayName"),
-		StatTag:     parseTagCell(sourceTable.cell(row, "StatTag")),
-		IconPath:    sourceTable.cell(row, "IconPath"),
+		RowName:       sourceTable.cell(row, "Name"),
+		PillTag:       strings.TrimSpace(sourceTable.cell(row, "PillTag")),
+		DisplayName:   sourceTable.cell(row, "DisplayName"),
+		StatTag:       parseTagCell(sourceTable.cell(row, "StatTag")),
+		IconPath:      strings.TrimSpace(sourceTable.cell(row, "IconPath")),
+		ModifiersJson: strings.TrimSpace(sourceTable.cell(row, "ModifiersJson")),
+		TagCategory:   strings.TrimSpace(sourceTable.cell(row, "TagCategory")),
 	}
-	pill.ShopTier = parseIntText(sourceTable.cell(row, "ShopTier"))
-	pill.Price = parseIntText(sourceTable.cell(row, "Price"))
-	pill.AddFlatValue = parseFloatText(sourceTable.cell(row, "AddFlatValue"), 0)
-	return pill
+	shopTier, err := parseStrictInt(sourceTable.cell(row, "ShopTier"), "ShopTier", pill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	price, err := parseStrictInt(sourceTable.cell(row, "Price"), "Price", pill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	addFlatValue, err := parseStrictFloat(sourceTable.cell(row, "AddFlatValue"), 0, "AddFlatValue", pill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	isNextBattleOnly, err := parseStrictBool(sourceTable.cell(row, "IsNextBattleOnly"), "IsNextBattleOnly", pill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	goldPerTurn, err := parseStrictInt(sourceTable.cell(row, "GoldPerTurn"), "GoldPerTurn", pill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	maxStacks, err := parseStrictInt(sourceTable.cell(row, "MaxStacks"), "MaxStacks", pill.RowName)
+	if err != nil {
+		return nil, err
+	}
+	pill.ShopTier = shopTier
+	pill.Price = price
+	pill.AddFlatValue = addFlatValue
+	pill.IsNextBattleOnly = isNextBattleOnly
+	pill.GoldPerTurn = goldPerTurn
+	pill.MaxStacks = maxStacks
+
+	if pill.ModifiersJson != "" {
+		var modifiers []StatModifier
+		if err := unmarshalStrictJSON(pill.ModifiersJson, &modifiers); err != nil {
+			return nil, fmt.Errorf("%s ModifiersJson invalid: %w", pill.RowName, err)
+		}
+		pill.Modifiers = modifiers
+	}
+	return pill, nil
+}
+
+// parseDaoBodyRow解析DT_DaoBody的一行。
+func parseDaoBodyRow(sourceTable *table, row []string) (*DaoBodyRow, error) {
+	daoBody := &DaoBodyRow{
+		RowName:               sourceTable.cell(row, "Name"),
+		DaoBodyTag:            parseTagCell(sourceTable.cell(row, "DaoBodyTag")),
+		DisplayName:           strings.TrimSpace(sourceTable.cell(row, "DisplayName")),
+		Description:           strings.TrimSpace(sourceTable.cell(row, "Description")),
+		IconPath:              strings.TrimSpace(sourceTable.cell(row, "IconPath")),
+		DerivedRulesJson:      strings.TrimSpace(sourceTable.cell(row, "DerivedRulesJson")),
+		PenaltiesJson:         strings.TrimSpace(sourceTable.cell(row, "PenaltiesJson")),
+		OnBattleStartSkillTag: parseTagCell(sourceTable.cell(row, "OnBattleStartSkillTag")),
+		OnRoundStartSkillTag:  parseTagCell(sourceTable.cell(row, "OnRoundStartSkillTag")),
+	}
+	if daoBody.DaoBodyTag == "" {
+		daoBody.DaoBodyTag = strings.TrimSpace(daoBody.RowName)
+	}
+	maxUnitsOverride, err := parseStrictInt(sourceTable.cell(row, "MaxUnitsOverride"), "MaxUnitsOverride", daoBody.RowName)
+	if err != nil {
+		return nil, err
+	}
+	forbidSummon, err := parseStrictBool(sourceTable.cell(row, "bForbidSummon"), "bForbidSummon", daoBody.RowName)
+	if err != nil {
+		return nil, err
+	}
+	daoBody.MaxUnitsOverride = maxUnitsOverride
+	daoBody.ForbidSummon = forbidSummon
+
+	if daoBody.DerivedRulesJson != "" {
+		if err := unmarshalStrictJSON(daoBody.DerivedRulesJson, &daoBody.DerivedRules); err != nil {
+			return nil, fmt.Errorf("%s DerivedRulesJson invalid: %w", daoBody.RowName, err)
+		}
+	}
+	if daoBody.PenaltiesJson != "" {
+		if err := unmarshalStrictJSON(daoBody.PenaltiesJson, &daoBody.Penalties); err != nil {
+			return nil, fmt.Errorf("%s PenaltiesJson invalid: %w", daoBody.RowName, err)
+		}
+	}
+	return daoBody, nil
 }
 
 // parseShopRuleRow解析DT_ShopRule的一行
@@ -596,6 +783,60 @@ func parseFloatText(cell string, fallback float64) float64 {
 		return fallback
 	}
 	return parsed
+}
+
+// unmarshalStrictJSON严格反序列化JSON，拒绝未知字段与尾部垃圾文本。
+func unmarshalStrictJSON(cell string, target interface{}) error {
+	decoder := json.NewDecoder(strings.NewReader(strings.TrimSpace(cell)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return fmt.Errorf("unexpected trailing JSON token")
+	}
+	return nil
+}
+
+// parseStrictInt严格解析整数单元格，空串返回0。
+func parseStrictInt(cell string, fieldName string, rowName string) (int, error) {
+	trimmed := strings.TrimSpace(cell)
+	if trimmed == "" {
+		return 0, nil
+	}
+	parsed, err := strconv.Atoi(trimmed)
+	if err != nil {
+		return 0, fmt.Errorf("%s %s invalid int %q: %w", rowName, fieldName, trimmed, err)
+	}
+	return parsed, nil
+}
+
+// parseStrictFloat严格解析有限浮点单元格，空串返回兜底值。
+func parseStrictFloat(cell string, fallback float64, fieldName string, rowName string) (float64, error) {
+	trimmed := strings.TrimSpace(cell)
+	if trimmed == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseFloat(trimmed, 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
+		return 0, fmt.Errorf("%s %s invalid float %q", rowName, fieldName, trimmed)
+	}
+	return parsed, nil
+}
+
+// parseStrictBool严格解析布尔单元格，空串返回false。
+func parseStrictBool(cell string, fieldName string, rowName string) (bool, error) {
+	trimmed := strings.TrimSpace(cell)
+	if trimmed == "" {
+		return false, nil
+	}
+	if strings.EqualFold(trimmed, "True") || trimmed == "1" {
+		return true, nil
+	}
+	if strings.EqualFold(trimmed, "False") || trimmed == "0" {
+		return false, nil
+	}
+	return false, fmt.Errorf("%s %s invalid bool %q", rowName, fieldName, trimmed)
 }
 
 // parseIntKeyedJSON解析以数字字符串为键的JSON对象

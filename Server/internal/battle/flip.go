@@ -1,8 +1,17 @@
 package battle
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
-//FlipReplayJSONForDefender把以房主为Myself录制的权威战报镜像翻转为客方视角，保证双端均以己方居左观看同一场战斗
+// 单位标签前缀，镜像与造兵统一依赖这两个前缀。
+const (
+	unitTagMyselfPrefix = "Battle.Unit.Myself."
+	unitTagEnemyPrefix  = "Battle.Unit.Enemy."
+)
+
+// FlipReplayJSONForDefender把以房主为Myself录制的权威战报镜像翻转为客方视角，保证双端均以己方居左观看同一场战斗
 func FlipReplayJSONForDefender(rawJSON string) (string, error) {
 	var packet Packet
 	if err := json.Unmarshal([]byte(rawJSON), &packet); err != nil {
@@ -22,6 +31,10 @@ func FlipReplayJSONForDefender(rawJSON string) (string, error) {
 		step.TargetUnitTag = flipUnitTag(step.TargetUnitTag)
 		flipUnitSnapshot(step.ActorSnapshot)
 		flipUnitSnapshot(step.TargetSnapshot)
+		for k := range step.SlotMoves {
+			step.SlotMoves[k].Team = flipTeam(step.SlotMoves[k].Team)
+			step.SlotMoves[k].UnitTag = flipUnitTag(step.SlotMoves[k].UnitTag)
+		}
 		for j := range step.Outcomes {
 			out := &step.Outcomes[j]
 			out.TargetTeam = flipTeam(out.TargetTeam)
@@ -48,7 +61,7 @@ func FlipReplayJSONForDefender(rawJSON string) (string, error) {
 	return string(flipped), nil
 }
 
-//flipSides互换Sides中的Myself与Enemy及其内部单位标签
+// flipSides互换Sides中的Myself与Enemy及其内部单位标签
 func flipSides(sides *Sides) {
 	if sides == nil {
 		return
@@ -61,16 +74,20 @@ func flipSides(sides *Sides) {
 	sides.Enemy = origMyself
 }
 
-//flipSideInfo翻转单方快照内主角与灵宠的阵营标签
+// flipSideInfo翻转单方快照内全部单位的阵营标签，槽位下标不参与翻转
 func flipSideInfo(side *SideInfo) {
 	if side == nil {
 		return
 	}
 	flipUnitSnapshot(side.Character)
 	flipUnitSnapshot(side.Pet)
+	flipUnitSnapshot(side.Hero)
+	for _, companion := range side.Companions {
+		flipUnitSnapshot(companion)
+	}
 }
 
-//flipUnitSnapshot翻转单个单位快照的Team与UnitTag
+// flipUnitSnapshot翻转单个单位快照的Team与UnitTag
 func flipUnitSnapshot(snap *UnitSnapshot) {
 	if snap == nil {
 		return
@@ -79,7 +96,7 @@ func flipUnitSnapshot(snap *UnitSnapshot) {
 	snap.UnitTag = flipUnitTag(snap.UnitTag)
 }
 
-//flipTeam互换Myself与Enemy阵营标识
+// flipTeam互换Myself与Enemy阵营标识
 func flipTeam(team Team) Team {
 	switch team {
 	case TeamMyself:
@@ -91,18 +108,13 @@ func flipTeam(team Team) Team {
 	}
 }
 
-//flipUnitTag互换主角与灵宠的Myself/Enemy单位标签
+// flipUnitTag按Battle.Unit.Myself/Enemy前缀互换，动态召唤标签自动适配
 func flipUnitTag(tag string) string {
-	switch tag {
-	case TagUnitMyselfChar:
-		return TagUnitEnemyChar
-	case TagUnitEnemyChar:
-		return TagUnitMyselfChar
-	case TagUnitMyselfPet:
-		return TagUnitEnemyPet
-	case TagUnitEnemyPet:
-		return TagUnitMyselfPet
-	default:
-		return tag
+	if strings.HasPrefix(tag, unitTagMyselfPrefix) {
+		return unitTagEnemyPrefix + strings.TrimPrefix(tag, unitTagMyselfPrefix)
 	}
+	if strings.HasPrefix(tag, unitTagEnemyPrefix) {
+		return unitTagMyselfPrefix + strings.TrimPrefix(tag, unitTagEnemyPrefix)
+	}
+	return tag
 }

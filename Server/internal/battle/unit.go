@@ -16,6 +16,12 @@ const (
 	phaseOwnerAction
 )
 
+// 属性修正分层：Flat按绝对点/万分比叠加，Percent按原始值百分比叠加。
+const (
+	buffLayerFlat = iota
+	buffLayerPercent
+)
+
 // buffEntry表示一个运行时Buff实例，属性幅度与叠层由本结构记账
 type buffEntry struct {
 	handle            int
@@ -23,6 +29,7 @@ type buffEntry struct {
 	hasStat           bool
 	statKind          config.StatKind
 	modifierOp        string
+	layer             int
 	rawMagnitude      float64
 	perStackMagnitude float64
 	stateTag          string
@@ -36,10 +43,11 @@ type buffEntry struct {
 	defKey            string
 }
 
-//skillInstance表示单位本局授予的一个技能实例
+// skillInstance表示单位本局授予的一个技能实例
 type skillInstance struct {
 	tag         string
 	row         *config.SkillRow
+	spec        *SkillSpec
 	category    string
 	owner       *unit
 	executed    int
@@ -51,22 +59,40 @@ type skillInstance struct {
 
 // unit表示一个参战单位的运行时状态
 type unit struct {
-	tag            string
-	team           Team
-	displayName    string
-	spineTag       string
-	scale          float64
-	isPet          bool
-	order          int
-	base           [config.StatArraySize]float64
-	maxEnergy      float64
-	hp             float64
-	shield         float64
-	energy         float64
-	buffs          []*buffEntry
-	skills         []*skillInstance
-	deathBroadcast bool
-	nextBuffHandle int
+	tag                 string
+	team                Team
+	displayName         string
+	spineTag            string
+	scale               float64
+	isPet               bool
+	isSummon            bool
+	summonTag           string
+	order               int
+	slotID              int
+	isHero              bool
+	canBeTargeted       bool
+	allowCounter        bool
+	hasEnergyBar        bool
+	visualKind          VisualKind
+	visualTemplateIndex int
+	mergeStacks         int
+	targetPolicy        TargetPolicy
+	pierceRatioBps      int
+	deathEffects        []AtomicEffectSpec
+	deathSkillTag       string
+	daoBody             string
+	derived             DerivedBonus
+	cataclysmStacks     int
+	base                [config.StatArraySize]float64
+	maxEnergy           float64
+	hp                  float64
+	shield              float64
+	energy              float64
+	buffs               []*buffEntry
+	skills              []*skillInstance
+	deathBroadcast      bool
+	deathStepEmitted    bool
+	nextBuffHandle      int
 }
 
 // alive判断单位是否仍存活
@@ -74,15 +100,63 @@ func (u *unit) alive() bool {
 	return u.hp > 0
 }
 
-// stat读取指定面板属性的当前生效值，等于基础值加上全部Buff幅度
-func (u *unit) stat(kind config.StatKind) float64 {
-	total := u.base[kind]
+// rawStat读取未叠加派生结果的原始属性值，允许受控负值与超10000的溢出值。
+// 分层口径：基础值与Flat层相加后，再乘Percent层的万分比。
+func (u *unit) rawStat(kind config.StatKind) float64 {
+	flat := u.base[kind]
+	percent := 0.0
 	for _, entry := range u.buffs {
-		if entry.hasStat && entry.statKind == kind {
-			total += entry.perStackMagnitude * float64(entry.stacks)
+		if !entry.hasStat || entry.statKind != kind {
+			continue
+		}
+		amount := entry.perStackMagnitude * float64(entry.stacks)
+		if entry.layer == buffLayerPercent {
+			percent += amount
+		} else {
+			flat += amount
 		}
 	}
-	return total
+	if u.cataclysmStacks > 0 {
+		switch kind {
+		case config.StatFinalDamageBonus:
+			flat += float64(u.cataclysmStacks) * CataclysmDamageBpsPerStack
+		case config.StatHealBonus:
+			flat += float64(u.cataclysmStacks) * CataclysmHealBpsPerStack
+		}
+	}
+	return flat * (1 + percent/BasisPointScale)
+}
+
+// stat读取指定面板属性的当前生效值，等于原始值叠加道体派生结果。
+// 该函数不做钳制，概率判定处统一钳制，派生公式因此可以读取负值与溢出值。
+func (u *unit) stat(kind config.StatKind) float64 {
+	if u.derived.StatOverrides != nil {
+		if fixed, ok := u.derived.StatOverrides[kind]; ok {
+			return fixed
+		}
+	}
+	value := u.rawStat(kind)
+	value += u.derived.Flat[kind]
+	return value * (1 + u.derived.Pct[kind]/BasisPointScale)
+}
+
+// clampRateBps把概率型属性钳制到万分比合法区间，供掷骰前统一调用。
+func clampRateBps(value float64) float64 {
+	return clamp(value, 0, BasisPointScale)
+}
+
+// clampStunBps把击晕生效概率钳制到硬上限，杜绝无限硬控死局。
+func clampStunBps(value float64) float64 {
+	return clamp(value, 0, MaxStunChanceBps)
+}
+
+// isScalingStat判断属性是否走“基础值百分比”口径，其余属性一律按绝对万分比叠加。
+func isScalingStat(kind config.StatKind) bool {
+	switch kind {
+	case config.StatAttack, config.StatDefense, config.StatMaxHP, config.StatSpeed:
+		return true
+	}
+	return false
 }
 
 // maxHP读取当前生效的最大生命值
@@ -139,20 +213,28 @@ func (u *unit) hasState(tag string) bool {
 // snapshot导出单位当前权威快照
 func (u *unit) snapshot() *UnitSnapshot {
 	return &UnitSnapshot{
-		UnitTag:     u.tag,
-		Team:        u.team,
-		DisplayName: u.displayName,
-		SpineTag:    u.spineTag,
-		Scale:       u.scale,
-		HP:          u.hp,
-		MaxHP:       u.maxHP(),
-		Shield:      u.shield,
-		Energy:      u.energy,
-		MaxEnergy:   u.maxEnergy,
-		Attack:      u.stat(config.StatAttack),
-		Defense:     u.stat(config.StatDefense),
-		Speed:       u.stat(config.StatSpeed),
-		States:      u.states(),
+		UnitTag:             u.tag,
+		Team:                u.team,
+		DisplayName:         u.displayName,
+		SpineTag:            u.spineTag,
+		Scale:               u.scale,
+		HP:                  u.hp,
+		MaxHP:               u.maxHP(),
+		Shield:              u.shield,
+		Energy:              u.energy,
+		MaxEnergy:           u.maxEnergy,
+		Attack:              u.stat(config.StatAttack),
+		Defense:             u.stat(config.StatDefense),
+		Speed:               u.stat(config.StatSpeed),
+		States:              u.states(),
+		SlotIndex:           u.slotID,
+		IsHero:              u.isHero,
+		CanBeTargeted:       u.canBeTargeted,
+		VisualKind:          u.visualKind,
+		VisualTemplateIndex: u.visualTemplateIndex,
+		MergeStacks:         u.mergeStacks,
+		IsSummon:            u.isSummon,
+		SummonTag:           u.summonTag,
 	}
 }
 
@@ -310,6 +392,10 @@ func eventTagForTiming(timing string) string {
 		return TagEventOnDodge
 	case "OnDamaged":
 		return TagEventOnDamaged
+	case "OnSelfDied":
+		return TagEventOnSelfDied
+	case "OnAllyDied":
+		return TagEventOnAllyDied
 	}
 	return ""
 }
@@ -346,6 +432,10 @@ func effectTypeOrdinal(effectType string) int {
 		return 6
 	case "GrantExtraAction":
 		return 7
+	case "SummonUnit":
+		return 8
+	case "SacrificeUnit":
+		return 9
 	}
 	return 0
 }

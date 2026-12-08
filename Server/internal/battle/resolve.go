@@ -3,6 +3,7 @@ package battle
 import (
 	"fmt"
 	"math"
+	"sort"
 	"sync"
 
 	"cleansofttissue/server/internal/config"
@@ -39,7 +40,13 @@ func (s *sim) computeDamage(attacker *unit, target *unit, multiplierBps float64,
 	damage *= math.Max(MinimumMultiplier, 1.0-target.stat(config.StatFinalDamageReduction)/BasisPointScale)
 
 	if isPetDamage {
-		petBps := attacker.stat(config.StatPetDamageBonus) - target.stat(config.StatPetDamageReduction)
+		petBonus := attacker.stat(config.StatPetDamageBonus)
+		if attacker.isPet || attacker.isSummon {
+			if owner := s.heroOf(attacker.team); owner != nil && owner != attacker {
+				petBonus += owner.stat(config.StatPetDamageBonus)
+			}
+		}
+		petBps := petBonus - target.stat(config.StatPetDamageReduction)
 		damage *= math.Max(MinimumMultiplier, 1.0+petBps/BasisPointScale)
 	}
 	return math.Max(1, math.Floor(damage))
@@ -61,15 +68,15 @@ func (s *sim) resolveLifeSteal(attacker *unit, target *unit, hpLoss float64) flo
 // resolveHit执行一次单段命中判定，落地伤害，吸血，击晕与战斗事件
 func (s *sim) resolveHit(attacker *unit, target *unit, skillTag string, multiplierBps float64, canCrit bool, ignoreDodge bool, isPetDamage bool, attackOverride float64, extraFlags []string) hitResult {
 	result := hitResult{}
-	if attacker == nil || target == nil || !attacker.alive() || !target.alive() || target.isPet {
+	if attacker == nil || target == nil || (!attacker.alive() && !s.allowDeadCaster) || !target.alive() || !target.canBeTargeted {
 		return result
 	}
 
 	//暴击优先于闪避：暴击成立时必定命中，未暴击才进入闪避判定
-	critChance := roundToInt(clamp(attacker.stat(config.StatCrit)-target.stat(config.StatAntiCrit), 0, BasisPointScale))
+	critChance := roundToInt(clampRateBps(attacker.stat(config.StatCrit) - target.stat(config.StatAntiCrit)))
 	result.crit = canCrit && s.rng.rollBps(critChance)
 	if !result.crit && !ignoreDodge {
-		dodgeChance := roundToInt(clamp(target.stat(config.StatDodge)-attacker.stat(config.StatAntiDodge), 0, BasisPointScale))
+		dodgeChance := roundToInt(clampRateBps(target.stat(config.StatDodge) - attacker.stat(config.StatAntiDodge)))
 		result.dodged = s.rng.rollBps(dodgeChance)
 	}
 
@@ -171,7 +178,7 @@ func (s *sim) tryApplyStun(attacker *unit, target *unit) bool {
 	if !target.alive() {
 		return false
 	}
-	stunBps := roundToInt(clamp(attacker.stat(config.StatStun)-target.stat(config.StatAntiStun), 0, BasisPointScale))
+	stunBps := roundToInt(clampStunBps(attacker.stat(config.StatStun) - target.stat(config.StatAntiStun)))
 	if !s.rng.rollBps(stunBps) {
 		return false
 	}
@@ -200,6 +207,15 @@ func (s *sim) applyIncomingDamage(target *unit, amount float64) (float64, float6
 	hpLoss := math.Min(math.Max(0, target.hp), amount-absorbed)
 	newHP := math.Max(0, target.hp-hpLoss)
 	s.setHP(target, newHP)
+
+	//炼傀魔尊：单次掉血超过最大生命10%时额外回能。
+	if hpLoss > 0 && target.alive() {
+		if gain := target.derived.Meta.BigHitEnergyGain; gain > 0 {
+			if maxHP := target.maxHP(); maxHP > 0 && hpLoss > maxHP*0.1 {
+				s.applyResourceChange(target, 0, 0, gain, 0)
+			}
+		}
+	}
 	return hpLoss, absorbed
 }
 
@@ -220,23 +236,131 @@ func (s *sim) setHP(target *unit, newValue float64) {
 	s.checkHpThresholdPassives(target)
 }
 
-// onUnitDied在单位首次死亡时为死亡技能插入立即行动
+// onUnitDied在单位首次死亡时分流处理：主角走终局流程，从属非致命退场。
 func (s *sim) onUnitDied(dead *unit) {
+	if dead == nil {
+		return
+	}
+	if !dead.isHero {
+		s.onCompanionDied(dead)
+		return
+	}
 	if deathSkill := dead.deathSkill(); deathSkill != nil {
 		s.queueImmediate(dead, deathSkill.tag)
+		return
 	}
+	//没有死亡技能的主角也必须立刻结算，避免归零后战斗继续推进。
+	s.appendStep(&Step{
+		Type:          StepUnitDied,
+		Round:         s.currentRound,
+		ActorTeam:     dead.team,
+		ActorUnitTag:  dead.tag,
+		AnimSlot:      "Death",
+		ActorSnapshot: dead.snapshot(),
+	})
+	s.checkBattleEnd(dead)
+}
+
+// onCompanionDied从属阵亡：移出行动队列、紧缩补位、广播亡语/友军阵亡与炼傀爆破，不结算胜负。
+func (s *sim) onCompanionDied(dead *unit) {
+	s.removeUnitFromQueue(dead)
+	if !dead.deathStepEmitted {
+		dead.deathStepEmitted = true
+		s.appendStep(&Step{
+			Type:          StepUnitDied,
+			Round:         s.currentRound,
+			ActorTeam:     dead.team,
+			ActorUnitTag:  dead.tag,
+			AnimSlot:      "Death",
+			ActorSnapshot: dead.snapshot(),
+			NonFatal:      true,
+		})
+	}
+	if s.rules.EnablePhase2Stack {
+		if moves := s.removeUnitFromStack(dead); len(moves) > 0 {
+			s.appendStep(&Step{
+				Type:      StepUnitMoved,
+				Round:     s.currentRound,
+				ActorTeam: dead.team,
+				SlotMoves: moves,
+			})
+		}
+	}
+	if s.ended {
+		return
+	}
+
+	//亡语、友军阵亡监听与炼傀爆破统一受MaxChainDepth硬上限保护。
+	if !s.enterChain() {
+		return
+	}
+	defer s.leaveChain()
+
+	s.sendDeadUnitEvent(dead, TagEventOnSelfDied)
+	if !s.ended && (len(dead.deathEffects) > 0 || dead.deathSkillTag != "") {
+		prev := s.allowDeadCaster
+		s.allowDeadCaster = true
+		s.executeDeathrattleEffects(dead, dead.deathEffects, dead.deathSkillTag)
+		s.allowDeadCaster = prev
+	}
+	if !s.ended {
+		allies := s.livingStack(dead.team)
+		if !s.rules.EnablePhase2Stack {
+			allies = s.livingAllies(dead.team)
+		}
+		for _, ally := range allies {
+			if s.ended {
+				break
+			}
+			if ally == nil || !ally.alive() || ally == dead {
+				continue
+			}
+			s.sendEvent(ally, TagEventOnAllyDied)
+		}
+	}
+	if !s.ended && s.rules.EnablePhase2Stack {
+		if hero := s.heroOf(dead.team); hero != nil && hero.alive() && hero.derived.Meta.LianKuiExplodeHpRatioBps > 0 {
+			s.triggerLianKuiExplosion(hero, dead.tag, dead.maxHP())
+		}
+	}
+}
+
+// checkBattleEnd按主角阵亡结算终局，双方主角同一步归零判平局（接缝 #1）。
+func (s *sim) checkBattleEnd(dead *unit) {
+	if dead == nil {
+		return
+	}
+	if opposite := s.heroOf(oppositeTeam(dead.team)); opposite != nil && opposite.hp <= 0 {
+		s.finish(EndDraw, TeamInvalid)
+		return
+	}
+	winner := oppositeTeam(dead.team)
+	reason := EndFail
+	if winner == TeamMyself {
+		reason = EndSuccess
+	}
+	s.finish(reason, winner)
 }
 
 // checkHpThresholdPassives在生命值变化后触发血线被动
 func (s *sim) checkHpThresholdPassives(target *unit) {
-	if target.hp <= 0 {
+	if target.hp <= 0 || s.ended {
 		return
 	}
 	for _, instance := range target.skills {
-		if instance.category != "PassiveTrigger" || instance.row == nil {
+		if s.ended {
+			break
+		}
+		if instance.category != "PassiveTrigger" {
 			continue
 		}
-		if instance.row.TriggerTiming != "OnHpBelowThreshold" {
+		timing := ""
+		if instance.spec != nil {
+			timing = instance.spec.TriggerTiming
+		} else if instance.row != nil {
+			timing = instance.row.TriggerTiming
+		}
+		if timing != "OnHpBelowThreshold" {
 			continue
 		}
 		if target.hpRatioRaw() < instance.hpThreshold {
@@ -271,7 +395,7 @@ func (s *sim) applyResourceChange(target *unit, heal float64, shieldGain float64
 		appliedShield = shieldGain
 	}
 
-	if energyDelta != 0 {
+	if energyDelta != 0 && target.hasEnergyBar && target.maxEnergy > 0 {
 		oldEnergy := target.energy
 		newEnergy := clamp(oldEnergy+energyDelta, 0, target.maxEnergy)
 		target.energy = newEnergy
@@ -317,12 +441,14 @@ func (s *sim) applyTurnEffect(caster *unit, target *unit, spec config.AtomicEffe
 		}
 	}
 
+	//口径分流：攻/防/血/速的AddPercentBps按基础值百分比分层叠加；
+	//六维六抗、爆伤、最终增减伤、治疗与灵宠增减伤等一律按绝对万分比叠加，base=0时不再恒为0。
+	layer := buffLayerFlat
 	perStackMagnitude := 0.0
 	if hasStat {
-		if spec.ModifierOp == "AddFlat" {
-			perStackMagnitude = spec.Magnitude
-		} else {
-			perStackMagnitude = target.base[statKind] * spec.Magnitude / BasisPointScale
+		perStackMagnitude = spec.Magnitude
+		if spec.ModifierOp != "AddFlat" && isScalingStat(statKind) {
+			layer = buffLayerPercent
 		}
 	}
 
@@ -356,6 +482,7 @@ func (s *sim) applyTurnEffect(caster *unit, target *unit, spec config.AtomicEffe
 		if hasStat {
 			existing.perStackMagnitude = perStackMagnitude
 			existing.modifierOp = spec.ModifierOp
+			existing.layer = layer
 			existing.rawMagnitude = spec.Magnitude
 		}
 		if durationTurns > 0 {
@@ -385,6 +512,7 @@ func (s *sim) applyTurnEffect(caster *unit, target *unit, spec config.AtomicEffe
 		hasStat:           hasStat,
 		statKind:          statKind,
 		modifierOp:        spec.ModifierOp,
+		layer:             layer,
 		rawMagnitude:      spec.Magnitude,
 		perStackMagnitude: perStackMagnitude,
 		stateTag:          spec.StateTag,
@@ -568,24 +696,34 @@ func (s *sim) removeBuffWithStep(target *unit, handle int) {
 
 // executeSkillByTag执行指定技能标签配置的全部原子效果
 func (s *sim) executeSkillByTag(caster *unit, skillTag string) {
-	if caster == nil || !caster.alive() {
+	if caster == nil || (!caster.alive() && !s.allowDeadCaster) {
 		return
 	}
 	s.lastHitLanded = false
-	row := s.cfg.FindSkill(skillTag)
+	skillSpec := s.resolveSkillSpec(skillTag)
+	skillPolicy, hasExplicitPolicy := s.resolveEffectiveTargetPolicy(caster, skillTag, "")
+	pierceRatio := s.resolveEffectivePierceRatioBps(caster, skillTag, 0)
 	primaryTarget := s.resolveTarget(caster, true, false)
+	if targets := s.resolveTargets(caster, skillPolicy); len(targets) > 0 {
+		primaryTarget = targets[0]
+	}
+
 	ownerAttack := 0.0
-	if caster.isPet {
-		if owner := s.resolveTarget(caster, false, false); owner != nil {
+	if caster.isPet && (!caster.canBeTargeted || caster.stat(config.StatAttack) <= 0) {
+		if owner := s.heroOf(caster.team); owner != nil {
 			ownerAttack = owner.stat(config.StatAttack)
 		}
 	}
 
-	if row == nil {
-		result := s.resolveHit(caster, primaryTarget, "", BasisPointScale, true, false, caster.isPet, ownerAttack, nil)
-		if result.hpLoss > 0 {
-			s.chargeTargetEnergy(primaryTarget, result.hpLoss)
+	if skillSpec == nil {
+		if !s.rules.EnablePhase2Stack && !hasExplicitPolicy {
+			result := s.resolveHit(caster, primaryTarget, "", BasisPointScale, true, false, caster.isPet, ownerAttack, nil)
+			if result.hpLoss > 0 {
+				s.chargeTargetEnergy(primaryTarget, result.hpLoss)
+			}
+			return
 		}
+		s.resolveDirectDamageWithPolicy(caster, "", skillPolicy, pierceRatio, BasisPointScale, true, false, caster.isPet, ownerAttack, nil, true)
 		return
 	}
 
@@ -594,22 +732,36 @@ func (s *sim) executeSkillByTag(caster *unit, skillTag string) {
 		scaleBps = inst.scaleBps
 	}
 
-	if len(row.AtomicEffects) == 0 {
-		scaledMult := float64(row.DamageMultiplierBps) * float64(scaleBps) / float64(BasisPointScale)
-		result := s.resolveHit(caster, primaryTarget, row.SkillTag, scaledMult, true, false, caster.isPet, ownerAttack, nil)
-		if result.hpLoss > 0 {
-			s.chargeTargetEnergy(primaryTarget, result.hpLoss)
+	if len(skillSpec.AtomicEffects) == 0 {
+		scaledMult := float64(skillSpec.DamageMultiplierBps) * float64(scaleBps) / float64(BasisPointScale)
+		if !s.rules.EnablePhase2Stack && !hasExplicitPolicy {
+			result := s.resolveHit(caster, primaryTarget, skillSpec.SkillTag, scaledMult, true, false, caster.isPet, ownerAttack, nil)
+			if result.hpLoss > 0 {
+				s.chargeTargetEnergy(primaryTarget, result.hpLoss)
+			}
+			return
 		}
+		s.resolveDirectDamageWithPolicy(caster, skillSpec.SkillTag, skillPolicy, pierceRatio, scaledMult, true, false, caster.isPet, ownerAttack, nil, true)
 		return
 	}
 
-	for _, spec := range row.AtomicEffects {
-		s.executeAtomicEffect(caster, primaryTarget, scaleAtomicEffect(spec, scaleBps))
+	for _, spec := range skillSpec.AtomicEffects {
+		if s.ended {
+			break
+		}
+		scaled := scaleAtomicEffectSpec(spec, scaleBps)
+		if scaled.TargetPolicy == "" && hasExplicitPolicy {
+			scaled.TargetPolicy = skillPolicy
+		}
+		if scaled.PierceRatioBps <= 0 && skillSpec.PierceRatioBps > 0 {
+			scaled.PierceRatioBps = skillSpec.PierceRatioBps
+		}
+		s.executeAtomicEffectSpec(caster, primaryTarget, scaled, skillTag)
 	}
 }
 
-//scaleAtomicEffect按技能星级万分比缩放原子效果的数值与倍率字段
-func scaleAtomicEffect(spec config.AtomicEffect, scaleBps int) config.AtomicEffect {
+// scaleAtomicEffectSpec按技能星级万分比缩放原子效果的数值与倍率字段
+func scaleAtomicEffectSpec(spec AtomicEffectSpec, scaleBps int) AtomicEffectSpec {
 	if scaleBps <= 0 || scaleBps == BasisPointScale {
 		return spec
 	}
@@ -622,26 +774,142 @@ func scaleAtomicEffect(spec config.AtomicEffect, scaleBps int) config.AtomicEffe
 	return spec
 }
 
-// executeAtomicEffect执行单条原子效果
-func (s *sim) executeAtomicEffect(caster *unit, primaryTarget *unit, spec config.AtomicEffect) {
-	if caster == nil {
+// resolveDirectDamageWithPolicy按TargetPolicy执行直伤结算（含SweepAll全体独立结算与Pierce穿透波及）。
+func (s *sim) resolveDirectDamageWithPolicy(attacker *unit, skillTag string, policy TargetPolicy, pierceRatioBps int, multiplierBps float64, canCrit bool, ignoreDodge bool, isPetDamage bool, attackOverride float64, extraFlags []string, chargeTarget bool) hitResult {
+	targets := s.resolveTargets(attacker, policy)
+	if len(targets) == 0 {
+		return hitResult{}
+	}
+	switch policy {
+	case TargetSweepAll:
+		var combined hitResult
+		for _, target := range targets {
+			if s.ended {
+				break
+			}
+			if target == nil || !target.alive() {
+				continue
+			}
+			res := s.resolveHit(attacker, target, skillTag, multiplierBps, canCrit, ignoreDodge, isPetDamage, attackOverride, extraFlags)
+			if chargeTarget && res.hpLoss > 0 && target.alive() {
+				s.chargeTargetEnergy(target, res.hpLoss)
+			}
+			if res.hit {
+				combined.hit = true
+			}
+			if res.crit {
+				combined.crit = true
+			}
+			combined.damage += res.damage
+			combined.shieldAbsorbed += res.shieldAbsorbed
+			combined.hpLoss += res.hpLoss
+			combined.heal += res.heal
+		}
+		s.lastHitLanded = combined.hit
+		return combined
+	case TargetPierce:
+		primary := targets[0]
+		var secondary *unit
+		if len(targets) >= 2 {
+			secondary = targets[1]
+		}
+		primaryRes := s.resolveHit(attacker, primary, skillTag, multiplierBps, canCrit, ignoreDodge, isPetDamage, attackOverride, extraFlags)
+		if chargeTarget && primaryRes.hpLoss > 0 && primary.alive() {
+			s.chargeTargetEnergy(primary, primaryRes.hpLoss)
+		}
+		if primaryRes.hit && primaryRes.damage > 0 && !s.ended {
+			if pierceRatioBps <= 0 {
+				pierceRatioBps = s.rules.DefaultPierceRatioBps
+			}
+			if pierceRatioBps <= 0 {
+				pierceRatioBps = DefaultPierceRatioBps
+			}
+			secondary = s.resolvePierceFallback(attacker, primary, secondary)
+			if secondary != nil && secondary.alive() {
+				pierceDmg := math.Max(1, math.Floor(primaryRes.damage*float64(pierceRatioBps)/BasisPointScale))
+				s.applyDirectBurstDamage(attacker, secondary, pierceDmg, extraFlags)
+			}
+		}
+		return primaryRes
+	default:
+		target := targets[0]
+		res := s.resolveHit(attacker, target, skillTag, multiplierBps, canCrit, ignoreDodge, isPetDamage, attackOverride, extraFlags)
+		if chargeTarget && res.hpLoss > 0 && target.alive() {
+			s.chargeTargetEnergy(target, res.hpLoss)
+		}
+		return res
+	}
+}
+
+// executeAtomicEffectSpec执行单条战斗核原子效果规格，支持Phase 2寻靶策略、SummonUnit与SacrificeUnit。
+func (s *sim) executeAtomicEffectSpec(caster *unit, primaryTarget *unit, spec AtomicEffectSpec, skillTag string) {
+	if caster == nil || s.ended {
 		return
 	}
-	affected := s.resolveTarget(caster, spec.AffectEnemySide, spec.EffectType == "GrantExtraAction")
-	if spec.AffectEnemySide && !spec.IgnoreDodge && primaryTarget != nil {
-		affected = primaryTarget
+	//缺省字段兼容：外部构造AtomicEffectSpec未填ChanceBps/ScaleStat/Condition时给安全默认。
+	if spec.ChanceBps == 0 {
+		spec.ChanceBps = BasisPointScale
+	}
+	if spec.Condition == "" {
+		spec.Condition = "None"
+	}
+	if spec.ScaleStat == "" {
+		spec.ScaleStat = "Attack"
+	}
+	if spec.ProcChanceBps == 0 {
+		spec.ProcChanceBps = BasisPointScale
+	}
+
+	//召唤与献祭属于己方栈操作原语，先过条件与概率检定后直接执行。
+	if spec.EffectType == "SummonUnit" {
+		if spec.Summon == nil {
+			return
+		}
+		if !s.checkConditionSpec(spec, caster, caster) || !s.rng.rollBps(spec.ChanceBps) {
+			return
+		}
+		s.executeSummonUnit(caster, *spec.Summon)
+		return
+	}
+	if spec.EffectType == "SacrificeUnit" {
+		if spec.Sacrifice == nil {
+			return
+		}
+		if !s.checkConditionSpec(spec, caster, caster) || !s.rng.rollBps(spec.ChanceBps) {
+			return
+		}
+		s.executeSacrificeUnit(caster, *spec.Sacrifice)
+		return
+	}
+
+	policy, hasExplicitPolicy := s.resolveEffectiveTargetPolicy(caster, skillTag, spec.TargetPolicy)
+	usePhase2Policy := spec.AffectEnemySide && (s.rules.EnablePhase2Stack || hasExplicitPolicy)
+
+	var affected *unit
+	var enemyTargets []*unit
+	if usePhase2Policy {
+		enemyTargets = s.resolveTargets(caster, policy)
+		if len(enemyTargets) == 0 {
+			return
+		}
+		affected = enemyTargets[0]
+	} else {
+		affected = s.resolveTarget(caster, spec.AffectEnemySide, spec.EffectType == "GrantExtraAction")
+		if spec.AffectEnemySide && !spec.IgnoreDodge && primaryTarget != nil {
+			affected = primaryTarget
+		}
 	}
 	if affected == nil {
 		return
 	}
 
-	conditionMet := s.checkCondition(spec, caster, affected)
+	conditionMet := s.checkConditionSpec(spec, caster, affected)
 	if !conditionMet || !s.rng.rollBps(spec.ChanceBps) {
 		return
 	}
 
 	applyConditionalBonus := spec.Condition != "None" && conditionMet
-	scaleValue := s.resolveScaleValue(spec, caster, affected)
+	scaleValue := s.resolveScaleValueSpec(spec, caster, affected)
 	effectiveMultiplier := spec.MultiplierBps
 	if applyConditionalBonus {
 		effectiveMultiplier += spec.ConditionalBonusBps
@@ -659,17 +927,22 @@ func (s *sim) executeAtomicEffect(caster *unit, primaryTarget *unit, spec config
 	scaledAmount := scaleValue * float64(effectiveMultiplier) / BasisPointScale
 
 	ownerAttack := 0.0
-	if caster.isPet {
-		if owner := s.resolveTarget(caster, false, false); owner != nil {
+	if spec.ScaleStat == "OwnerAttack" || (caster.isPet && (!caster.canBeTargeted || caster.stat(config.StatAttack) <= 0)) {
+		if owner := s.heroOf(caster.team); owner != nil {
 			ownerAttack = owner.stat(config.StatAttack)
 		}
 	}
 
 	switch spec.EffectType {
 	case "DirectDamage":
-		result := s.resolveHit(caster, affected, "", float64(effectiveMultiplier), spec.CanCrit, spec.IgnoreDodge, spec.IsPetDamage, ownerAttack, nil)
-		if result.hpLoss > 0 {
-			s.chargeTargetEnergy(affected, result.hpLoss)
+		if usePhase2Policy {
+			pierceRatio := s.resolveEffectivePierceRatioBps(caster, skillTag, spec.PierceRatioBps)
+			s.resolveDirectDamageWithPolicy(caster, "", policy, pierceRatio, float64(effectiveMultiplier), spec.CanCrit, spec.IgnoreDodge, spec.IsPetDamage, ownerAttack, nil, true)
+		} else {
+			result := s.resolveHit(caster, affected, "", float64(effectiveMultiplier), spec.CanCrit, spec.IgnoreDodge, spec.IsPetDamage, ownerAttack, nil)
+			if result.hpLoss > 0 {
+				s.chargeTargetEnergy(affected, result.hpLoss)
+			}
 		}
 	case "Heal":
 		healBonus := 1.0 + caster.stat(config.StatHealBonus)/BasisPointScale
@@ -679,20 +952,42 @@ func (s *sim) executeAtomicEffect(caster *unit, primaryTarget *unit, spec config
 		_, appliedShield, _, _ := s.applyResourceChange(affected, 0, scaledAmount, 0, 0)
 		s.addResourceOutcome(caster, affected, 0, appliedShield, 0)
 	case "ModifyEnergy":
-		energyDelta := scaledAmount
-		if spec.FlatValue != 0 {
-			energyDelta = spec.FlatValue
+		targets := []*unit{affected}
+		if usePhase2Policy && len(enemyTargets) > 1 {
+			targets = enemyTargets
 		}
-		_, _, appliedEnergy, _ := s.applyResourceChange(affected, 0, 0, energyDelta, 0)
-		s.addResourceOutcome(caster, affected, 0, 0, appliedEnergy)
+		for _, target := range targets {
+			if s.ended || target == nil || !target.alive() {
+				continue
+			}
+			energyDelta := scaledAmount
+			if spec.FlatValue != 0 {
+				energyDelta = spec.FlatValue
+			}
+			_, _, appliedEnergy, _ := s.applyResourceChange(target, 0, 0, energyDelta, 0)
+			s.addResourceOutcome(caster, target, 0, 0, appliedEnergy)
+		}
 	case "ApplyStatBuff", "ApplyControl", "ApplyDot":
-		dotSnapshot := 0.0
-		if spec.EffectType == "ApplyDot" {
-			dotSnapshot = scaledAmount
+		targets := []*unit{affected}
+		if usePhase2Policy && len(enemyTargets) > 1 {
+			targets = enemyTargets
 		}
-		applied, ok := s.applyTurnEffect(caster, affected, spec, dotSnapshot)
-		if ok && applied != nil {
-			s.addBuffOutcome(caster, affected, *applied)
+		cfgSpec := toConfigAtomicEffect(spec)
+		for _, target := range targets {
+			if s.ended || target == nil || !target.alive() {
+				continue
+			}
+			dotSnapshot := 0.0
+			if spec.EffectType == "ApplyDot" {
+				//炼傀魔尊：最大生命派生DoT基础伤害倍率。
+				dotMultiplier := 1 + caster.derived.Meta.DotDamageBps/BasisPointScale
+				dotAmount := s.resolveScaleValueSpec(spec, caster, target) * float64(effectiveMultiplier) / BasisPointScale
+				dotSnapshot = dotAmount * math.Max(MinimumMultiplier, dotMultiplier)
+			}
+			applied, ok := s.applyTurnEffect(caster, target, cfgSpec, dotSnapshot)
+			if ok && applied != nil {
+				s.addBuffOutcome(caster, target, *applied)
+			}
 		}
 	case "GrantExtraAction":
 		if spec.ExtraActionTag != "" && affected.findSkill(spec.ExtraActionTag) != nil && s.rng.rollBps(spec.ProcChanceBps) {
@@ -703,8 +998,8 @@ func (s *sim) executeAtomicEffect(caster *unit, primaryTarget *unit, spec config
 	}
 }
 
-// checkCondition检查原子效果的前置条件
-func (s *sim) checkCondition(spec config.AtomicEffect, caster *unit, target *unit) bool {
+// checkConditionSpec检查原子效果的前置条件
+func (s *sim) checkConditionSpec(spec AtomicEffectSpec, caster *unit, target *unit) bool {
 	switch spec.Condition {
 	case "TargetHasTag":
 		return spec.ConditionTag != "" && target.hasState(spec.ConditionTag)
@@ -718,13 +1013,13 @@ func (s *sim) checkCondition(spec config.AtomicEffect, caster *unit, target *uni
 	return true
 }
 
-// resolveScaleValue按缩放来源换算效果基数
-func (s *sim) resolveScaleValue(spec config.AtomicEffect, caster *unit, target *unit) float64 {
+// resolveScaleValueSpec按缩放来源换算效果基数
+func (s *sim) resolveScaleValueSpec(spec AtomicEffectSpec, caster *unit, target *unit) float64 {
 	switch spec.ScaleStat {
 	case "Attack":
 		return caster.stat(config.StatAttack)
 	case "OwnerAttack":
-		if owner := s.resolveTarget(caster, false, false); owner != nil {
+		if owner := s.heroOf(caster.team); owner != nil {
 			return owner.stat(config.StatAttack)
 		}
 		return caster.stat(config.StatAttack)
@@ -736,40 +1031,124 @@ func (s *sim) resolveScaleValue(spec config.AtomicEffect, caster *unit, target *
 	return 1
 }
 
-// resolveTarget按单位身份标签解析目标单位
+// resolveTargets按寻靶策略返回敌方目标列表，支持FrontFirst/SweepAll/Pierce/LockHero/SnipeBack/LowestHp。
+func (s *sim) resolveTargets(caster *unit, policy TargetPolicy) []*unit {
+	if caster == nil {
+		return nil
+	}
+	targetTeam := oppositeTeam(caster.team)
+	if targetTeam == TeamInvalid {
+		return nil
+	}
+	switch policy {
+	case TargetSweepAll:
+		return s.livingTargetable(targetTeam)
+	case TargetLockHero:
+		if hero := s.heroOf(targetTeam); hero != nil && hero.alive() && hero.canBeTargeted {
+			return []*unit{hero}
+		}
+		return nil
+	case TargetSnipeBack:
+		candidates := s.livingTargetable(targetTeam)
+		if len(candidates) == 0 {
+			return nil
+		}
+		return []*unit{candidates[len(candidates)-1]}
+	case TargetLowestHp:
+		candidates := s.livingTargetable(targetTeam)
+		var best *unit
+		for _, candidate := range candidates {
+			if best == nil || candidate.hp < best.hp {
+				best = candidate
+			}
+		}
+		if best == nil {
+			return nil
+		}
+		return []*unit{best}
+	case TargetPierce:
+		candidates := s.livingTargetable(targetTeam)
+		if len(candidates) == 0 {
+			return nil
+		}
+		if len(candidates) >= 2 {
+			return candidates[:2]
+		}
+		primary := candidates[0]
+		if hero := s.heroOf(targetTeam); hero != nil && hero.alive() && hero.canBeTargeted && hero != primary {
+			return []*unit{primary, hero}
+		}
+		return []*unit{primary}
+	default:
+		candidates := s.livingTargetable(targetTeam)
+		if len(candidates) == 0 {
+			return nil
+		}
+		return candidates[:1]
+	}
+}
+
+// livingTargetable返回指定阵营按槽位顺序排列的可被选中存活单位。
+func (s *sim) livingTargetable(team Team) []*unit {
+	if s.rules.EnablePhase2Stack {
+		stack := s.livingStack(team)
+		ordered := make([]*unit, 0, len(stack))
+		for _, candidate := range stack {
+			if candidate.canBeTargeted {
+				ordered = append(ordered, candidate)
+			}
+		}
+		return ordered
+	}
+	ordered := make([]*unit, 0, len(s.units))
+	for _, candidate := range s.units {
+		if candidate.team != team || !candidate.alive() || !candidate.canBeTargeted {
+			continue
+		}
+		ordered = append(ordered, candidate)
+	}
+	sort.SliceStable(ordered, func(left int, right int) bool {
+		return ordered[left].slotID < ordered[right].slotID
+	})
+	return ordered
+}
+
+// heroOf返回指定阵营的主角单位。
+func (s *sim) heroOf(team Team) *unit {
+	for _, candidate := range s.units {
+		if candidate.team == team && candidate.isHero {
+			return candidate
+		}
+	}
+	return nil
+}
+
+// resolveTarget按单位身份标签解析目标单位，等价于FrontFirst的单目标兼容入口。
 func (s *sim) resolveTarget(caster *unit, affectEnemySide bool, preferPet bool) *unit {
 	if caster == nil {
 		return nil
 	}
-	targetTeam := caster.team
 	if affectEnemySide {
-		targetTeam = oppositeTeam(caster.team)
-	}
-	if targetTeam == TeamInvalid {
+		if targets := s.resolveTargets(caster, TargetFrontFirst); len(targets) > 0 {
+			return targets[0]
+		}
 		return nil
 	}
-
-	if !affectEnemySide && !preferPet && !caster.isPet {
-		return caster
-	}
-
 	if preferPet {
-		if pet := s.findUnit(targetTeam, petUnitTag(targetTeam)); pet != nil {
+		if pet := s.findUnit(caster.team, petUnitTag(caster.team)); pet != nil && (!pet.canBeTargeted || pet.alive()) {
 			return pet
 		}
 	}
-	if character := s.findUnit(targetTeam, characterUnitTag(targetTeam)); character != nil {
+	if !caster.alive() {
+		if hero := s.heroOf(caster.team); hero != nil && hero.alive() {
+			return hero
+		}
+	}
+	if !caster.isPet || caster.canBeTargeted {
+		return caster
+	}
+	if character := s.findUnit(caster.team, characterUnitTag(caster.team)); character != nil {
 		return character
-	}
-	for _, candidate := range s.units {
-		if candidate.team == targetTeam && !candidate.isPet {
-			return candidate
-		}
-	}
-	for _, candidate := range s.units {
-		if candidate.team == targetTeam {
-			return candidate
-		}
 	}
 	return nil
 }
@@ -788,7 +1167,7 @@ func (s *sim) findUnit(team Team, tag string) *unit {
 
 // chargeAttackerEnergy结算攻方普攻充能
 func (s *sim) chargeAttackerEnergy(attacker *unit) {
-	if attacker == nil || !attacker.alive() {
+	if attacker == nil || !attacker.alive() || !attacker.hasEnergyBar || attacker.maxEnergy <= 0 {
 		return
 	}
 	gain := math.Min(NormalAttackEnergyGain, math.Max(0, attacker.maxEnergy-attacker.energy))
@@ -799,7 +1178,7 @@ func (s *sim) chargeAttackerEnergy(attacker *unit) {
 
 // chargeTargetEnergy结算受击方按扣血比例充能
 func (s *sim) chargeTargetEnergy(target *unit, hpLoss float64) {
-	if target == nil || !target.alive() || hpLoss <= 0 {
+	if target == nil || !target.alive() || !target.hasEnergyBar || hpLoss <= 0 {
 		return
 	}
 	maxHP := target.maxHP()
@@ -815,6 +1194,9 @@ func (s *sim) chargeTargetEnergy(target *unit, hpLoss float64) {
 
 // resolveRequiredEnergy读取大招释放所需能量门槛
 func (s *sim) resolveRequiredEnergy(caster *unit, instance *skillInstance) float64 {
+	if instance.spec != nil && instance.spec.EnergyCost > 0 {
+		return float64(instance.spec.EnergyCost)
+	}
 	if instance.row != nil && instance.row.EnergyCost > 0 {
 		return float64(instance.row.EnergyCost)
 	}
@@ -826,7 +1208,7 @@ func (s *sim) resolveRequiredEnergy(caster *unit, instance *skillInstance) float
 
 // tryQueueUltForUnit检查能量是否达到门槛并立即插队
 func (s *sim) tryQueueUltForUnit(caster *unit) {
-	if caster == nil || !caster.alive() {
+	if caster == nil || !caster.alive() || !caster.hasEnergyBar || caster.maxEnergy <= 0 {
 		return
 	}
 	for _, instance := range caster.skills {
@@ -849,19 +1231,22 @@ func (s *sim) rollCombo(chanceBps float64) (bool, float64) {
 
 // rollCounter按反击概率掷点
 func (s *sim) rollCounter(attacker *unit, target *unit) bool {
-	if target == nil || !target.alive() || target.isPet {
+	if target == nil || !target.alive() || !target.canBeTargeted || !target.allowCounter {
 		return false
 	}
-	chance := roundToInt(clamp(target.stat(config.StatCounter)-attacker.stat(config.StatAntiCounter), 0, BasisPointScale))
+	chance := roundToInt(clampRateBps(target.stat(config.StatCounter) - attacker.stat(config.StatAntiCounter)))
 	return s.rng.rollBps(chance)
 }
 
 // sendEvent向目标单位的全部匹配被动派发一次战斗事件
 func (s *sim) sendEvent(target *unit, eventTag string) {
-	if target == nil || eventTag == "" {
+	if target == nil || eventTag == "" || s.ended {
 		return
 	}
 	for _, instance := range target.skills {
+		if s.ended {
+			break
+		}
 		if instance.category != "PassiveTrigger" {
 			continue
 		}
@@ -872,12 +1257,58 @@ func (s *sim) sendEvent(target *unit, eventTag string) {
 	}
 }
 
+// sendDeadUnitEvent向已阵亡单位的OnSelfDied被动派发事件（允许阵亡单位执行亡语）。
+func (s *sim) sendDeadUnitEvent(dead *unit, eventTag string) {
+	if dead == nil || eventTag == "" || s.ended {
+		return
+	}
+	for _, instance := range dead.skills {
+		if s.ended {
+			break
+		}
+		if instance.category != "PassiveTrigger" {
+			continue
+		}
+		if instance.eventTag != eventTag {
+			continue
+		}
+		s.triggerDeadUnitPassive(instance)
+	}
+}
+
 // triggerPassive触发一次被动技能并写入一条被动行动步骤
 func (s *sim) triggerPassive(instance *skillInstance) {
 	owner := instance.owner
-	if owner == nil || !owner.alive() || instance.active {
+	if owner == nil || !owner.alive() || instance.active || s.ended {
 		return
 	}
+	if !s.enterChain() {
+		return
+	}
+	defer s.leaveChain()
+
+	instance.active = true
+	step := s.beginActionStep(owner, instance, false, false, true, "")
+	s.executeConfiguredAtomicEffects(owner, instance)
+	s.finalizeActionStep(step, owner)
+	instance.active = false
+}
+
+// triggerDeadUnitPassive触发已阵亡单位的亡语被动技能（受MaxChainDepth保护）。
+func (s *sim) triggerDeadUnitPassive(instance *skillInstance) {
+	owner := instance.owner
+	if owner == nil || instance.active || s.ended {
+		return
+	}
+	if !s.enterChain() {
+		return
+	}
+	defer s.leaveChain()
+
+	prev := s.allowDeadCaster
+	s.allowDeadCaster = true
+	defer func() { s.allowDeadCaster = prev }()
+
 	instance.active = true
 	step := s.beginActionStep(owner, instance, false, false, true, "")
 	s.executeConfiguredAtomicEffects(owner, instance)
@@ -887,7 +1318,13 @@ func (s *sim) triggerPassive(instance *skillInstance) {
 
 // executeConfiguredAtomicEffects带触发上限校验地执行技能配置的全部原子效果
 func (s *sim) executeConfiguredAtomicEffects(caster *unit, instance *skillInstance) {
-	if instance.row != nil && instance.row.MaxTriggerCount > 0 && instance.executed >= instance.row.MaxTriggerCount {
+	maxTrigger := 0
+	if instance.spec != nil {
+		maxTrigger = instance.spec.MaxTriggerCount
+	} else if instance.row != nil {
+		maxTrigger = instance.row.MaxTriggerCount
+	}
+	if maxTrigger > 0 && instance.executed >= maxTrigger {
 		return
 	}
 	instance.executed++

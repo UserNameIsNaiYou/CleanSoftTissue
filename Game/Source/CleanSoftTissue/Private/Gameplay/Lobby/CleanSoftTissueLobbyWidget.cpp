@@ -1,25 +1,28 @@
 #include "Gameplay/Lobby/CleanSoftTissueLobbyWidget.h"
 
 #include "Base/Support/Log/CleanSoftTissueLog.h"
-#include "Base/Support/Network/CleanSoftTissueNetworkSubsystem.h"
-#include "Base/Support/Scenario/CleanSoftTissueScenarioSubsystem.h"
 #include "Base/Support/UI/CleanSoftTissueUIStyle.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Components/EditableTextBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/ScaleBox.h"
-#include "Components/ScaleBoxSlot.h"
+#include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
-#include "Engine/GameInstance.h"
-#include "Engine/Texture2D.h"
-#include "Gameplay/Match/CleanSoftTissueMatchSubsystem.h"
-#include "GameplayTagContainer.h"
-#include "HAL/PlatformApplicationMisc.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/World.h"
+#include "Gameplay/Lobby/CleanSoftTissueScenarioLobby.h"
+#include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Styling/SlateTypes.h"
 
 namespace CleanSoftTissueLobbyWidgetPrivate
@@ -28,6 +31,14 @@ namespace CleanSoftTissueLobbyWidgetPrivate
 
 	constexpr float DesignWidth = UiStyle::CanvasWidth;
 	constexpr float DesignHeight = UiStyle::CanvasHeight;
+
+	//6张T-019正式大厅PNG路径常量（相对Game/Content）
+	const TCHAR* PngLogoTitle = TEXT("Art/ui/ui_logo_title.png");
+	const TCHAR* PngGameIcon = TEXT("Art/ui/ui_game_icon.png");
+	const TCHAR* PngIcoSettings = TEXT("Art/ui/ui_ico_settings.png");
+	const TCHAR* PngIcoAnnouncement = TEXT("Art/ui/ui_ico_announcement.png");
+	const TCHAR* PngIcoAbout = TEXT("Art/ui/ui_ico_about.png");
+	const TCHAR* PngIcoQuit = TEXT("Art/ui/ui_ico_quit.png");
 
 	UCanvasPanelSlot* Place(UCanvasPanel* Canvas, UWidget* Child, FVector2D Pos, FVector2D Size, int32 ZOrder = 1)
 	{
@@ -79,90 +90,306 @@ namespace CleanSoftTissueLobbyWidgetPrivate
 		return AddLabel(Tree, Canvas, Text, FontSize, Color, FVector2D(Pos.X, TextY), FVector2D(Size.X, TextHeight), ZOrder, Justify, bWrap);
 	}
 
-	UButton* AddPillButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		const FLinearColor& NormalFill, const FLinearColor& HoverFill, const FLinearColor& PressFill, const FLinearColor& TextColor,
-		FVector2D Pos, FVector2D Size, int32 ZOrder = 4, const FLinearColor& OutlineColor = UiStyle::Transparent, float OutlineWidth = 0.0f)
+	UTextBlock* MakeText(UWidgetTree* Tree, const FString& Text, int32 FontSize, const FLinearColor& Color,
+		ETextJustify::Type Justify = ETextJustify::Left, bool bWrap = false)
 	{
-		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
-		FButtonStyle ButtonStyle = Btn->GetStyle();
-		ButtonStyle.Normal = UiStyle::MakePillBrush(NormalFill, Size.Y, OutlineColor, OutlineWidth);
-		ButtonStyle.Hovered = UiStyle::MakePillBrush(HoverFill, Size.Y, OutlineColor, OutlineWidth);
-		ButtonStyle.Pressed = UiStyle::MakePillBrush(PressFill, Size.Y, OutlineColor, OutlineWidth);
-		ButtonStyle.Disabled = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::Line, UiStyle::HairlineWidth);
-		ButtonStyle.NormalPadding = FMargin(0.0f);
-		ButtonStyle.PressedPadding = FMargin(0.0f);
-		Btn->SetStyle(ButtonStyle);
-
 		UTextBlock* Txt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		Txt->SetText(FText::FromString(Label));
+		Txt->SetText(FText::FromString(Text));
 		FSlateFontInfo FontInfo = Txt->GetFont();
 		FontInfo.Size = FontSize;
 		Txt->SetFont(FontInfo);
-		Txt->SetColorAndOpacity(FSlateColor(TextColor));
-		Txt->SetJustification(ETextJustify::Center);
+		Txt->SetColorAndOpacity(FSlateColor(Color));
+		Txt->SetJustification(Justify);
+		Txt->SetAutoWrapText(bWrap);
 		Txt->SetVisibility(ESlateVisibility::HitTestInvisible);
+		return Txt;
+	}
+
+	void ApplyPillButtonStyle(UButton* Btn, float Height, const FLinearColor& NormalFill, const FLinearColor& HoverFill,
+		const FLinearColor& PressFill, const FLinearColor& NormalOutline = UiStyle::Transparent, float OutlineWidth = 0.0f,
+		const FLinearColor& HoverOutline = UiStyle::Transparent, const FLinearColor& PressOutline = UiStyle::Transparent)
+	{
+		if (!Btn)
+		{
+			return;
+		}
+		const FLinearColor EffectiveHoverOutline = (HoverOutline.A > 0.0f) ? HoverOutline : NormalOutline;
+		const FLinearColor EffectivePressOutline = (PressOutline.A > 0.0f) ? PressOutline : EffectiveHoverOutline;
+		const float PressOutlineWidth = (OutlineWidth > 0.0f) ? FMath::Max(OutlineWidth, UiStyle::EmphasisWidth) : 0.0f;
+
+		FButtonStyle ButtonStyle = Btn->GetStyle();
+		ButtonStyle.Normal = UiStyle::MakePillBrush(NormalFill, Height, NormalOutline, OutlineWidth);
+		ButtonStyle.Hovered = UiStyle::MakePillBrush(HoverFill, Height, EffectiveHoverOutline, OutlineWidth);
+		ButtonStyle.Pressed = UiStyle::MakePillBrush(PressFill, Height, EffectivePressOutline, PressOutlineWidth);
+		ButtonStyle.Disabled = UiStyle::MakePillBrush(UiStyle::CardSub, Height, UiStyle::Line, UiStyle::HairlineWidth);
+		ButtonStyle.NormalPadding = FMargin(0.0f);
+		ButtonStyle.PressedPadding = FMargin(0.0f);
+		Btn->SetStyle(ButtonStyle);
+	}
+
+	UButton* AddPillButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
+		const FLinearColor& NormalFill, const FLinearColor& HoverFill, const FLinearColor& PressFill, const FLinearColor& TextColor,
+		FVector2D Pos, FVector2D Size, int32 ZOrder = 4,
+		const FLinearColor& NormalOutline = UiStyle::Transparent, float OutlineWidth = 0.0f,
+		const FLinearColor& HoverOutline = UiStyle::Transparent, const FLinearColor& PressOutline = UiStyle::Transparent,
+		UTextBlock** OutLabel = nullptr)
+	{
+		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		ApplyPillButtonStyle(Btn, Size.Y, NormalFill, HoverFill, PressFill, NormalOutline, OutlineWidth, HoverOutline, PressOutline);
+
+		UTextBlock* Txt = MakeText(Tree, Label, FontSize, TextColor, ETextJustify::Center, false);
 		Btn->AddChild(Txt);
 		if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(Txt->Slot))
 		{
 			BtnSlot->SetHorizontalAlignment(HAlign_Center);
 			BtnSlot->SetVerticalAlignment(VAlign_Center);
 		}
+		if (OutLabel)
+		{
+			*OutLabel = Txt;
+		}
 		Place(Canvas, Btn, Pos, Size, ZOrder);
 		return Btn;
 	}
 
-	UButton* AddPrimaryButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	//带左侧PNG小图标的胶囊按钮（加载失败时自动折叠图标保持居中纯文本）
+	UButton* AddIconPillButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, const TCHAR* IconPngPath,
+		int32 FontSize, const FLinearColor& NormalFill, const FLinearColor& HoverFill, const FLinearColor& PressFill,
+		const FLinearColor& TextColor, FVector2D Pos, FVector2D Size, int32 ZOrder,
+		const FLinearColor& NormalOutline, float OutlineWidth, const FLinearColor& HoverOutline, const FLinearColor& PressOutline)
 	{
-		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress,
-			UiStyle::Card, Pos, Size, ZOrder);
+		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		ApplyPillButtonStyle(Btn, Size.Y, NormalFill, HoverFill, PressFill, NormalOutline, OutlineWidth, HoverOutline, PressOutline);
+
+		UHorizontalBox* HBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		HBox->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Btn->AddChild(HBox);
+		if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(HBox->Slot))
+		{
+			BtnSlot->SetHorizontalAlignment(HAlign_Center);
+			BtnSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		USizeBox* IconBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		IconBox->SetWidthOverride(32.0f);
+		IconBox->SetHeightOverride(32.0f);
+		IconBox->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+		UImage* IconImg = Tree->ConstructWidget<UImage>(UImage::StaticClass());
+		IconImg->SetVisibility(ESlateVisibility::HitTestInvisible);
+		const bool bIconLoaded = FCleanSoftTissueLobbySettingsHelper::LoadPngFirstToImage(IconImg, IconPngPath);
+		if (bIconLoaded)
+		{
+			IconBox->AddChild(IconImg);
+			if (UHorizontalBoxSlot* IconSlot = HBox->AddChildToHorizontalBox(IconBox))
+			{
+				IconSlot->SetVerticalAlignment(VAlign_Center);
+				IconSlot->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+			}
+		}
+
+		UTextBlock* Txt = MakeText(Tree, Label, FontSize, TextColor, ETextJustify::Center, false);
+		if (UHorizontalBoxSlot* TextSlot = HBox->AddChildToHorizontalBox(Txt))
+		{
+			TextSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		Place(Canvas, Btn, Pos, Size, ZOrder);
+		return Btn;
 	}
 
-	UButton* AddGhostButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	UButton* MakeFlowPillButton(UWidgetTree* Tree, const FString& Label, int32 FontSize, float Width, float Height,
+		const FLinearColor& NormalFill, const FLinearColor& HoverFill, const FLinearColor& PressFill, const FLinearColor& TextColor,
+		const FLinearColor& NormalOutline, float OutlineWidth, const FLinearColor& HoverOutline, TObjectPtr<UTextBlock>* OutLabel = nullptr)
 	{
-		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLight,
-			UiStyle::Ink, Pos, Size, ZOrder, UiStyle::LineStrong, UiStyle::HairlineWidth);
+		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		ApplyPillButtonStyle(Btn, Height, NormalFill, HoverFill, PressFill, NormalOutline, OutlineWidth, HoverOutline, HoverOutline);
+
+		UTextBlock* Txt = MakeText(Tree, Label, FontSize, TextColor, ETextJustify::Center, false);
+		Btn->AddChild(Txt);
+		if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(Txt->Slot))
+		{
+			BtnSlot->SetHorizontalAlignment(HAlign_Center);
+			BtnSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		if (OutLabel)
+		{
+			*OutLabel = Txt;
+		}
+		return Btn;
 	}
 
-	UButton* AddDangerOutlineButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	void ApplySegmentedButtonSelection(UButton* Btn, UTextBlock* Label, float Height, bool bSelected, bool bEnabled = true)
 	{
-		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Card, UiStyle::VermilionLight, UiStyle::VermilionLight,
-			UiStyle::Vermilion, Pos, Size, ZOrder, UiStyle::Vermilion, UiStyle::HairlineWidth);
+		if (!Btn)
+		{
+			return;
+		}
+		Btn->SetIsEnabled(bEnabled);
+		if (!bEnabled)
+		{
+			ApplyPillButtonStyle(Btn, Height, UiStyle::CardSub, UiStyle::CardSub, UiStyle::CardSub, UiStyle::Line, UiStyle::HairlineWidth);
+			if (Label)
+			{
+				Label->SetColorAndOpacity(FSlateColor(UiStyle::InkDim));
+			}
+			return;
+		}
+
+		if (bSelected)
+		{
+			ApplyPillButtonStyle(Btn, Height, UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress, UiStyle::Green, UiStyle::HairlineWidth);
+			if (Label)
+			{
+				Label->SetColorAndOpacity(FSlateColor(UiStyle::Card));
+			}
+		}
+		else
+		{
+			ApplyPillButtonStyle(Btn, Height, UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine,
+				UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+			if (Label)
+			{
+				Label->SetColorAndOpacity(FSlateColor(UiStyle::InkMid));
+			}
+		}
 	}
 
-	UButton* AddDangerButton(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Label, int32 FontSize,
-		FVector2D Pos, FVector2D Size, int32 ZOrder = 4)
+	//构建统一弹窗外壳（全屏防穿透遮罩 + 居中卡片 + 标题栏 + 关闭按钮 + 分隔线）
+	struct FModalShellResult
 	{
-		return AddPillButton(Tree, Canvas, Label, FontSize, UiStyle::Vermilion, UiStyle::VermilionHover, UiStyle::Vermilion,
-			UiStyle::Card, Pos, Size, ZOrder);
+		UCanvasPanel* OverlayRoot = nullptr;
+		UCanvasPanel* CardCanvas = nullptr;
+		UButton* ScrimButton = nullptr;
+		UButton* CloseButton = nullptr;
+	};
+
+	FModalShellResult BuildModalShell(UWidgetTree* Tree, UCanvasPanel* ParentCanvas, const FString& Title,
+		FVector2D CardSize, int32 ZOrder, bool bIncludeCloseButton = true)
+	{
+		FModalShellResult Result;
+
+		UCanvasPanel* Overlay = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+		Place(ParentCanvas, Overlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), ZOrder);
+		Overlay->SetVisibility(ESlateVisibility::Collapsed);
+		Result.OverlayRoot = Overlay;
+
+		UButton* ScrimBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		FButtonStyle ScrimStyle = ScrimBtn->GetStyle();
+		const FSlateBrush ScrimBrush = UiStyle::MakeRoundedBrush(UiStyle::Scrim, 0.0f);
+		ScrimStyle.Normal = ScrimBrush;
+		ScrimStyle.Hovered = ScrimBrush;
+		ScrimStyle.Pressed = ScrimBrush;
+		ScrimBtn->SetStyle(ScrimStyle);
+		Place(Overlay, ScrimBtn, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+		Result.ScrimButton = ScrimBtn;
+
+		const FVector2D CardPos((DesignWidth - CardSize.X) * 0.5f, (DesignHeight - CardSize.Y) * 0.5f);
+		UCanvasPanel* CardCanvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+		Place(Overlay, CardCanvas, CardPos, CardSize, 2);
+		Result.CardCanvas = CardCanvas;
+
+		//Visible阻挡点击穿透至ScrimButton
+		UImage* CardBg = AddSurface(Tree, CardCanvas, UiStyle::MakeCardBrush(), FVector2D(0.0f, 0.0f), CardSize, 0);
+		CardBg->SetVisibility(ESlateVisibility::Visible);
+
+		AddLabel(Tree, CardCanvas, Title, UiStyle::FontSizeHero, UiStyle::Ink,
+			FVector2D(48.0f, 34.0f), FVector2D(CardSize.X - 240.0f, 48.0f), 2);
+
+		if (bIncludeCloseButton)
+		{
+			Result.CloseButton = AddPillButton(Tree, CardCanvas, TEXT("关闭"), UiStyle::FontSizeBody,
+				UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+				FVector2D(CardSize.X - 48.0f - 140.0f, 28.0f), FVector2D(140.0f, 56.0f), 4,
+				UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+		}
+
+		AddHairline(Tree, CardCanvas, FVector2D(48.0f, 108.0f), FVector2D(CardSize.X - 96.0f, UiStyle::HairlineWidth), 2);
+		return Result;
 	}
 
-	UEditableTextBox* AddPillInput(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& HintText,
-		FVector2D Pos, FVector2D Size, int32 ZOrder)
+	//创建设置面板单行SubCard容器并返回右侧控件承载HorizontalBox
+	UHorizontalBox* AddSettingsRowCard(UWidgetTree* Tree, UScrollBox* ScrollBox, const FString& Title, const FString& Desc, TObjectPtr<UTextBlock>* OutDescText = nullptr)
 	{
-		UEditableTextBox* Input = Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
-		Input->SetHintText(FText::FromString(HintText));
-		FEditableTextBoxStyle InputStyle = Input->GetWidgetStyle();
-		InputStyle.BackgroundImageNormal = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::LineStrong, UiStyle::HairlineWidth);
-		InputStyle.BackgroundImageHovered = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::Green, UiStyle::HairlineWidth);
-		InputStyle.BackgroundImageFocused = UiStyle::MakePillBrush(UiStyle::Card, Size.Y, UiStyle::Green, UiStyle::EmphasisWidth);
-		InputStyle.BackgroundImageReadOnly = UiStyle::MakePillBrush(UiStyle::CardSub, Size.Y, UiStyle::Line, UiStyle::HairlineWidth);
-		InputStyle.Padding = FMargin(24.0f, 0.0f);
-		InputStyle.ForegroundColor = FSlateColor(UiStyle::Ink);
-		InputStyle.FocusedForegroundColor = FSlateColor(UiStyle::Ink);
-		InputStyle.ReadOnlyForegroundColor = FSlateColor(UiStyle::InkMid);
-		InputStyle.TextStyle.Font.Size = UiStyle::FontSizeBody;
-		InputStyle.TextStyle.SetColorAndOpacity(FSlateColor(UiStyle::Ink));
-		Input->SetWidgetStyle(InputStyle);
-		Place(Canvas, Input, Pos, Size, ZOrder);
-		return Input;
+		USizeBox* RowSizeBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		RowSizeBox->SetHeightOverride(104.0f);
+
+		UBorder* RowBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		RowBorder->SetBrush(UiStyle::MakeSubCardBrush());
+		RowBorder->SetPadding(FMargin(28.0f, 16.0f, 28.0f, 16.0f));
+		RowSizeBox->AddChild(RowBorder);
+
+		UHorizontalBox* RowHBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		RowBorder->AddChild(RowHBox);
+
+		UVerticalBox* LeftVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		if (UHorizontalBoxSlot* LeftSlot = RowHBox->AddChildToHorizontalBox(LeftVBox))
+		{
+			LeftSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			LeftSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UTextBlock* TitleTxt = MakeText(Tree, Title, UiStyle::FontSizeTitle, UiStyle::Ink);
+		LeftVBox->AddChildToVerticalBox(TitleTxt);
+
+		UTextBlock* DescTxt = MakeText(Tree, Desc, UiStyle::FontSizeCaption, UiStyle::InkDim);
+		if (UVerticalBoxSlot* DescSlot = LeftVBox->AddChildToVerticalBox(DescTxt))
+		{
+			DescSlot->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
+		}
+		if (OutDescText)
+		{
+			*OutDescText = DescTxt;
+		}
+
+		UHorizontalBox* RightHBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		if (UHorizontalBoxSlot* RightSlot = RowHBox->AddChildToHorizontalBox(RightHBox))
+		{
+			RightSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ScrollBox->AddChild(RowSizeBox)))
+		{
+			ScrollSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, UiStyle::GridGap));
+		}
+		return RightHBox;
+	}
+
+	void AddSizedButtonToHBox(UWidgetTree* Tree, UHorizontalBox* HBox, UButton* Btn, float Width, float Height, float LeftPadding = 0.0f)
+	{
+		USizeBox* Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		Box->SetWidthOverride(Width);
+		Box->SetHeightOverride(Height);
+		Box->AddChild(Btn);
+		if (UHorizontalBoxSlot* Slot = HBox->AddChildToHorizontalBox(Box))
+		{
+			Slot->SetVerticalAlignment(VAlign_Center);
+			Slot->SetPadding(FMargin(LeftPadding, 0.0f, 0.0f, 0.0f));
+		}
 	}
 }
 
+//*******************************************************************代理转发*******************************************************************//
+//绑定宿主与条目下标
+void UCleanSoftTissueLobbyIndexButtonProxy::Initialize(UCleanSoftTissueLobbyWidget* InOwner, int32 InIndex)
+{
+	OwnerWidget = InOwner;
+	ItemIndex = InIndex;
+}
+
+//转发按钮点击至宿主指定下标
+void UCleanSoftTissueLobbyIndexButtonProxy::HandleClicked()
+{
+	if (UCleanSoftTissueLobbyWidget* Host = OwnerWidget.Get())
+	{
+		Host->SelectAnnouncementByIndex(ItemIndex);
+	}
+}
+//*******************************************************************代理转发*******************************************************************//
+
+
 //*******************************************************************生命周期*******************************************************************//
-//按青岚Bento视觉规范构建大厅控件树
+//按青岚Bento规范构建纯标题大厅控件树
 TSharedRef<SWidget> UCleanSoftTissueLobbyWidget::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
@@ -172,122 +399,148 @@ TSharedRef<SWidget> UCleanSoftTissueLobbyWidget::RebuildWidget()
 	return Super::RebuildWidget();
 }
 
-//绑定子系统事件与按钮回调并刷新显示
+//绑定按钮回调并初始化版本与公告角标
 void UCleanSoftTissueLobbyWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	bPendingAbandonForNewSolo = false;
+	SetIsFocusable(true);
+	bQuitRequested = false;
+	ActiveModal = EActiveModal::None;
 
-	if (!bButtonsBound)
+	if (BtnStartGame) { BtnStartGame->OnClicked.RemoveAll(this); BtnStartGame->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickStartGame); }
+	if (BtnSettings) { BtnSettings->OnClicked.RemoveAll(this); BtnSettings->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickOpenSettings); }
+	if (BtnAnnouncements) { BtnAnnouncements->OnClicked.RemoveAll(this); BtnAnnouncements->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickOpenAnnouncements); }
+	if (BtnAbout) { BtnAbout->OnClicked.RemoveAll(this); BtnAbout->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickOpenAbout); }
+	if (BtnQuitGame) { BtnQuitGame->OnClicked.RemoveAll(this); BtnQuitGame->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickOpenQuitConfirm); }
+
+	if (BtnSettingsScrim) { BtnSettingsScrim->OnClicked.RemoveAll(this); BtnSettingsScrim->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSettingsCancel); }
+	if (BtnSettingsClose) { BtnSettingsClose->OnClicked.RemoveAll(this); BtnSettingsClose->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSettingsCancel); }
+	if (BtnSettingsCancel) { BtnSettingsCancel->OnClicked.RemoveAll(this); BtnSettingsCancel->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSettingsCancel); }
+	if (BtnSettingsResetDefaults) { BtnSettingsResetDefaults->OnClicked.RemoveAll(this); BtnSettingsResetDefaults->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSettingsResetDefaults); }
+	if (BtnSettingsApplySave) { BtnSettingsApplySave->OnClicked.RemoveAll(this); BtnSettingsApplySave->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSettingsApplySave); }
+
+	if (BtnMasterVolDec) { BtnMasterVolDec->OnClicked.RemoveAll(this); BtnMasterVolDec->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickMasterVolDec); }
+	if (BtnMasterVolInc) { BtnMasterVolInc->OnClicked.RemoveAll(this); BtnMasterVolInc->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickMasterVolInc); }
+	if (BtnMuteToggle) { BtnMuteToggle->OnClicked.RemoveAll(this); BtnMuteToggle->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickMuteToggle); }
+	if (BtnBgmVolDec) { BtnBgmVolDec->OnClicked.RemoveAll(this); BtnBgmVolDec->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickBgmVolDec); }
+	if (BtnBgmVolInc) { BtnBgmVolInc->OnClicked.RemoveAll(this); BtnBgmVolInc->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickBgmVolInc); }
+	if (BtnSfxVolDec) { BtnSfxVolDec->OnClicked.RemoveAll(this); BtnSfxVolDec->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSfxVolDec); }
+	if (BtnSfxVolInc) { BtnSfxVolInc->OnClicked.RemoveAll(this); BtnSfxVolInc->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSfxVolInc); }
+
+	if (BtnWindowModeFullscreen) { BtnWindowModeFullscreen->OnClicked.RemoveAll(this); BtnWindowModeFullscreen->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickWindowModeFullscreen); }
+	if (BtnWindowModeBorderless) { BtnWindowModeBorderless->OnClicked.RemoveAll(this); BtnWindowModeBorderless->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickWindowModeBorderless); }
+	if (BtnWindowModeWindowed) { BtnWindowModeWindowed->OnClicked.RemoveAll(this); BtnWindowModeWindowed->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickWindowModeWindowed); }
+
+	if (BtnResolution0) { BtnResolution0->OnClicked.RemoveAll(this); BtnResolution0->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickResolution0); }
+	if (BtnResolution1) { BtnResolution1->OnClicked.RemoveAll(this); BtnResolution1->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickResolution1); }
+	if (BtnResolution2) { BtnResolution2->OnClicked.RemoveAll(this); BtnResolution2->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickResolution2); }
+	if (BtnResolution3) { BtnResolution3->OnClicked.RemoveAll(this); BtnResolution3->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickResolution3); }
+
+	if (BtnVSyncToggle) { BtnVSyncToggle->OnClicked.RemoveAll(this); BtnVSyncToggle->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickVSyncToggle); }
+	if (BtnFps30) { BtnFps30->OnClicked.RemoveAll(this); BtnFps30->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickFps30); }
+	if (BtnFps60) { BtnFps60->OnClicked.RemoveAll(this); BtnFps60->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickFps60); }
+	if (BtnFps120) { BtnFps120->OnClicked.RemoveAll(this); BtnFps120->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickFps120); }
+	if (BtnFpsUnlimited) { BtnFpsUnlimited->OnClicked.RemoveAll(this); BtnFpsUnlimited->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickFpsUnlimited); }
+
+	if (BtnAnnouncementScrim) { BtnAnnouncementScrim->OnClicked.RemoveAll(this); BtnAnnouncementScrim->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+	if (BtnAnnouncementClose) { BtnAnnouncementClose->OnClicked.RemoveAll(this); BtnAnnouncementClose->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+	if (BtnAnnouncementFooterClose) { BtnAnnouncementFooterClose->OnClicked.RemoveAll(this); BtnAnnouncementFooterClose->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+
+	if (BtnAboutScrim) { BtnAboutScrim->OnClicked.RemoveAll(this); BtnAboutScrim->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+	if (BtnAboutClose) { BtnAboutClose->OnClicked.RemoveAll(this); BtnAboutClose->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+	if (BtnAboutFooterClose) { BtnAboutFooterClose->OnClicked.RemoveAll(this); BtnAboutFooterClose->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+
+	if (BtnQuitScrim) { BtnQuitScrim->OnClicked.RemoveAll(this); BtnQuitScrim->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+	if (BtnQuitCancel) { BtnQuitCancel->OnClicked.RemoveAll(this); BtnQuitCancel->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal); }
+	if (BtnQuitConfirm) { BtnQuitConfirm->OnClicked.RemoveAll(this); BtnQuitConfirm->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmQuitGame); }
+
+	//刷新版本号与关于面板构建信息
+	const FString VersionBadge = FCleanSoftTissueLobbySettingsHelper::GetFormattedVersionBadge();
+	if (TxtVersionTag)
 	{
-		bButtonsBound = true;
-		if (BtnRename) BtnRename->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickRename);
-		if (BtnOpenHistory) BtnOpenHistory->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickOpenHistory);
-		if (BtnReconnect) BtnReconnect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReconnect);
-		if (BtnCloseHistory) BtnCloseHistory->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseHistory);
-		if (BtnRefreshHistory) BtnRefreshHistory->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickRefreshHistory);
-		if (BtnHistoryPrevPage) BtnHistoryPrevPage->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickHistoryPrevPage);
-		if (BtnHistoryNextPage) BtnHistoryNextPage->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickHistoryNextPage);
-		if (BtnResumeMatch) BtnResumeMatch->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickResumeMatch);
-		if (BtnAbandonActive) BtnAbandonActive->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickAbandonActive);
-		if (BtnStartSolo) BtnStartSolo->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickStartSolo);
-		if (BtnRandomMatch) BtnRandomMatch->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickRandomMatch);
-		if (BtnDuoMatch) BtnDuoMatch->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickDuoMatch);
-		if (BtnConfirmSoloMode) BtnConfirmSoloMode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmSoloMode);
-		if (BtnConfirmMatchMode) BtnConfirmMatchMode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmMatchMode);
-		if (BtnConfirmDuoMode) BtnConfirmDuoMode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickConfirmDuoMode);
-		if (BtnReturnMainMenu) BtnReturnMainMenu->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReturnMainMenu);
-		if (BtnCloseDuoModal) BtnCloseDuoModal->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCloseDuoModal);
-		if (BtnCreateDuoRoom) BtnCreateDuoRoom->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCreateDuoRoom);
-		if (BtnJoinDuoRoom) BtnJoinDuoRoom->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickJoinDuoRoom);
-		if (BtnCopyDuoRoomCode) BtnCopyDuoRoomCode->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickCopyDuoRoomCode);
-		if (BtnStartDuoMatch) BtnStartDuoMatch->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickStartDuoMatch);
-		if (BtnLeaveDuoRoom) BtnLeaveDuoRoom->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickLeaveDuoRoom);
-		if (BtnBattleTest) BtnBattleTest->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickBattleTest);
-
-		if (HistoryMatchRows[0].BtnSelect) HistoryMatchRows[0].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch0);
-		if (HistoryMatchRows[1].BtnSelect) HistoryMatchRows[1].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch1);
-		if (HistoryMatchRows[2].BtnSelect) HistoryMatchRows[2].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch2);
-		if (HistoryMatchRows[3].BtnSelect) HistoryMatchRows[3].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch3);
-		if (HistoryMatchRows[4].BtnSelect) HistoryMatchRows[4].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch4);
-		if (HistoryMatchRows[5].BtnSelect) HistoryMatchRows[5].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch5);
-
-		if (HistoryBattleRows[0].BtnReplay) HistoryBattleRows[0].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle0);
-		if (HistoryBattleRows[1].BtnReplay) HistoryBattleRows[1].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle1);
-		if (HistoryBattleRows[2].BtnReplay) HistoryBattleRows[2].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle2);
-		if (HistoryBattleRows[3].BtnReplay) HistoryBattleRows[3].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle3);
-		if (HistoryBattleRows[4].BtnReplay) HistoryBattleRows[4].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle4);
-		if (HistoryBattleRows[5].BtnReplay) HistoryBattleRows[5].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle5);
-		if (HistoryBattleRows[6].BtnReplay) HistoryBattleRows[6].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle6);
-		if (HistoryBattleRows[7].BtnReplay) HistoryBattleRows[7].BtnReplay->OnClicked.AddDynamic(this, &UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle7);
+		TxtVersionTag->SetText(FText::FromString(VersionBadge));
+	}
+	if (TxtAboutVersionLine)
+	{
+		const FString ConfigTag = FCleanSoftTissueLobbySettingsHelper::GetBuildConfigurationTag();
+		const FString EngineSummary = ConfigTag.IsEmpty()
+			? TEXT("Unreal Engine 5.8")
+			: FString::Printf(TEXT("Unreal Engine 5.8 (%s)"), *ConfigTag);
+		TxtAboutVersionLine->SetText(FText::FromString(FString::Printf(
+			TEXT("版本：%s  |  %s"), *FCleanSoftTissueLobbySettingsHelper::GetProjectVersionText(), *EngineSummary)));
 	}
 
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
+	//检测是否有置顶公告以决定公告按钮右上角朱砂提醒点
+	LoadedAnnouncements = FCleanSoftTissueLobbySettingsHelper::LoadAnnouncements();
+	bool bHasPinnedAnnouncement = false;
+	for (const FCleanSoftTissueAnnouncementItem& Item : LoadedAnnouncements)
 	{
-		MatchSub->OnAuthUpdated.RemoveAll(this);
-		MatchSub->OnMatchStateUpdated.RemoveAll(this);
-		MatchSub->OnMatchRequestFailed.RemoveAll(this);
-		MatchSub->OnMatchHistoryUpdated.RemoveAll(this);
-		MatchSub->OnRoomUpdated.RemoveAll(this);
-
-		MatchSub->OnAuthUpdated.AddDynamic(this, &UCleanSoftTissueLobbyWidget::HandleAuthUpdated);
-		MatchSub->OnMatchStateUpdated.AddDynamic(this, &UCleanSoftTissueLobbyWidget::HandleMatchStateUpdated);
-		MatchSub->OnMatchRequestFailed.AddDynamic(this, &UCleanSoftTissueLobbyWidget::HandleMatchRequestFailed);
-		MatchSub->OnMatchHistoryUpdated.AddDynamic(this, &UCleanSoftTissueLobbyWidget::HandleMatchHistoryUpdated);
-		MatchSub->OnRoomUpdated.AddDynamic(this, &UCleanSoftTissueLobbyWidget::HandleRoomUpdated);
-
-		if (MatchSub->IsLoggedIn() && !MatchSub->IsRequestInFlight())
+		if (Item.bPinned)
 		{
-			MatchSub->FetchMatchHistory();
+			bHasPinnedAnnouncement = true;
+			break;
 		}
 	}
-	if (UGameInstance* GI = GetGameInstance())
+	if (ImgAnnouncementDot)
 	{
-		if (UCleanSoftTissueNetworkSubsystem* Network = GI->GetSubsystem<UCleanSoftTissueNetworkSubsystem>())
-		{
-			Network->OnWebSocketStateChanged.RemoveAll(this);
-			Network->OnWebSocketStateChanged.AddDynamic(this, &UCleanSoftTissueLobbyWidget::HandleWebSocketStateChanged);
-		}
+		ImgAnnouncementDot->SetVisibility((bHasPinnedAnnouncement && !bAnnouncementVisited)
+			? ESlateVisibility::SelfHitTestInvisible
+			: ESlateVisibility::Collapsed);
 	}
 
-	ShowMainMenu();
-	RefreshView();
-	RefreshStatsDisplay();
-	RefreshDuoRoomModal();
+	CloseActiveModal(false);
 }
 
-//解绑子系统事件
+//解绑全部按钮回调并清理代理引用
 void UCleanSoftTissueLobbyWidget::NativeDestruct()
 {
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
+	ClearAnnouncementListBindings();
+
+	UButton* AllButtons[] = {
+		BtnStartGame, BtnSettings, BtnAnnouncements, BtnAbout, BtnQuitGame,
+		BtnSettingsScrim, BtnSettingsClose, BtnSettingsCancel, BtnSettingsResetDefaults, BtnSettingsApplySave,
+		BtnMasterVolDec, BtnMasterVolInc, BtnMuteToggle, BtnBgmVolDec, BtnBgmVolInc, BtnSfxVolDec, BtnSfxVolInc,
+		BtnWindowModeFullscreen, BtnWindowModeBorderless, BtnWindowModeWindowed,
+		BtnResolution0, BtnResolution1, BtnResolution2, BtnResolution3,
+		BtnVSyncToggle, BtnFps30, BtnFps60, BtnFps120, BtnFpsUnlimited,
+		BtnAnnouncementScrim, BtnAnnouncementClose, BtnAnnouncementFooterClose,
+		BtnAboutScrim, BtnAboutClose, BtnAboutFooterClose,
+		BtnQuitScrim, BtnQuitCancel, BtnQuitConfirm
+	};
+	for (UButton* Button : AllButtons)
 	{
-		MatchSub->OnAuthUpdated.RemoveAll(this);
-		MatchSub->OnMatchStateUpdated.RemoveAll(this);
-		MatchSub->OnMatchRequestFailed.RemoveAll(this);
-		MatchSub->OnMatchHistoryUpdated.RemoveAll(this);
-		MatchSub->OnRoomUpdated.RemoveAll(this);
-	}
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UCleanSoftTissueNetworkSubsystem* Network = GI->GetSubsystem<UCleanSoftTissueNetworkSubsystem>())
+		if (Button)
 		{
-			Network->OnWebSocketStateChanged.RemoveAll(this);
+			Button->OnClicked.RemoveAll(this);
 		}
 	}
+
 	Super::NativeDestruct();
+}
+
+//支持Esc键关闭当前打开的弹窗
+FReply UCleanSoftTissueLobbyWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape && ActiveModal != EActiveModal::None)
+	{
+		CloseActiveModal(true);
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 //*******************************************************************生命周期*******************************************************************//
 
 
-//*******************************************************************界面刷新*******************************************************************//
-//构建2560x1440自适应缩放画布与全部控件
+//*******************************************************************界面构建*******************************************************************//
+//构建2560x1440标题大厅及4个互斥轻量弹窗
 void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 {
 	using namespace CleanSoftTissueLobbyWidgetPrivate;
+
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	WidgetTree->RootWidget = RootCanvas;
 
-	//全屏底色
+	//全屏宣纸暖白底色
 	UImage* FullBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	FullBg->SetBrush(UiStyle::MakeRoundedBrush(UiStyle::CanvasColor, 0.0f));
 	FullBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -298,7 +551,7 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 		BgSlot->SetZOrder(0);
 	}
 
-	//等比缩放容器，适配任意PIE窗口尺寸
+	//等比缩放容器，统一适配1920x1080/1280x720等任意窗口尺寸
 	UScaleBox* ScaleBox = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
 	ScaleBox->SetStretch(EStretch::ScaleToFit);
 	if (UCanvasPanelSlot* ScaleSlot = RootCanvas->AddChildToCanvas(ScaleBox))
@@ -316,1343 +569,1030 @@ void UCleanSoftTissueLobbyWidget::BuildWidgetTree()
 	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	SizeBox->AddChild(Canvas);
 
-	//大厅主菜单屏
-	UCanvasPanel* MainMenuCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, MainMenuCanvas, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 1);
-	MainMenuCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	PanelMainMenu = MainMenuCanvas;
+	BuildTitleLayer(Canvas);
+	BuildSettingsModal(Canvas);
+	BuildAnnouncementModal(Canvas);
+	BuildAboutModal(Canvas);
+	BuildQuitConfirmModal(Canvas);
+}
 
-	//1. 顶栏
-	AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakeCardBrush(), FVector2D(53.0f, 40.0f), FVector2D(2454.0f, 160.0f), 1);
-	AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakeCircleBrush(80.0f, UiStyle::Green), FVector2D(93.0f, 80.0f), FVector2D(80.0f, 80.0f), 2);
-	AddCenteredLabel(WidgetTree, MainMenuCanvas, TEXT("论剑"), UiStyle::FontSizeBody, UiStyle::Card,
-		FVector2D(93.0f, 80.0f), FVector2D(80.0f, 80.0f), 3);
-	AddLabel(WidgetTree, MainMenuCanvas, TEXT("清风剑域 · 灵宠论剑"), UiStyle::FontSizeDisplay, UiStyle::Ink,
-		FVector2D(201.0f, 75.0f), FVector2D(760.0f, 56.0f), 3);
-	AddLabel(WidgetTree, MainMenuCanvas, TEXT("轻联网策略构筑 · 权威战报演出"), UiStyle::FontSizeCaption, UiStyle::InkDim,
-		FVector2D(201.0f, 137.0f), FVector2D(760.0f, 28.0f), 3);
+//构建非对称左文右画纯标题大厅层
+void UCleanSoftTissueLobbyWidget::BuildTitleLayer(UCanvasPanel* Canvas)
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
 
-	//右上角联机，战绩与昵称栏
-	TxtServerStatus = AddLabel(WidgetTree, MainMenuCanvas, TEXT("连接服务端中..."), UiStyle::FontSizeBody, UiStyle::Green,
-		FVector2D(827.0f, 70.0f), FVector2D(640.0f, 28.0f), 3, ETextJustify::Right);
-	TxtUserId = AddLabel(WidgetTree, MainMenuCanvas, TEXT("游客身份未就绪"), UiStyle::FontSizeMicro, UiStyle::InkDim,
-		FVector2D(827.0f, 106.0f), FVector2D(640.0f, 24.0f), 3, ETextJustify::Right);
-	TxtPlayerStats = AddLabel(WidgetTree, MainMenuCanvas, TEXT("随机匹配积分 1000  |  胜率 --  |  连胜 0  |  幽灵池 0"),
-		UiStyle::FontSizeCaption, UiStyle::GoldText, FVector2D(827.0f, 136.0f), FVector2D(640.0f, 26.0f), 3, ETextJustify::Right);
-
-	InputDisplayName = AddPillInput(WidgetTree, MainMenuCanvas, TEXT("输入道号昵称"),
-		FVector2D(1499.0f, 90.0f), FVector2D(320.0f, 60.0f), 4);
-	BtnRename = AddPrimaryButton(WidgetTree, MainMenuCanvas, TEXT("改名"), UiStyle::FontSizeBody,
-		FVector2D(1835.0f, 90.0f), FVector2D(140.0f, 60.0f), 4);
-	BtnOpenHistory = AddPillButton(WidgetTree, MainMenuCanvas, TEXT("战报历史"), UiStyle::FontSizeBody,
-		UiStyle::GoldLight, UiStyle::Card, UiStyle::Card, UiStyle::GoldText,
-		FVector2D(1991.0f, 90.0f), FVector2D(230.0f, 60.0f), 4, UiStyle::Gold, UiStyle::HairlineWidth);
-	BtnReconnect = AddGhostButton(WidgetTree, MainMenuCanvas, TEXT("重连登录"), UiStyle::FontSizeBody,
-		FVector2D(2237.0f, 90.0f), FVector2D(230.0f, 60.0f), 4);
-
-	//2. 未完成对局恢复横幅
-	UCanvasPanel* ResumeBanner = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(MainMenuCanvas, ResumeBanner, FVector2D(53.0f, 216.0f), FVector2D(2454.0f, 110.0f), 3);
-	PanelResumeBanner = ResumeBanner;
-	AddSurface(WidgetTree, ResumeBanner, UiStyle::MakeGoldCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(2454.0f, 110.0f), 0);
-	TxtResumeInfo = AddCenteredLabel(WidgetTree, ResumeBanner, TEXT("检测到未完成的对局，可继续上次进度或放弃重开"),
-		UiStyle::FontSizeTitle, UiStyle::GoldText, FVector2D(40.0f, 0.0f), FVector2D(1806.0f, 110.0f), 2, ETextJustify::Left);
-	BtnResumeMatch = AddPrimaryButton(WidgetTree, ResumeBanner, TEXT("继续对局"), UiStyle::FontSizeTitle,
-		FVector2D(1878.0f, 26.0f), FVector2D(280.0f, 58.0f), 3);
-	BtnAbandonActive = AddDangerOutlineButton(WidgetTree, ResumeBanner, TEXT("放弃旧局"), UiStyle::FontSizeTitle,
-		FVector2D(2174.0f, 26.0f), FVector2D(240.0f, 58.0f), 3);
-	ResumeBanner->SetVisibility(ESlateVisibility::Collapsed);
-
-	//3. 四大玩法主入口卡片
-	struct FModeCardSpec
+	//1. 全屏青绿山水背景图
+	UImage* ImgTitleBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	ImgTitleBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	if (FCleanSoftTissueLobbySettingsHelper::LoadAssetFirstToImage(ImgTitleBg,
+		TEXT("/Game/Art/ui/ui_bg_qianli.ui_bg_qianli"), TEXT("Art/ui/ui_bg_qianli.png")))
 	{
-		const TCHAR* Seal;
-		const TCHAR* Title;
-		const TCHAR* SubTitle;
-		const TCHAR* Desc;
-		const TCHAR* BtnText;
-		bool bSecondary;
-	};
+		ImgTitleBg->SetColorAndOpacity(FLinearColor(1.0f, 1.0f, 1.0f, 0.85f));
+	}
+	else
+	{
+		ImgTitleBg->SetBrush(UiStyle::MakeRoundedBrush(UiStyle::CanvasColor, 0.0f));
+	}
+	Place(Canvas, ImgTitleBg, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
 
-	const FModeCardSpec Cards[4] = {
-		{
-			TEXT("爬塔"),
-			TEXT("单机游玩"),
-			TEXT("AI妖兽与妖王 · 15关阶梯挑战"),
-			TEXT("5心10胜通关，每回合10金+1次免费刷新。\n购置灵宠、主动招式、6门秘术与丹药，同名自动升至三星，无回合倒计时。"),
-			TEXT("开始单机游玩"),
-			false
-		},
-		{
-			TEXT("幽灵"),
-			TEXT("随机匹配"),
-			TEXT("异步真人幽灵池 · 0秒秒匹"),
-			TEXT("5心10胜异步真人镜像对抗，按同回合/相近胜场抽样真实玩家阵容（冷启动自动回退AI），累计积分、胜率、连胜与历史战报回放。"),
-			TEXT("开始随机匹配"),
-			false
-		},
-		{
-			TEXT("双人"),
-			TEXT("双人对战"),
-			TEXT("房间码好友实时 1v1 同桌"),
-			TEXT("创建4位房间码邀请好友同桌对决，默认6心决胜，每回合60秒倒计时+3秒宽限自动锁阵，WebSocket实时推送并支持断线重连。"),
-			TEXT("进入双人房间"),
-			false
-		},
-		{
-			TEXT("演武"),
-			TEXT("演武测试"),
-			TEXT("自由配装与权威战报沙盒"),
-			TEXT("无经济与心数限制，自由任选灵宠、主动大招、任意数量秘术与挑战强敌，直连服务端模拟战报验证数值与特效。"),
-			TEXT("进入演武测试"),
-			true
-		},
-	};
+	//2. 左侧柔光托底卡片
+	AddSurface(WidgetTree, Canvas,
+		UiStyle::MakeRoundedBrush(FLinearColor(0.96f, 0.95f, 0.92f, 0.78f), UiStyle::CardRadius, UiStyle::Line, UiStyle::HairlineWidth),
+		FVector2D(53.0f, 107.0f), FVector2D(827.0f, 1226.0f), 1);
 
-	const float CardStartX = 53.0f;
-	const float CardY = 342.0f;
-	const float CardW = 601.0f;
-	const float CardH = 903.0f;
-	const float CardGap = 16.0f;
+	//3. 品牌游戏图标（ui_game_icon.png，缺失时兜底ui_seal_frame + 论剑文字）
+	ImgGameIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	ImgGameIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	const bool bLoadedGameIcon = FCleanSoftTissueLobbySettingsHelper::LoadPngFirstToImage(ImgGameIcon, PngGameIcon);
+	if (!bLoadedGameIcon)
+	{
+		if (!FCleanSoftTissueLobbySettingsHelper::LoadAssetFirstToImage(ImgGameIcon,
+			TEXT("/Game/Art/ui/ui_seal_frame.ui_seal_frame"), TEXT("Art/ui/ui_seal_frame.png")))
+		{
+			ImgGameIcon->SetBrush(UiStyle::MakeCircleBrush(96.0f, UiStyle::Vermilion));
+		}
+	}
+	Place(Canvas, ImgGameIcon, FVector2D(128.0f, 168.0f), FVector2D(96.0f, 96.0f), 2);
 
+	TxtBrandSealFallback = AddCenteredLabel(WidgetTree, Canvas, TEXT("论剑"), UiStyle::FontSizeTitle, UiStyle::Vermilion,
+		FVector2D(128.0f, 168.0f), FVector2D(96.0f, 96.0f), 3);
+	TxtBrandSealFallback->SetVisibility(bLoadedGameIcon ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+
+	TxtGameSubtitle = AddLabel(WidgetTree, Canvas, TEXT("青岚水墨 · 轻联网策略对弈"), UiStyle::FontSizeBody, UiStyle::InkMid,
+		FVector2D(244.0f, 202.0f), FVector2D(564.0f, 36.0f), 3);
+
+	//4. 游戏主标题Logo图（ui_logo_title.png 1024x320 -> 680x212 保持3.2:1比例；缺失回退纯文本标题）
+	ImgGameLogo = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	ImgGameLogo->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	const bool bLoadedLogoTitle = FCleanSoftTissueLobbySettingsHelper::LoadPngFirstToImage(ImgGameLogo, PngLogoTitle);
+	Place(Canvas, ImgGameLogo, FVector2D(128.0f, 282.0f), FVector2D(680.0f, 212.0f), 3);
+	ImgGameLogo->SetVisibility(bLoadedLogoTitle ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+
+	TxtGameTitleFallback = AddLabel(WidgetTree, Canvas, TEXT("清风剑域 · 灵宠论剑"), 48, UiStyle::Ink,
+		FVector2D(128.0f, 328.0f), FVector2D(680.0f, 86.0f), 3);
+	TxtGameTitleFallback->SetVisibility(bLoadedLogoTitle ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+
+	AddHairline(WidgetTree, Canvas, FVector2D(128.0f, 514.0f), FVector2D(680.0f, UiStyle::HairlineWidth), 3);
+
+	//5. 主CTA「开始游戏」与2x2次级功能组（接入4枚96x96图标）
+	BtnStartGame = AddPillButton(WidgetTree, Canvas, TEXT("开始游戏"), UiStyle::FontSizeHero,
+		UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress, UiStyle::Card,
+		FVector2D(128.0f, 560.0f), FVector2D(680.0f, 90.0f), 4);
+
+	BtnSettings = AddIconPillButton(WidgetTree, Canvas, TEXT("设置"), PngIcoSettings, UiStyle::FontSizeTitle,
+		UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+		FVector2D(128.0f, 688.0f), FVector2D(327.0f, 70.0f), 4,
+		UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+
+	BtnAnnouncements = AddIconPillButton(WidgetTree, Canvas, TEXT("公告"), PngIcoAnnouncement, UiStyle::FontSizeTitle,
+		UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+		FVector2D(481.0f, 688.0f), FVector2D(327.0f, 70.0f), 4,
+		UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+
+	ImgAnnouncementDot = AddSurface(WidgetTree, Canvas, UiStyle::MakeCircleBrush(16.0f, UiStyle::Vermilion),
+		FVector2D(481.0f + 327.0f - 22.0f, 688.0f + 6.0f), FVector2D(16.0f, 16.0f), 5);
+	ImgAnnouncementDot->SetVisibility(ESlateVisibility::Collapsed);
+
+	BtnAbout = AddIconPillButton(WidgetTree, Canvas, TEXT("关于"), PngIcoAbout, UiStyle::FontSizeTitle,
+		UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+		FVector2D(128.0f, 784.0f), FVector2D(327.0f, 70.0f), 4,
+		UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+
+	BtnQuitGame = AddIconPillButton(WidgetTree, Canvas, TEXT("退出游戏"), PngIcoQuit, UiStyle::FontSizeTitle,
+		UiStyle::Card, UiStyle::VermilionLight, UiStyle::VermilionLight, UiStyle::Vermilion,
+		FVector2D(481.0f, 784.0f), FVector2D(327.0f, 70.0f), 4,
+		UiStyle::Vermilion, UiStyle::HairlineWidth, UiStyle::VermilionHover, UiStyle::Vermilion);
+
+	//6. 版本号角标
+	TxtVersionTag = AddLabel(WidgetTree, Canvas, TEXT("v0.1.0-alpha"), UiStyle::FontSizeCaption, UiStyle::InkDim,
+		FVector2D(128.0f, 1243.0f), FVector2D(680.0f, 32.0f), 3);
+
+	//7. 右区主视觉禅意圆相与人宠静帧（均不超原生512x512）
+	UImage* ImgEnsoStage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	ImgEnsoStage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	if (FCleanSoftTissueLobbySettingsHelper::LoadAssetFirstToImage(ImgEnsoStage,
+		TEXT("/Game/Art/ui/ui_enso_stage.ui_enso_stage"), TEXT("Art/ui/ui_enso_stage.png")))
+	{
+		Place(Canvas, ImgEnsoStage, FVector2D(1240.0f, 280.0f), FVector2D(880.0f, 880.0f), 2);
+	}
+
+	UImage* ImgHeroKeyArt = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	ImgHeroKeyArt->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	if (FCleanSoftTissueLobbySettingsHelper::LoadPngFirstToImage(ImgHeroKeyArt, TEXT("Art/frames/players/140501/idle/0000.png")))
+	{
+		Place(Canvas, ImgHeroKeyArt, FVector2D(1387.0f, 440.0f), FVector2D(480.0f, 480.0f), 3);
+	}
+
+	UImage* ImgPetKeyArt = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	ImgPetKeyArt->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	if (FCleanSoftTissueLobbySettingsHelper::LoadPngFirstToImage(ImgPetKeyArt, TEXT("Art/frames/pets/111001/stand/0000.png")))
+	{
+		Place(Canvas, ImgPetKeyArt, FVector2D(1760.0f, 667.0f), FVector2D(280.0f, 280.0f), 4);
+	}
+
+	AddLabel(WidgetTree, Canvas, TEXT("© 2026 CleanSoftTissue. All Rights Reserved."), UiStyle::FontSizeMicro, UiStyle::InkDim,
+		FVector2D(1840.0f, 1360.0f), FVector2D(667.0f, 32.0f), 3, ETextJustify::Right);
+}
+
+//构建设置轻量弹窗
+void UCleanSoftTissueLobbyWidget::BuildSettingsModal(UCanvasPanel* Canvas)
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
+
+	const FVector2D CardSize(1280.0f, 880.0f);
+	const FModalShellResult Shell = BuildModalShell(WidgetTree, Canvas, TEXT("游戏设置"), CardSize, 70, true);
+	PanelSettingsModal = Shell.OverlayRoot;
+	BtnSettingsScrim = Shell.ScrimButton;
+	BtnSettingsClose = Shell.CloseButton;
+
+	UScrollBox* BodyScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+	Place(Shell.CardCanvas, BodyScroll, FVector2D(48.0f, 128.0f), FVector2D(1184.0f, 612.0f), 3);
+
+	//1. 主音量
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("主音量"), TEXT("调节全局输出音量，即时生效"));
+		BtnMasterVolDec = MakeFlowPillButton(WidgetTree, TEXT("-"), UiStyle::FontSizeTitle, 56.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnMasterVolDec, 56.0f, 52.0f);
+
+		USizeBox* ValBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		ValBox->SetWidthOverride(92.0f);
+		TxtMasterVolValue = MakeText(WidgetTree, TEXT("80%"), UiStyle::FontSizeTitle, UiStyle::Ink, ETextJustify::Center);
+		ValBox->AddChild(TxtMasterVolValue);
+		if (UHorizontalBoxSlot* ValSlot = Right->AddChildToHorizontalBox(ValBox))
+		{
+			ValSlot->SetVerticalAlignment(VAlign_Center);
+			ValSlot->SetPadding(FMargin(8.0f, 0.0f, 8.0f, 0.0f));
+		}
+
+		BtnMasterVolInc = MakeFlowPillButton(WidgetTree, TEXT("+"), UiStyle::FontSizeTitle, 56.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnMasterVolInc, 56.0f, 52.0f);
+
+		BtnMuteToggle = MakeFlowPillButton(WidgetTree, TEXT("已开启"), UiStyle::FontSizeBody, 116.0f, 52.0f,
+			UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::GreenLine, UiStyle::Green,
+			UiStyle::Green, UiStyle::HairlineWidth, UiStyle::Green, &TxtMuteToggleLabel);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnMuteToggle, 116.0f, 52.0f, 16.0f);
+	}
+
+	//2. 背景音乐
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("背景音乐"), TEXT("持久化保存背景音乐音量偏好"));
+		BtnBgmVolDec = MakeFlowPillButton(WidgetTree, TEXT("-"), UiStyle::FontSizeTitle, 56.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnBgmVolDec, 56.0f, 52.0f);
+
+		USizeBox* ValBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		ValBox->SetWidthOverride(92.0f);
+		TxtBgmVolValue = MakeText(WidgetTree, TEXT("80%"), UiStyle::FontSizeTitle, UiStyle::Ink, ETextJustify::Center);
+		ValBox->AddChild(TxtBgmVolValue);
+		if (UHorizontalBoxSlot* ValSlot = Right->AddChildToHorizontalBox(ValBox))
+		{
+			ValSlot->SetVerticalAlignment(VAlign_Center);
+			ValSlot->SetPadding(FMargin(8.0f, 0.0f, 8.0f, 0.0f));
+		}
+
+		BtnBgmVolInc = MakeFlowPillButton(WidgetTree, TEXT("+"), UiStyle::FontSizeTitle, 56.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnBgmVolInc, 56.0f, 52.0f);
+	}
+
+	//3. 战斗音效
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("战斗音效"), TEXT("持久化保存技能与界面音效音量偏好"));
+		BtnSfxVolDec = MakeFlowPillButton(WidgetTree, TEXT("-"), UiStyle::FontSizeTitle, 56.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnSfxVolDec, 56.0f, 52.0f);
+
+		USizeBox* ValBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		ValBox->SetWidthOverride(92.0f);
+		TxtSfxVolValue = MakeText(WidgetTree, TEXT("80%"), UiStyle::FontSizeTitle, UiStyle::Ink, ETextJustify::Center);
+		ValBox->AddChild(TxtSfxVolValue);
+		if (UHorizontalBoxSlot* ValSlot = Right->AddChildToHorizontalBox(ValBox))
+		{
+			ValSlot->SetVerticalAlignment(VAlign_Center);
+			ValSlot->SetPadding(FMargin(8.0f, 0.0f, 8.0f, 0.0f));
+		}
+
+		BtnSfxVolInc = MakeFlowPillButton(WidgetTree, TEXT("+"), UiStyle::FontSizeTitle, 56.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnSfxVolInc, 56.0f, 52.0f);
+	}
+
+	//4. 显示模式
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("窗口模式"), TEXT("切换全屏、无边框窗口或窗口化显示"));
+		BtnWindowModeFullscreen = MakeFlowPillButton(WidgetTree, TEXT("全屏"), UiStyle::FontSizeBody, 128.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtWindowModeFullscreen);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnWindowModeFullscreen, 128.0f, 52.0f);
+
+		BtnWindowModeBorderless = MakeFlowPillButton(WidgetTree, TEXT("无边框窗口"), UiStyle::FontSizeBody, 168.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtWindowModeBorderless);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnWindowModeBorderless, 168.0f, 52.0f, 12.0f);
+
+		BtnWindowModeWindowed = MakeFlowPillButton(WidgetTree, TEXT("窗口化"), UiStyle::FontSizeBody, 128.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtWindowModeWindowed);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnWindowModeWindowed, 128.0f, 52.0f, 12.0f);
+	}
+
+	//5. 分辨率（窗口化时可编辑，其余模式显示跟随桌面）
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("分辨率"), TEXT("仅窗口化模式可调，其余模式跟随桌面"), &TxtResolutionHint);
+		BtnResolution0 = MakeFlowPillButton(WidgetTree, TEXT("1280×720"), UiStyle::FontSizeCaption, 138.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtResolution0);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnResolution0, 138.0f, 52.0f);
+
+		BtnResolution1 = MakeFlowPillButton(WidgetTree, TEXT("1600×900"), UiStyle::FontSizeCaption, 138.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtResolution1);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnResolution1, 138.0f, 52.0f, 10.0f);
+
+		BtnResolution2 = MakeFlowPillButton(WidgetTree, TEXT("1920×1080"), UiStyle::FontSizeCaption, 146.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtResolution2);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnResolution2, 146.0f, 52.0f, 10.0f);
+
+		BtnResolution3 = MakeFlowPillButton(WidgetTree, TEXT("2560×1440"), UiStyle::FontSizeCaption, 146.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtResolution3);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnResolution3, 146.0f, 52.0f, 10.0f);
+	}
+
+	//6. 垂直同步
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("垂直同步"), TEXT("防止画面撕裂，建议保持开启"));
+		BtnVSyncToggle = MakeFlowPillButton(WidgetTree, TEXT("已开启"), UiStyle::FontSizeBody, 148.0f, 52.0f,
+			UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress, UiStyle::Card,
+			UiStyle::Green, UiStyle::HairlineWidth, UiStyle::Green, &TxtVSyncLabel);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnVSyncToggle, 148.0f, 52.0f);
+	}
+
+	//7. 帧率上限
+	{
+		UHorizontalBox* Right = AddSettingsRowCard(WidgetTree, BodyScroll, TEXT("帧率上限"), TEXT("控制渲染帧率以平衡流畅度与功耗"));
+		BtnFps30 = MakeFlowPillButton(WidgetTree, TEXT("30 FPS"), UiStyle::FontSizeBody, 120.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtFps30);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnFps30, 120.0f, 52.0f);
+
+		BtnFps60 = MakeFlowPillButton(WidgetTree, TEXT("60 FPS"), UiStyle::FontSizeBody, 120.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtFps60);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnFps60, 120.0f, 52.0f, 10.0f);
+
+		BtnFps120 = MakeFlowPillButton(WidgetTree, TEXT("120 FPS"), UiStyle::FontSizeBody, 126.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtFps120);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnFps120, 126.0f, 52.0f, 10.0f);
+
+		BtnFpsUnlimited = MakeFlowPillButton(WidgetTree, TEXT("不限"), UiStyle::FontSizeBody, 110.0f, 52.0f,
+			UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::InkMid, UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, &TxtFpsUnlimited);
+		AddSizedButtonToHBox(WidgetTree, Right, BtnFpsUnlimited, 110.0f, 52.0f, 10.0f);
+	}
+
+	//PIE降级提示
+	TxtPieDisplayHint = MakeText(WidgetTree, TEXT("提示：窗口模式与分辨率在独立客户端中完整生效（当前编辑器PIE内仅落盘不强切视口）。"),
+		UiStyle::FontSizeCaption, UiStyle::GoldText, ETextJustify::Left, true);
+	if (UScrollBoxSlot* HintSlot = Cast<UScrollBoxSlot>(BodyScroll->AddChild(TxtPieDisplayHint)))
+	{
+		HintSlot->SetPadding(FMargin(8.0f, 4.0f, 8.0f, 12.0f));
+	}
+	TxtPieDisplayHint->SetVisibility(ESlateVisibility::Collapsed);
+
+	//底栏
+	AddHairline(WidgetTree, Shell.CardCanvas, FVector2D(48.0f, 756.0f), FVector2D(CardSize.X - 96.0f, UiStyle::HairlineWidth), 2);
+
+	BtnSettingsResetDefaults = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("恢复默认"), UiStyle::FontSizeBody,
+		UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+		FVector2D(48.0f, 786.0f), FVector2D(180.0f, 64.0f), 4,
+		UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+
+	TxtSettingsToast = AddCenteredLabel(WidgetTree, Shell.CardCanvas, TEXT(""), UiStyle::FontSizeBody, UiStyle::Green,
+		FVector2D(248.0f, 786.0f), FVector2D(520.0f, 64.0f), 3, ETextJustify::Left);
+
+	BtnSettingsCancel = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("取消"), UiStyle::FontSizeBody,
+		UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+		FVector2D(CardSize.X - 48.0f - 220.0f - 16.0f - 160.0f, 786.0f), FVector2D(160.0f, 64.0f), 4,
+		UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+
+	BtnSettingsApplySave = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("应用并保存"), UiStyle::FontSizeBody,
+		UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress, UiStyle::Card,
+		FVector2D(CardSize.X - 48.0f - 220.0f, 786.0f), FVector2D(220.0f, 64.0f), 4);
+}
+
+//构建公告轻量弹窗
+void UCleanSoftTissueLobbyWidget::BuildAnnouncementModal(UCanvasPanel* Canvas)
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
+
+	const FVector2D CardSize(1280.0f, 880.0f);
+	const FModalShellResult Shell = BuildModalShell(WidgetTree, Canvas, TEXT("游戏公告"), CardSize, 70, true);
+	PanelAnnouncementModal = Shell.OverlayRoot;
+	BtnAnnouncementScrim = Shell.ScrimButton;
+	BtnAnnouncementClose = Shell.CloseButton;
+
+	//左侧条目列表（宽412，高612）
+	AddSurface(WidgetTree, Shell.CardCanvas, UiStyle::MakeSubCardBrush(), FVector2D(48.0f, 128.0f), FVector2D(412.0f, 612.0f), 2);
+	ScrollAnnouncementList = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+	Place(Shell.CardCanvas, ScrollAnnouncementList, FVector2D(64.0f, 144.0f), FVector2D(380.0f, 580.0f), 3);
+
+	TxtAnnouncementListEmpty = AddCenteredLabel(WidgetTree, Shell.CardCanvas, TEXT("暂无公告条目"), UiStyle::FontSizeBody, UiStyle::InkDim,
+		FVector2D(64.0f, 360.0f), FVector2D(380.0f, 64.0f), 4, ETextJustify::Center, true);
+	TxtAnnouncementListEmpty->SetVisibility(ESlateVisibility::Collapsed);
+
+	//右侧正文阅读区（宽756，高612）
+	AddSurface(WidgetTree, Shell.CardCanvas, UiStyle::MakeSubCardBrush(), FVector2D(476.0f, 128.0f), FVector2D(756.0f, 612.0f), 2);
+	TxtAnnouncementBadge = AddLabel(WidgetTree, Shell.CardCanvas, TEXT(""), UiStyle::FontSizeCaption, UiStyle::Green,
+		FVector2D(508.0f, 154.0f), FVector2D(692.0f, 30.0f), 3);
+	TxtAnnouncementTitle = AddLabel(WidgetTree, Shell.CardCanvas, TEXT(""), UiStyle::FontSizeHero, UiStyle::Ink,
+		FVector2D(508.0f, 190.0f), FVector2D(692.0f, 72.0f), 3, ETextJustify::Left, true);
+	AddHairline(WidgetTree, Shell.CardCanvas, FVector2D(508.0f, 272.0f), FVector2D(692.0f, UiStyle::HairlineWidth), 3);
+
+	ScrollAnnouncementBody = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+	Place(Shell.CardCanvas, ScrollAnnouncementBody, FVector2D(508.0f, 290.0f), FVector2D(692.0f, 430.0f), 3);
+	TxtAnnouncementBody = MakeText(WidgetTree, TEXT(""), UiStyle::FontSizeBody, UiStyle::InkMid, ETextJustify::Left, true);
+	ScrollAnnouncementBody->AddChild(TxtAnnouncementBody);
+
+	TxtAnnouncementEmptyBody = AddCenteredLabel(WidgetTree, Shell.CardCanvas, TEXT("暂无公告，敬请期待后续更新。"),
+		UiStyle::FontSizeTitle, UiStyle::InkMid, FVector2D(508.0f, 340.0f), FVector2D(692.0f, 120.0f), 4, ETextJustify::Center, true);
+	TxtAnnouncementEmptyBody->SetVisibility(ESlateVisibility::Collapsed);
+
+	//底栏
+	AddHairline(WidgetTree, Shell.CardCanvas, FVector2D(48.0f, 756.0f), FVector2D(CardSize.X - 96.0f, UiStyle::HairlineWidth), 2);
+	BtnAnnouncementFooterClose = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("我知道了"), UiStyle::FontSizeBody,
+		UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress, UiStyle::Card,
+		FVector2D(CardSize.X - 48.0f - 200.0f, 786.0f), FVector2D(200.0f, 64.0f), 4);
+}
+
+//构建关于轻量弹窗
+void UCleanSoftTissueLobbyWidget::BuildAboutModal(UCanvasPanel* Canvas)
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
+
+	const FVector2D CardSize(1280.0f, 880.0f);
+	const FModalShellResult Shell = BuildModalShell(WidgetTree, Canvas, TEXT("关于游戏"), CardSize, 70, true);
+	PanelAboutModal = Shell.OverlayRoot;
+	BtnAboutScrim = Shell.ScrimButton;
+	BtnAboutClose = Shell.CloseButton;
+
+	UScrollBox* AboutScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+	Place(Shell.CardCanvas, AboutScroll, FVector2D(48.0f, 128.0f), FVector2D(1184.0f, 612.0f), 3);
+
+	//顶部名片卡（MakeGreenCardBrush + ui_game_icon.png 128x128）
+	{
+		UBorder* HeroCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		HeroCard->SetBrush(UiStyle::MakeGreenCardBrush());
+		HeroCard->SetPadding(FMargin(32.0f, 28.0f, 32.0f, 28.0f));
+
+		UHorizontalBox* HeroHBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		HeroCard->AddChild(HeroHBox);
+
+		USizeBox* IconSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		IconSizeBox->SetWidthOverride(128.0f);
+		IconSizeBox->SetHeightOverride(128.0f);
+		UImage* AboutIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+		AboutIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		if (!FCleanSoftTissueLobbySettingsHelper::LoadPngFirstToImage(AboutIcon, PngGameIcon))
+		{
+			if (!FCleanSoftTissueLobbySettingsHelper::LoadAssetFirstToImage(AboutIcon,
+				TEXT("/Game/Art/ui/ui_circle_frame_qinglu.ui_circle_frame_qinglu"), TEXT("Art/ui/ui_circle_frame_qinglu.png")))
+			{
+				AboutIcon->SetBrush(UiStyle::MakeCircleBrush(128.0f, UiStyle::Green));
+			}
+		}
+		IconSizeBox->AddChild(AboutIcon);
+		if (UHorizontalBoxSlot* IconSlot = HeroHBox->AddChildToHorizontalBox(IconSizeBox))
+		{
+			IconSlot->SetVerticalAlignment(VAlign_Center);
+			IconSlot->SetPadding(FMargin(0.0f, 0.0f, 28.0f, 0.0f));
+		}
+
+		UVerticalBox* InfoVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		if (UHorizontalBoxSlot* InfoSlot = HeroHBox->AddChildToHorizontalBox(InfoVBox))
+		{
+			InfoSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			InfoSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		InfoVBox->AddChildToVerticalBox(MakeText(WidgetTree, TEXT("清风剑域 · 灵宠论剑（CleanSoftTissue）"), UiStyle::FontSizeHero, UiStyle::Ink));
+
+		TxtAboutVersionLine = MakeText(WidgetTree, TEXT("版本：v0.1.0-alpha  |  Unreal Engine 5.8"), UiStyle::FontSizeBody, UiStyle::Green);
+		if (UVerticalBoxSlot* VerSlot = InfoVBox->AddChildToVerticalBox(TxtAboutVersionLine))
+		{
+			VerSlot->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 10.0f));
+		}
+
+		InfoVBox->AddChildToVerticalBox(MakeText(WidgetTree, TEXT("单人独立开发 · 轻联网 2D 修仙策略构筑对战游戏。"), UiStyle::FontSizeBody, UiStyle::InkMid, ETextJustify::Left, true));
+
+		if (UScrollBoxSlot* CardSlot = Cast<UScrollBoxSlot>(AboutScroll->AddChild(HeroCard)))
+		{
+			CardSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, UiStyle::GridGap));
+		}
+	}
+
+	//中部信息卡1：制作与技术鸣谢
+	{
+		UBorder* TechCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		TechCard->SetBrush(UiStyle::MakeSubCardBrush());
+		TechCard->SetPadding(FMargin(28.0f, 24.0f, 28.0f, 24.0f));
+
+		UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		TechCard->AddChild(VBox);
+		VBox->AddChildToVerticalBox(MakeText(WidgetTree, TEXT("制作与技术鸣谢"), UiStyle::FontSizeTitle, UiStyle::Ink));
+
+		UTextBlock* Body = MakeText(WidgetTree,
+			TEXT("开发制作：CleanSoftTissue Studio（独立开发）\n引擎与框架：Unreal Engine 5.8 / UnLua / Spine2D Runtime\n联机服务端：Go + SQLite 权威轻服务端架构"),
+			UiStyle::FontSizeBody, UiStyle::InkMid, ETextJustify::Left, true);
+		if (UVerticalBoxSlot* BodySlot = VBox->AddChildToVerticalBox(Body))
+		{
+			BodySlot->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
+		}
+
+		if (UScrollBoxSlot* CardSlot = Cast<UScrollBoxSlot>(AboutScroll->AddChild(TechCard)))
+		{
+			CardSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, UiStyle::GridGap));
+		}
+	}
+
+	//中部信息卡2：版权与版本声明
+	{
+		UBorder* LegalCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		LegalCard->SetBrush(UiStyle::MakeSubCardBrush());
+		LegalCard->SetPadding(FMargin(28.0f, 24.0f, 28.0f, 24.0f));
+
+		UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		LegalCard->AddChild(VBox);
+		VBox->AddChildToVerticalBox(MakeText(WidgetTree, TEXT("版权与测试说明"), UiStyle::FontSizeTitle, UiStyle::Ink));
+
+		UTextBlock* Body = MakeText(WidgetTree,
+			TEXT("本版本为纯本地只读关于信息页，离线亦可正常查看。\n© 2026 CleanSoftTissue. All Rights Reserved."),
+			UiStyle::FontSizeBody, UiStyle::InkMid, ETextJustify::Left, true);
+		if (UVerticalBoxSlot* BodySlot = VBox->AddChildToVerticalBox(Body))
+		{
+			BodySlot->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
+		}
+
+		if (UScrollBoxSlot* CardSlot = Cast<UScrollBoxSlot>(AboutScroll->AddChild(LegalCard)))
+		{
+			CardSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, UiStyle::GridGap));
+		}
+	}
+
+	//底栏
+	AddHairline(WidgetTree, Shell.CardCanvas, FVector2D(48.0f, 756.0f), FVector2D(CardSize.X - 96.0f, UiStyle::HairlineWidth), 2);
+	BtnAboutFooterClose = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("关闭"), UiStyle::FontSizeBody,
+		UiStyle::Green, UiStyle::GreenHover, UiStyle::GreenPress, UiStyle::Card,
+		FVector2D(CardSize.X - 48.0f - 180.0f, 786.0f), FVector2D(180.0f, 64.0f), 4);
+}
+
+//构建退出游戏二次确认弹窗
+void UCleanSoftTissueLobbyWidget::BuildQuitConfirmModal(UCanvasPanel* Canvas)
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
+
+	const FVector2D CardSize(800.0f, 440.0f);
+	const FModalShellResult Shell = BuildModalShell(WidgetTree, Canvas, TEXT("退出游戏"), CardSize, 80, false);
+	PanelQuitConfirmModal = Shell.OverlayRoot;
+	BtnQuitScrim = Shell.ScrimButton;
+
+	AddLabel(WidgetTree, Shell.CardCanvas,
+		TEXT("确认退出《清风剑域 · 灵宠论剑》吗？未完成的联机对局进度将保留在服务端，下次登录可继续。"),
+		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(48.0f, 148.0f), FVector2D(704.0f, 120.0f), 2, ETextJustify::Left, true);
+
+	AddHairline(WidgetTree, Shell.CardCanvas, FVector2D(48.0f, 304.0f), FVector2D(704.0f, UiStyle::HairlineWidth), 2);
+
+	BtnQuitCancel = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("取消"), UiStyle::FontSizeTitle,
+		UiStyle::Card, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::Ink,
+		FVector2D(148.0f, 336.0f), FVector2D(240.0f, 68.0f), 4,
+		UiStyle::LineStrong, UiStyle::HairlineWidth, UiStyle::Green, UiStyle::Green);
+
+	BtnQuitConfirm = AddPillButton(WidgetTree, Shell.CardCanvas, TEXT("确认退出"), UiStyle::FontSizeTitle,
+		UiStyle::Vermilion, UiStyle::VermilionHover, UiStyle::Vermilion, UiStyle::Card,
+		FVector2D(412.0f, 336.0f), FVector2D(240.0f, 68.0f), 4);
+}
+//*******************************************************************界面构建*******************************************************************//
+
+
+//*******************************************************************弹窗管理*******************************************************************//
+//互斥打开指定弹窗
+void UCleanSoftTissueLobbyWidget::OpenModal(EActiveModal TargetModal)
+{
+	CloseActiveModal(true);
+
+	ActiveModal = TargetModal;
+	if (PanelSettingsModal)
+	{
+		PanelSettingsModal->SetVisibility(TargetModal == EActiveModal::Settings ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (PanelAnnouncementModal)
+	{
+		PanelAnnouncementModal->SetVisibility(TargetModal == EActiveModal::Announcements ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (PanelAboutModal)
+	{
+		PanelAboutModal->SetVisibility(TargetModal == EActiveModal::About ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (PanelQuitConfirmModal)
+	{
+		PanelQuitConfirmModal->SetVisibility(TargetModal == EActiveModal::QuitConfirm ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+
+	if (TargetModal == EActiveModal::Settings)
+	{
+		AvailableResolutions = FCleanSoftTissueLobbySettingsHelper::GetAvailableResolutions();
+		SavedSettingsSnapshot = FCleanSoftTissueLobbySettingsHelper::LoadCurrentSettings(AvailableResolutions);
+		DraftSettings = SavedSettingsSnapshot;
+		SetSettingsToast(TEXT(""));
+		RefreshSettingsModalUI();
+	}
+	else if (TargetModal == EActiveModal::Announcements)
+	{
+		bAnnouncementVisited = true;
+		if (ImgAnnouncementDot)
+		{
+			ImgAnnouncementDot->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		ReloadAndPopulateAnnouncements();
+	}
+
+	SetKeyboardFocus();
+}
+
+//关闭当前弹窗并按需回滚未保存设置
+void UCleanSoftTissueLobbyWidget::CloseActiveModal(bool bRollbackUnsavedSettings)
+{
+	if (ActiveModal == EActiveModal::Settings && bRollbackUnsavedSettings && DraftSettings != SavedSettingsSnapshot)
+	{
+		DraftSettings = SavedSettingsSnapshot;
+		FCleanSoftTissueLobbySettingsHelper::ApplyAudioTransientVolume(GetWorld(), SavedSettingsSnapshot.MasterVolume, SavedSettingsSnapshot.bMuted);
+	}
+
+	ActiveModal = EActiveModal::None;
+	if (PanelSettingsModal) PanelSettingsModal->SetVisibility(ESlateVisibility::Collapsed);
+	if (PanelAnnouncementModal) PanelAnnouncementModal->SetVisibility(ESlateVisibility::Collapsed);
+	if (PanelAboutModal) PanelAboutModal->SetVisibility(ESlateVisibility::Collapsed);
+	if (PanelQuitConfirmModal) PanelQuitConfirmModal->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+//按当前编辑态刷新设置面板全部数值与高亮态
+void UCleanSoftTissueLobbyWidget::RefreshSettingsModalUI()
+{
+	using namespace CleanSoftTissueLobbyWidgetPrivate;
+
+	if (TxtMasterVolValue)
+	{
+		TxtMasterVolValue->SetText(FText::FromString(FString::Printf(TEXT("%d%%"), DraftSettings.MasterVolume)));
+	}
+	if (TxtBgmVolValue)
+	{
+		TxtBgmVolValue->SetText(FText::FromString(FString::Printf(TEXT("%d%%"), DraftSettings.BgmVolume)));
+	}
+	if (TxtSfxVolValue)
+	{
+		TxtSfxVolValue->SetText(FText::FromString(FString::Printf(TEXT("%d%%"), DraftSettings.SfxVolume)));
+	}
+	if (BtnMuteToggle && TxtMuteToggleLabel)
+	{
+		TxtMuteToggleLabel->SetText(FText::FromString(DraftSettings.bMuted ? TEXT("已静音") : TEXT("已开启")));
+		if (DraftSettings.bMuted)
+		{
+			ApplyPillButtonStyle(BtnMuteToggle, 52.0f, UiStyle::VermilionLight, UiStyle::VermilionLight, UiStyle::VermilionLight,
+				UiStyle::Vermilion, UiStyle::HairlineWidth, UiStyle::VermilionHover);
+			TxtMuteToggleLabel->SetColorAndOpacity(FSlateColor(UiStyle::Vermilion));
+		}
+		else
+		{
+			ApplyPillButtonStyle(BtnMuteToggle, 52.0f, UiStyle::GreenLight, UiStyle::GreenLine, UiStyle::GreenLine,
+				UiStyle::Green, UiStyle::HairlineWidth, UiStyle::Green);
+			TxtMuteToggleLabel->SetColorAndOpacity(FSlateColor(UiStyle::Green));
+		}
+	}
+
+	ApplySegmentedButtonSelection(BtnWindowModeFullscreen, TxtWindowModeFullscreen, 52.0f, DraftSettings.WindowMode == EWindowMode::Fullscreen);
+	ApplySegmentedButtonSelection(BtnWindowModeBorderless, TxtWindowModeBorderless, 52.0f, DraftSettings.WindowMode == EWindowMode::WindowedFullscreen);
+	ApplySegmentedButtonSelection(BtnWindowModeWindowed, TxtWindowModeWindowed, 52.0f, DraftSettings.WindowMode == EWindowMode::Windowed);
+
+	const bool bWindowedMode = (DraftSettings.WindowMode == EWindowMode::Windowed);
+	if (TxtResolutionHint)
+	{
+		TxtResolutionHint->SetText(FText::FromString(bWindowedMode
+			? TEXT("选择窗口化分辨率预设档位（已按当前桌面自动过滤）")
+			: TEXT("跟随桌面分辨率（切换至「窗口化」模式后可手动调节）")));
+	}
+
+	UButton* ResButtons[4] = { BtnResolution0, BtnResolution1, BtnResolution2, BtnResolution3 };
+	UTextBlock* ResLabels[4] = { TxtResolution0, TxtResolution1, TxtResolution2, TxtResolution3 };
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
-		const FModeCardSpec& Spec = Cards[Index];
-		const float X = CardStartX + Index * (CardW + CardGap);
-		const FLinearColor TagFill = Spec.bSecondary ? UiStyle::Card : UiStyle::GreenLight;
-		const FLinearColor TagLine = Spec.bSecondary ? UiStyle::Line : UiStyle::GreenLine;
-		const FLinearColor TagText = Spec.bSecondary ? UiStyle::InkMid : UiStyle::Green;
-		const FLinearColor SubText = Spec.bSecondary ? UiStyle::InkMid : UiStyle::Green;
-
-		AddSurface(WidgetTree, MainMenuCanvas, Spec.bSecondary ? UiStyle::MakeSubCardBrush() : UiStyle::MakeCardBrush(),
-			FVector2D(X, CardY), FVector2D(CardW, CardH), 2);
-		AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakePillBrush(TagFill, 48.0f, TagLine, UiStyle::HairlineWidth),
-			FVector2D(X + 43.0f, CardY + 56.0f), FVector2D(96.0f, 48.0f), 3);
-		AddCenteredLabel(WidgetTree, MainMenuCanvas, Spec.Seal, UiStyle::FontSizeBody, TagText,
-			FVector2D(X + 43.0f, CardY + 56.0f), FVector2D(96.0f, 48.0f), 4);
-
-		AddLabel(WidgetTree, MainMenuCanvas, Spec.Title, UiStyle::FontSizeHero, UiStyle::Ink,
-			FVector2D(X + 43.0f, CardY + 139.0f), FVector2D(CardW - 86.0f, 59.0f), 3);
-		AddLabel(WidgetTree, MainMenuCanvas, Spec.SubTitle, UiStyle::FontSizeBody, SubText,
-			FVector2D(X + 43.0f, CardY + 211.0f), FVector2D(CardW - 86.0f, 43.0f), 3);
-		AddHairline(WidgetTree, MainMenuCanvas, FVector2D(X + 43.0f, CardY + 275.0f), FVector2D(CardW - 86.0f, UiStyle::HairlineWidth), 3);
-		AddLabel(WidgetTree, MainMenuCanvas, Spec.Desc, UiStyle::FontSizeBody, UiStyle::InkMid,
-			FVector2D(X + 43.0f, CardY + 307.0f), FVector2D(CardW - 86.0f, 320.0f), 3, ETextJustify::Left, true);
-
-		const FVector2D BtnPos(X + 43.0f, CardY + CardH - 128.0f);
-		const FVector2D BtnSize(CardW - 86.0f, 85.0f);
-		UButton* ActionBtn = Spec.bSecondary
-			? AddGhostButton(WidgetTree, MainMenuCanvas, Spec.BtnText, UiStyle::FontSizeTitle, BtnPos, BtnSize, 4)
-			: AddPrimaryButton(WidgetTree, MainMenuCanvas, Spec.BtnText, UiStyle::FontSizeTitle, BtnPos, BtnSize, 4);
-
-		if (Index == 0) BtnStartSolo = ActionBtn;
-		else if (Index == 1) BtnRandomMatch = ActionBtn;
-		else if (Index == 2) BtnDuoMatch = ActionBtn;
-		else BtnBattleTest = ActionBtn;
-	}
-
-	//4. 底部状态栏
-	AddSurface(WidgetTree, MainMenuCanvas, UiStyle::MakeCardBrush(), FVector2D(53.0f, 1261.0f), FVector2D(2454.0f, 110.0f), 2);
-	TxtToast = AddCenteredLabel(WidgetTree, MainMenuCanvas, TEXT("正在自动执行游客登录，请确保本地服务端 Server\\scripts\\run_local.bat 已运行..."),
-		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(93.0f, 1261.0f), FVector2D(2374.0f, 110.0f), 3);
-
-	//5. 模式选择屏
-	UCanvasPanel* ModeCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, ModeCanvas, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 1);
-	PanelModeSelect = ModeCanvas;
-	ModeCanvas->SetVisibility(ESlateVisibility::Collapsed);
-
-	AddLabel(WidgetTree, ModeCanvas, TEXT("选择模式"), UiStyle::FontSizeDisplay, UiStyle::Ink,
-		FVector2D(53.0f, 53.0f), FVector2D(900.0f, 60.0f), 2);
-	AddLabel(WidgetTree, ModeCanvas, TEXT("三个模式共用同一套备战与战斗界面，差别只在对手来源与结算方式。"),
-		UiStyle::FontSizeCaption, UiStyle::InkMid, FVector2D(53.0f, 125.0f), FVector2D(1400.0f, 32.0f), 2);
-
-	struct FModeDetailSpec
-	{
-		const TCHAR* Name;
-		const TCHAR* Summary;
-		const TCHAR* RowKeys[5];
-		const TCHAR* RowValues[5];
-		const TCHAR* BtnText;
-	};
-
-	const FModeDetailSpec ModeDetails[3] = {
+		if (!ResButtons[Index])
 		{
-			TEXT("单机游玩"),
-			TEXT("AI妖兽与妖王15关阶梯挑战，无回合倒计时。"),
-			{ TEXT("目标"), TEXT("道心"), TEXT("对手"), TEXT("计时"), TEXT("备战") },
-			{ TEXT("10胜通关"), TEXT("5颗"), TEXT("AI妖兽与妖王"), TEXT("无回合倒计时"), TEXT("每回合10金+1次免费刷新") },
-			TEXT("开始单机游玩")
-		},
+			continue;
+		}
+		if (AvailableResolutions.IsValidIndex(Index))
 		{
-			TEXT("随机匹配"),
-			TEXT("按同回合与相近胜场抽样真实玩家阵容，冷启动自动回退AI。"),
-			{ TEXT("目标"), TEXT("道心"), TEXT("对手"), TEXT("结算"), TEXT("战绩") },
-			{ TEXT("10胜通关"), TEXT("5颗"), TEXT("异步真人幽灵池"), TEXT("服务端算完下发，客户端完整重放"), TEXT("累计积分、胜率、连胜与历史战报") },
-			TEXT("开始随机匹配")
-		},
-		{
-			TEXT("双人对战"),
-			TEXT("创建4位房间码邀请好友同桌对决，默认6心决胜。"),
-			{ TEXT("目标"), TEXT("道心"), TEXT("对手"), TEXT("计时"), TEXT("同步") },
-			{ TEXT("先归零道心者负"), TEXT("6颗"), TEXT("房间码好友"), TEXT("每回合60秒+3秒宽限"), TEXT("WebSocket实时推送并支持断线重连") },
-			TEXT("进入双人房间")
-		},
-	};
-
-	const float ModeCardY = 190.0f;
-	const float ModeCardW = 807.0f;
-	const float ModeCardH = 860.0f;
-	const float ModeCardGap = 16.0f;
-
-	for (int32 Index = 0; Index < 3; ++Index)
-	{
-		const FModeDetailSpec& Spec = ModeDetails[Index];
-		const float X = 53.0f + Index * (ModeCardW + ModeCardGap);
-
-		UImage* CardBg = AddSurface(WidgetTree, ModeCanvas, UiStyle::MakeCardBrush(),
-			FVector2D(X, ModeCardY), FVector2D(ModeCardW, ModeCardH), 2);
-		AddLabel(WidgetTree, ModeCanvas, Spec.Name, UiStyle::FontSizeHero, UiStyle::Ink,
-			FVector2D(X + 40.0f, ModeCardY + 40.0f), FVector2D(ModeCardW - 80.0f, 48.0f), 3);
-		AddLabel(WidgetTree, ModeCanvas, Spec.Summary, UiStyle::FontSizeBody, UiStyle::InkMid,
-			FVector2D(X + 40.0f, ModeCardY + 100.0f), FVector2D(ModeCardW - 80.0f, 60.0f), 3, ETextJustify::Left, true);
-		AddHairline(WidgetTree, ModeCanvas, FVector2D(X + 40.0f, ModeCardY + 176.0f),
-			FVector2D(ModeCardW - 80.0f, UiStyle::HairlineWidth), 3);
-
-		for (int32 RowIndex = 0; RowIndex < 5; ++RowIndex)
-		{
-			const float RowY = ModeCardY + 190.0f + RowIndex * 88.0f;
-			AddCenteredLabel(WidgetTree, ModeCanvas, Spec.RowKeys[RowIndex], UiStyle::FontSizeCaption, UiStyle::InkDim,
-				FVector2D(X + 40.0f, RowY), FVector2D(240.0f, 88.0f), 3, ETextJustify::Left);
-			AddCenteredLabel(WidgetTree, ModeCanvas, Spec.RowValues[RowIndex], UiStyle::FontSizeBody, UiStyle::Ink,
-				FVector2D(X + 280.0f, RowY), FVector2D(ModeCardW - 320.0f, 88.0f), 3, ETextJustify::Right);
-			if (RowIndex < 4)
+			const FIntPoint Res = AvailableResolutions[Index];
+			if (UWidget* ParentBox = ResButtons[Index]->GetParent())
 			{
-				AddHairline(WidgetTree, ModeCanvas, FVector2D(X + 40.0f, RowY + 87.0f),
-					FVector2D(ModeCardW - 80.0f, UiStyle::HairlineWidth), 3);
+				ParentBox->SetVisibility(ESlateVisibility::Visible);
 			}
+			if (ResLabels[Index])
+			{
+				ResLabels[Index]->SetText(FText::FromString(FString::Printf(TEXT("%d×%d"), Res.X, Res.Y)));
+			}
+			ApplySegmentedButtonSelection(ResButtons[Index], ResLabels[Index], 52.0f,
+				bWindowedMode && (DraftSettings.Resolution == Res), bWindowedMode);
 		}
-
-		UButton* ConfirmBtn = AddPrimaryButton(WidgetTree, ModeCanvas, Spec.BtnText, UiStyle::FontSizeTitle,
-			FVector2D(X + 40.0f, ModeCardY + ModeCardH - 128.0f), FVector2D(ModeCardW - 80.0f, 88.0f), 4);
-
-		if (Index == 0)
+		else if (UWidget* ParentBox = ResButtons[Index]->GetParent())
 		{
-			ImgModeCardSolo = CardBg;
-			BtnConfirmSoloMode = ConfirmBtn;
-		}
-		else if (Index == 1)
-		{
-			ImgModeCardMatch = CardBg;
-			BtnConfirmMatchMode = ConfirmBtn;
-		}
-		else
-		{
-			ImgModeCardDuo = CardBg;
-			BtnConfirmDuoMode = ConfirmBtn;
+			ParentBox->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
-	//匹配模式说明与返回主菜单
-	AddSurface(WidgetTree, ModeCanvas, UiStyle::MakeGreenCardBrush(), FVector2D(53.0f, 1066.0f), FVector2D(2454.0f, 196.0f), 2);
-	AddLabel(WidgetTree, ModeCanvas, TEXT("匹配模式说明：点击对战后服务端按你当前胜场取一位对手，在服务端完成整场演算并下发结果；客户端收到对手队伍快照后完整重放整场战斗，你不可干预，可自动播放、倍速或跳过。"),
-		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(93.0f, 1106.0f), FVector2D(1900.0f, 116.0f), 3, ETextJustify::Left, true);
-	BtnReturnMainMenu = AddGhostButton(WidgetTree, ModeCanvas, TEXT("返回主菜单"), UiStyle::FontSizeBody,
-		FVector2D(2147.0f, 1124.0f), FVector2D(320.0f, 80.0f), 4);
-
-	//模式选择屏状态栏
-	AddSurface(WidgetTree, ModeCanvas, UiStyle::MakeCardBrush(), FVector2D(53.0f, 1278.0f), FVector2D(2454.0f, 110.0f), 2);
-	TxtModeToast = AddCenteredLabel(WidgetTree, ModeCanvas, TEXT("请选择模式，点击卡片主按钮开始对局。"),
-		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(93.0f, 1278.0f), FVector2D(2374.0f, 110.0f), 3);
-
-	//6. 战绩统计与历史战报回放弹窗
-	UCanvasPanel* HistoryOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, HistoryOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 60);
-	PanelHistoryModal = HistoryOverlay;
-	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeRoundedBrush(UiStyle::Scrim, 0.0f),
-		FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
-
-	const float ModalX = 213.0f;
-	const float ModalY = 128.0f;
-	const float ModalW = 2133.0f;
-	const float ModalH = 1184.0f;
-	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeCardBrush(), FVector2D(ModalX, ModalY), FVector2D(ModalW, ModalH), 1);
-	AddLabel(WidgetTree, HistoryOverlay, TEXT("战绩统计与历史战报回放"), UiStyle::FontSizeHero, UiStyle::Ink,
-		FVector2D(ModalX + 48.0f, ModalY + 31.0f), FVector2D(900.0f, 52.0f), 3);
-
-	BtnRefreshHistory = AddGhostButton(WidgetTree, HistoryOverlay, TEXT("刷新战报"), UiStyle::FontSizeBody,
-		FVector2D(ModalX + 1709.0f, ModalY + 27.0f), FVector2D(180.0f, 60.0f), 4);
-	BtnCloseHistory = AddDangerButton(WidgetTree, HistoryOverlay, TEXT("关闭"), UiStyle::FontSizeBody,
-		FVector2D(ModalX + 1905.0f, ModalY + 27.0f), FVector2D(180.0f, 60.0f), 4);
-
-	//战绩统计横幅
-	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeRoundedBrush(UiStyle::GoldLight, UiStyle::SubRadius, UiStyle::Gold, UiStyle::EmphasisWidth),
-		FVector2D(ModalX + 48.0f, ModalY + 114.0f), FVector2D(ModalW - 96.0f, 75.0f), 2);
-	TxtHistoryStatsBanner = AddCenteredLabel(WidgetTree, HistoryOverlay, TEXT("正在加载随机匹配积分、胜率、连胜与幽灵池统计..."),
-		UiStyle::FontSizeBody, UiStyle::GoldText, FVector2D(ModalX + 72.0f, ModalY + 114.0f), FVector2D(ModalW - 144.0f, 75.0f), 3, ETextJustify::Left);
-
-	//左栏：近期对局列表（最多6行）
-	const float LeftPaneX = ModalX + 48.0f;
-	const float LeftPaneY = ModalY + 216.0f;
-	const float LeftPaneW = 907.0f;
-	const float LeftPaneH = 923.0f;
-	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeSubCardBrush(), FVector2D(LeftPaneX, LeftPaneY), FVector2D(LeftPaneW, LeftPaneH), 2);
-	AddLabel(WidgetTree, HistoryOverlay, TEXT("近期对局记录（点击右侧「查看」展开各回合战报）"), UiStyle::FontSizeBody, UiStyle::Ink,
-		FVector2D(LeftPaneX + 24.0f, LeftPaneY + 18.0f), FVector2D(LeftPaneW - 48.0f, 36.0f), 3);
-	TxtHistoryEmpty = AddLabel(WidgetTree, HistoryOverlay, TEXT("暂无历史对局记录，完成任意回合战斗后即可在此回放。"),
-		UiStyle::FontSizeBody, UiStyle::InkDim, FVector2D(LeftPaneX + 32.0f, LeftPaneY + 106.0f), FVector2D(LeftPaneW - 64.0f, 80.0f), 4, ETextJustify::Center, true);
-
-	for (int32 Index = 0; Index < 6; ++Index)
+	if (TxtVSyncLabel)
 	{
-		const float RowY = LeftPaneY + 72.0f + Index * 139.0f;
-		const float RowW = LeftPaneW - 44.0f;
-		const float RowH = 123.0f;
-		UCanvasPanel* RowPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-		Place(HistoryOverlay, RowPanel, FVector2D(LeftPaneX + 22.0f, RowY), FVector2D(RowW, RowH), 4);
-
-		FHistoryMatchRowWidgets& Row = HistoryMatchRows[Index];
-		Row.Root = RowPanel;
-		Row.Bg = AddSurface(WidgetTree, RowPanel, UiStyle::MakeCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(RowW, RowH), 0);
-		Row.Title = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeBody, UiStyle::Ink,
-			FVector2D(22.0f, 18.0f), FVector2D(RowW - 220.0f, 36.0f), 2);
-		Row.Detail = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeCaption, UiStyle::InkMid,
-			FVector2D(22.0f, 64.0f), FVector2D(RowW - 220.0f, 36.0f), 2);
-		Row.BtnSelect = AddGhostButton(WidgetTree, RowPanel, TEXT("查看战报"), UiStyle::FontSizeCaption,
-			FVector2D(RowW - 164.0f, 32.0f), FVector2D(140.0f, 60.0f), 3);
-		RowPanel->SetVisibility(ESlateVisibility::Collapsed);
+		TxtVSyncLabel->SetText(FText::FromString(DraftSettings.bVSyncEnabled ? TEXT("已开启") : TEXT("已关闭")));
 	}
+	ApplySegmentedButtonSelection(BtnVSyncToggle, TxtVSyncLabel, 52.0f, DraftSettings.bVSyncEnabled);
 
-	//右栏：选中对局的逐回合战报（每页8条 + 翻页）
-	const float RightPaneX = LeftPaneX + LeftPaneW + 32.0f;
-	const float RightPaneY = LeftPaneY;
-	const float RightPaneW = ModalW - 96.0f - LeftPaneW - 32.0f;
-	const float RightPaneH = LeftPaneH;
-	AddSurface(WidgetTree, HistoryOverlay, UiStyle::MakeSubCardBrush(), FVector2D(RightPaneX, RightPaneY), FVector2D(RightPaneW, RightPaneH), 2);
-	TxtHistoryBattlesHeader = AddLabel(WidgetTree, HistoryOverlay, TEXT("该局回合战报"), UiStyle::FontSizeBody, UiStyle::Ink,
-		FVector2D(RightPaneX + 24.0f, RightPaneY + 18.0f), FVector2D(RightPaneW - 48.0f, 36.0f), 3);
+	ApplySegmentedButtonSelection(BtnFps30, TxtFps30, 52.0f, FMath::IsNearlyEqual(DraftSettings.FrameRateLimit, 30.0f, 0.5f));
+	ApplySegmentedButtonSelection(BtnFps60, TxtFps60, 52.0f, FMath::IsNearlyEqual(DraftSettings.FrameRateLimit, 60.0f, 0.5f));
+	ApplySegmentedButtonSelection(BtnFps120, TxtFps120, 52.0f, FMath::IsNearlyEqual(DraftSettings.FrameRateLimit, 120.0f, 0.5f));
+	ApplySegmentedButtonSelection(BtnFpsUnlimited, TxtFpsUnlimited, 52.0f, DraftSettings.FrameRateLimit <= 0.5f);
 
-	for (int32 Index = 0; Index < 8; ++Index)
+	if (TxtPieDisplayHint)
 	{
-		const float RowY = RightPaneY + 70.0f + Index * 96.0f;
-		const float RowW = RightPaneW - 44.0f;
-		const float RowH = 85.0f;
-		UCanvasPanel* RowPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-		Place(HistoryOverlay, RowPanel, FVector2D(RightPaneX + 22.0f, RowY), FVector2D(RowW, RowH), 4);
-
-		FHistoryBattleRowWidgets& Row = HistoryBattleRows[Index];
-		Row.Root = RowPanel;
-		Row.Bg = AddSurface(WidgetTree, RowPanel, UiStyle::MakeCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(RowW, RowH), 0);
-		Row.Title = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeBody, UiStyle::Ink,
-			FVector2D(22.0f, 12.0f), FVector2D(RowW - 200.0f, 32.0f), 2);
-		Row.Detail = AddLabel(WidgetTree, RowPanel, TEXT(""), UiStyle::FontSizeCaption, UiStyle::InkDim,
-			FVector2D(22.0f, 46.0f), FVector2D(RowW - 200.0f, 28.0f), 2);
-		Row.BtnReplay = AddPrimaryButton(WidgetTree, RowPanel, TEXT("重播"), UiStyle::FontSizeCaption,
-			FVector2D(RowW - 152.0f, 16.0f), FVector2D(128.0f, 54.0f), 3);
-		RowPanel->SetVisibility(ESlateVisibility::Collapsed);
+		const bool bIsPie = GetWorld() && GetWorld()->IsPlayInEditor();
+		TxtPieDisplayHint->SetVisibility(bIsPie ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
-
-	BtnHistoryPrevPage = AddGhostButton(WidgetTree, HistoryOverlay, TEXT("上一页"), UiStyle::FontSizeCaption,
-		FVector2D(RightPaneX + 22.0f, RightPaneY + RightPaneH - 70.0f), FVector2D(147.0f, 52.0f), 4);
-	TxtHistoryPageInfo = AddCenteredLabel(WidgetTree, HistoryOverlay, TEXT("第 1 / 1 页"), UiStyle::FontSizeCaption, UiStyle::InkMid,
-		FVector2D(RightPaneX + 185.0f, RightPaneY + RightPaneH - 70.0f), FVector2D(RightPaneW - 370.0f, 52.0f), 4);
-	BtnHistoryNextPage = AddGhostButton(WidgetTree, HistoryOverlay, TEXT("下一页"), UiStyle::FontSizeCaption,
-		FVector2D(RightPaneX + RightPaneW - 169.0f, RightPaneY + RightPaneH - 70.0f), FVector2D(147.0f, 52.0f), 4);
-
-	HistoryOverlay->SetVisibility(ESlateVisibility::Collapsed);
-
-	//7. 双人好友1v1房间弹窗
-	UCanvasPanel* DuoOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(Canvas, DuoOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 65);
-	PanelDuoRoomModal = DuoOverlay;
-	AddSurface(WidgetTree, DuoOverlay, UiStyle::MakeRoundedBrush(UiStyle::Scrim, 0.0f),
-		FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
-
-	const float DuoX = 560.0f;
-	const float DuoY = 280.0f;
-	const float DuoW = 1440.0f;
-	const float DuoH = 880.0f;
-	AddSurface(WidgetTree, DuoOverlay, UiStyle::MakeCardBrush(), FVector2D(DuoX, DuoY), FVector2D(DuoW, DuoH), 1);
-	AddLabel(WidgetTree, DuoOverlay, TEXT("双人好友 1v1 论剑房"), UiStyle::FontSizeHero, UiStyle::Ink,
-		FVector2D(DuoX + 48.0f, DuoY + 38.0f), FVector2D(900.0f, 52.0f), 3);
-	BtnCloseDuoModal = AddGhostButton(WidgetTree, DuoOverlay, TEXT("关闭"), UiStyle::FontSizeBody,
-		FVector2D(DuoX + DuoW - 208.0f, DuoY + 34.0f), FVector2D(160.0f, 60.0f), 4);
-
-	//7a. 建房/进房入口视图
-	UCanvasPanel* EntryPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(DuoOverlay, EntryPanel, FVector2D(DuoX + 48.0f, DuoY + 128.0f), FVector2D(DuoW - 96.0f, DuoH - 176.0f), 3);
-	PanelDuoEntry = EntryPanel;
-
-	//左侧：创建房间
-	AddSurface(WidgetTree, EntryPanel, UiStyle::MakeSubCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(645.0f, 680.0f), 0);
-	AddLabel(WidgetTree, EntryPanel, TEXT("创建新房间"), UiStyle::FontSizeHero, UiStyle::Ink,
-		FVector2D(36.0f, 40.0f), FVector2D(573.0f, 44.0f), 2);
-	AddLabel(WidgetTree, EntryPanel, TEXT("生成唯一 4 位大写房间码邀请好友同桌对决。\n\n· 初始道心：6 颗（先归零者负）\n· 备战限时：60 秒 + 3 秒宽限自动锁阵\n· 同桌同步：双方锁阵即刻开打，播同一场战报\n· 断线保护：重启客户端即可无缝恢复本局"),
-		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(36.0f, 112.0f), FVector2D(573.0f, 340.0f), 2, ETextJustify::Left, true);
-	BtnCreateDuoRoom = AddPrimaryButton(WidgetTree, EntryPanel, TEXT("创建房间（生成4位房码）"), UiStyle::FontSizeTitle,
-		FVector2D(36.0f, 556.0f), FVector2D(573.0f, 88.0f), 4);
-
-	//右侧：输入房码加入
-	AddSurface(WidgetTree, EntryPanel, UiStyle::MakeSubCardBrush(), FVector2D(699.0f, 0.0f), FVector2D(645.0f, 680.0f), 0);
-	AddLabel(WidgetTree, EntryPanel, TEXT("输入房间码加入"), UiStyle::FontSizeHero, UiStyle::Ink,
-		FVector2D(735.0f, 40.0f), FVector2D(573.0f, 44.0f), 2);
-	AddLabel(WidgetTree, EntryPanel, TEXT("输入好友报出的 4 位房间码（不区分大小写）即可入座，房主点击开战后双方自动同步进入第 1 回合商店。"),
-		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(735.0f, 112.0f), FVector2D(573.0f, 160.0f), 2, ETextJustify::Left, true);
-	InputDuoRoomCode = AddPillInput(WidgetTree, EntryPanel, TEXT("输入 4 位房间码（如 K7M9）"),
-		FVector2D(735.0f, 318.0f), FVector2D(573.0f, 78.0f), 4);
-	BtnJoinDuoRoom = AddPrimaryButton(WidgetTree, EntryPanel, TEXT("加入好友房间"), UiStyle::FontSizeTitle,
-		FVector2D(735.0f, 556.0f), FVector2D(573.0f, 88.0f), 4);
-
-	//7b. 等待室视图
-	UCanvasPanel* WaitPanel = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-	Place(DuoOverlay, WaitPanel, FVector2D(DuoX + 48.0f, DuoY + 128.0f), FVector2D(DuoW - 96.0f, DuoH - 176.0f), 3);
-	PanelDuoWaiting = WaitPanel;
-
-	AddSurface(WidgetTree, WaitPanel, UiStyle::MakeGreenCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(1344.0f, 144.0f), 0);
-	TxtDuoRoomCode = AddCenteredLabel(WidgetTree, WaitPanel, TEXT("房间码：----"), UiStyle::FontSizeDisplay, UiStyle::Green,
-		FVector2D(43.0f, 0.0f), FVector2D(880.0f, 144.0f), 2, ETextJustify::Left);
-	BtnCopyDuoRoomCode = AddGhostButton(WidgetTree, WaitPanel, TEXT("复制房码"), UiStyle::FontSizeBody,
-		FVector2D(1088.0f, 38.0f), FVector2D(213.0f, 68.0f), 4);
-
-	//双人席位卡
-	AddSurface(WidgetTree, WaitPanel, UiStyle::MakeSubCardBrush(), FVector2D(0.0f, 176.0f), FVector2D(645.0f, 240.0f), 0);
-	AddLabel(WidgetTree, WaitPanel, TEXT("席位一 · 房主"), UiStyle::FontSizeCaption, UiStyle::Green,
-		FVector2D(36.0f, 206.0f), FVector2D(573.0f, 36.0f), 2);
-	TxtDuoHostName = AddLabel(WidgetTree, WaitPanel, TEXT("--"), UiStyle::FontSizeHero, UiStyle::Ink,
-		FVector2D(36.0f, 256.0f), FVector2D(573.0f, 56.0f), 2);
-
-	AddSurface(WidgetTree, WaitPanel, UiStyle::MakeSubCardBrush(), FVector2D(699.0f, 176.0f), FVector2D(645.0f, 240.0f), 0);
-	AddLabel(WidgetTree, WaitPanel, TEXT("席位二 · 挑战者"), UiStyle::FontSizeCaption, UiStyle::InkMid,
-		FVector2D(735.0f, 206.0f), FVector2D(573.0f, 36.0f), 2);
-	TxtDuoGuestName = AddLabel(WidgetTree, WaitPanel, TEXT("等待好友加入..."), UiStyle::FontSizeHero, UiStyle::InkDim,
-		FVector2D(735.0f, 256.0f), FVector2D(573.0f, 56.0f), 2);
-
-	TxtDuoRoomStatus = AddCenteredLabel(WidgetTree, WaitPanel, TEXT("把 4 位房间码发给好友，好友加入后即可开战"),
-		UiStyle::FontSizeBody, UiStyle::InkMid, FVector2D(0.0f, 460.0f), FVector2D(1344.0f, 60.0f), 2);
-
-	BtnStartDuoMatch = AddPrimaryButton(WidgetTree, WaitPanel, TEXT("开始双人对决"), UiStyle::FontSizeTitle,
-		FVector2D(240.0f, 566.0f), FVector2D(400.0f, 90.0f), 4);
-	BtnLeaveDuoRoom = AddDangerOutlineButton(WidgetTree, WaitPanel, TEXT("离开房间"), UiStyle::FontSizeTitle,
-		FVector2D(704.0f, 566.0f), FVector2D(400.0f, 90.0f), 4);
-
-	WaitPanel->SetVisibility(ESlateVisibility::Collapsed);
-	DuoOverlay->SetVisibility(ESlateVisibility::Collapsed);
 }
 
-//按当前登录态与活跃对局刷新界面显示
-void UCleanSoftTissueLobbyWidget::RefreshView()
+//加载Announcements.json并重建左侧条目列表
+void UCleanSoftTissueLobbyWidget::ReloadAndPopulateAnnouncements()
 {
 	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
+
+	ClearAnnouncementListBindings();
+	if (ScrollAnnouncementList)
 	{
+		ScrollAnnouncementList->ClearChildren();
+	}
+
+	LoadedAnnouncements = FCleanSoftTissueLobbySettingsHelper::LoadAnnouncements();
+	SelectedAnnouncementIndex = 0;
+
+	const bool bHasItems = LoadedAnnouncements.Num() > 0;
+	if (TxtAnnouncementListEmpty)
+	{
+		TxtAnnouncementListEmpty->SetVisibility(bHasItems ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (TxtAnnouncementEmptyBody)
+	{
+		TxtAnnouncementEmptyBody->SetVisibility(bHasItems ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (ScrollAnnouncementBody)
+	{
+		ScrollAnnouncementBody->SetVisibility(bHasItems ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+
+	if (!bHasItems || !ScrollAnnouncementList || !WidgetTree)
+	{
+		if (TxtAnnouncementBadge) TxtAnnouncementBadge->SetText(FText::GetEmpty());
+		if (TxtAnnouncementTitle) TxtAnnouncementTitle->SetText(FText::GetEmpty());
+		if (TxtAnnouncementBody) TxtAnnouncementBody->SetText(FText::GetEmpty());
 		return;
 	}
 
-	const FCleanSoftTissueUserProfile& Profile = MatchSub->GetUserProfile();
-	if (Profile.bLoggedIn)
+	for (int32 Index = 0; Index < LoadedAnnouncements.Num(); ++Index)
 	{
-		if (TxtServerStatus)
+		const FCleanSoftTissueAnnouncementItem& Item = LoadedAnnouncements[Index];
+
+		UButton* RowBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+		FButtonStyle BtnStyle = RowBtn->GetStyle();
+		const FSlateBrush ClearBrush = UiStyle::MakeRoundedBrush(UiStyle::Transparent, 0.0f);
+		BtnStyle.Normal = ClearBrush;
+		BtnStyle.Hovered = ClearBrush;
+		BtnStyle.Pressed = ClearBrush;
+		BtnStyle.NormalPadding = FMargin(0.0f);
+		BtnStyle.PressedPadding = FMargin(0.0f);
+		RowBtn->SetStyle(BtnStyle);
+
+		USizeBox* RowSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		RowSize->SetMinDesiredHeight(112.0f);
+		RowBtn->AddChild(RowSize);
+
+		UCanvasPanel* RowCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+		RowSize->AddChild(RowCanvas);
+
+		UImage* RowBg = AddSurface(WidgetTree, RowCanvas, UiStyle::MakeCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(364.0f, 112.0f), 0);
+
+		const FString MetaText = Item.bPinned
+			? FString::Printf(TEXT("[置顶] [%s]  %s"), *Item.Tag, *Item.Date)
+			: FString::Printf(TEXT("[%s]  %s"), *Item.Tag, *Item.Date);
+		AddLabel(WidgetTree, RowCanvas, MetaText, UiStyle::FontSizeMicro, Item.bPinned ? UiStyle::GoldText : UiStyle::Green,
+			FVector2D(16.0f, 12.0f), FVector2D(332.0f, 22.0f), 2);
+
+		FString DisplayTitle = Item.Title;
+		if (DisplayTitle.Len() > 24)
 		{
-			const bool bWsOnline = MatchSub->IsWebSocketConnected();
-			TxtServerStatus->SetText(FText::FromString(bWsOnline
-				? TEXT("已连接服务端 · WebSocket 实时推送在线")
-				: TEXT("已连接服务端 (127.0.0.1:18080)")));
-			TxtServerStatus->SetColorAndOpacity(FSlateColor(UiStyle::Green));
+			DisplayTitle = DisplayTitle.Left(23) + TEXT("…");
 		}
-		if (TxtUserId)
+		UTextBlock* TitleTxt = AddLabel(WidgetTree, RowCanvas, DisplayTitle, UiStyle::FontSizeBody, UiStyle::Ink,
+			FVector2D(16.0f, 38.0f), FVector2D(332.0f, 28.0f), 2);
+
+		const FString SummaryLine = Item.Summary.IsEmpty() ? Item.Body.Left(26) : Item.Summary;
+		AddLabel(WidgetTree, RowCanvas, SummaryLine, UiStyle::FontSizeMicro, UiStyle::InkDim,
+			FVector2D(16.0f, 72.0f), FVector2D(332.0f, 28.0f), 2);
+
+		UCleanSoftTissueLobbyIndexButtonProxy* Proxy = NewObject<UCleanSoftTissueLobbyIndexButtonProxy>(this);
+		Proxy->Initialize(this, Index);
+		RowBtn->OnClicked.AddDynamic(Proxy, &UCleanSoftTissueLobbyIndexButtonProxy::HandleClicked);
+		AnnouncementClickProxies.Add(Proxy);
+
+		FAnnouncementRowRefs Refs;
+		Refs.RowButton = RowBtn;
+		Refs.RowBg = RowBg;
+		Refs.TitleText = TitleTxt;
+		AnnouncementRows.Add(Refs);
+
+		if (UScrollBoxSlot* RowSlot = Cast<UScrollBoxSlot>(ScrollAnnouncementList->AddChild(RowBtn)))
 		{
-			TxtUserId->SetText(FText::FromString(FString::Printf(TEXT("道号：%s | ID：%s"), *Profile.DisplayName, *Profile.UserId.Left(14))));
-		}
-		if (InputDisplayName)
-		{
-			InputDisplayName->SetText(FText::FromString(Profile.DisplayName));
-		}
-	}
-	else
-	{
-		if (TxtServerStatus)
-		{
-			TxtServerStatus->SetText(FText::FromString(TEXT("未登录 / 等待服务端")));
-			TxtServerStatus->SetColorAndOpacity(FSlateColor(UiStyle::Vermilion));
-		}
-		if (TxtUserId)
-		{
-			TxtUserId->SetText(FText::FromString(TEXT("请启动 Server\\scripts\\run_local.bat 后点击重连")));
+			RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
 		}
 	}
 
-	const bool bHasUnfinished = Profile.bLoggedIn && !Profile.ActiveMatchId.IsEmpty();
-	if (PanelResumeBanner)
-	{
-		PanelResumeBanner->SetVisibility(bHasUnfinished ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-	}
-	if (TxtResumeInfo && bHasUnfinished)
-	{
-		TxtResumeInfo->SetText(FText::FromString(FString::Printf(TEXT("检测到未完成对局 (%s)，可点击右侧「继续对局」恢复进度"), *Profile.ActiveMatchId.Left(18))));
-	}
-	RefreshStatsDisplay();
+	RefreshAnnouncementSelectionUI();
 }
 
-//刷新顶栏与历史弹窗中的战绩统计
-void UCleanSoftTissueLobbyWidget::RefreshStatsDisplay()
-{
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	const FCleanSoftTissuePlayerStats& Stats = MatchSub->GetPlayerStats();
-	const int32 EloValue = Stats.bLoaded ? Stats.EloRating : MatchSub->GetUserProfile().EloRating;
-	if (TxtPlayerStats)
-	{
-		if (Stats.bLoaded)
-		{
-			TxtPlayerStats->SetText(FText::FromString(FString::Printf(
-				TEXT("积分 %d  |  胜率 %.1f%%  |  连胜 %d (最高 %d)  |  幽灵池 %d"),
-				EloValue, Stats.WinRatePct, Stats.CurrentWinStreak, Stats.BestWinStreak, Stats.GhostPoolCount)));
-		}
-		else
-		{
-			TxtPlayerStats->SetText(FText::FromString(FString::Printf(
-				TEXT("随机匹配积分 %d  |  点击「战报历史」查看战绩与幽灵池"), EloValue)));
-		}
-	}
-	if (TxtHistoryStatsBanner)
-	{
-		TxtHistoryStatsBanner->SetText(FText::FromString(FString::Printf(
-			TEXT("积分 %d   |   随机匹配 %d 局（十胜 %d 次）   |   小局 %d 胜 %d 负（胜率 %.1f%%）   |   当前连胜 %d / 最高 %d   |   幽灵池 %d 份"),
-			EloValue, Stats.TotalMatches, Stats.TotalTenWins,
-			Stats.BattleWins, Stats.BattleLosses, Stats.WinRatePct,
-			Stats.CurrentWinStreak, Stats.BestWinStreak, Stats.GhostPoolCount)));
-	}
-}
-
-//按当前历史对局缓存刷新弹窗内容
-void UCleanSoftTissueLobbyWidget::RefreshHistoryModal()
+//按当前选中公告刷新左右双栏显示
+void UCleanSoftTissueLobbyWidget::RefreshAnnouncementSelectionUI()
 {
 	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
 
-	RefreshStatsDisplay();
-	const TArray<FCleanSoftTissueMatchHistoryItem>& History = MatchSub->GetMatchHistory();
-	const bool bHasMatches = History.Num() > 0;
-	if (TxtHistoryEmpty)
+	for (int32 Index = 0; Index < AnnouncementRows.Num(); ++Index)
 	{
-		TxtHistoryEmpty->SetVisibility(bHasMatches ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
-	}
-	if (SelectedHistoryMatchIndex >= History.Num())
-	{
-		SelectedHistoryMatchIndex = 0;
-		HistoryBattlePage = 0;
-	}
-
-	for (int32 Index = 0; Index < 6; ++Index)
-	{
-		FHistoryMatchRowWidgets& Row = HistoryMatchRows[Index];
-		if (!Row.Root)
+		const bool bSelected = (Index == SelectedAnnouncementIndex);
+		if (AnnouncementRows[Index].RowBg)
 		{
-			continue;
-		}
-		if (Index >= History.Num())
-		{
-			Row.Root->SetVisibility(ESlateVisibility::Collapsed);
-			continue;
-		}
-		Row.Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		const FCleanSoftTissueMatchHistoryItem& Item = History[Index];
-		const bool bSelected = (Index == SelectedHistoryMatchIndex);
-		if (Row.Bg)
-		{
-			Row.Bg->SetBrush(bSelected
+			AnnouncementRows[Index].RowBg->SetBrush(bSelected
 				? UiStyle::MakeRoundedBrush(UiStyle::GreenLight, UiStyle::SubRadius, UiStyle::Green, UiStyle::EmphasisWidth)
-				: UiStyle::MakeCardBrush());
+				: UiStyle::MakeRoundedBrush(UiStyle::Card, UiStyle::SubRadius, UiStyle::Line, UiStyle::HairlineWidth));
 		}
-
-		const FString ModeLabel = (Item.Mode == TEXT("duo"))
-			? TEXT("[双人对战]")
-			: ((Item.Mode == TEXT("match")) ? TEXT("[随机匹配]") : TEXT("[单机爬塔]"));
-		FString OutcomeLabel = TEXT("进行中");
-		if (Item.Outcome == TEXT("victory")) OutcomeLabel = TEXT("十胜通关");
-		else if (Item.Outcome == TEXT("defeat")) OutcomeLabel = TEXT("道心耗尽");
-		else if (Item.Outcome == TEXT("abandoned")) OutcomeLabel = TEXT("已放弃");
-
-		if (Row.Title)
+		if (AnnouncementRows[Index].TitleText)
 		{
-			Row.Title->SetText(FText::FromString(FString::Printf(TEXT("%s  %s  ·  共 %d 场战报"),
-				*ModeLabel, *OutcomeLabel, Item.Battles.Num())));
-		}
-		if (Row.Detail)
-		{
-			Row.Detail->SetText(FText::FromString(FString::Printf(TEXT("胜 %d / %d  |  负 %d  |  剩余道心 %d / %d  |  第 %d 回合"),
-				Item.Victories, Item.TargetVictories, Item.Losses, Item.Lives, Item.MaxLives, Item.CurrentTurn)));
+			AnnouncementRows[Index].TitleText->SetColorAndOpacity(FSlateColor(bSelected ? UiStyle::Green : UiStyle::Ink));
 		}
 	}
 
-	DisplayedBattleIds.Reset();
-	if (!bHasMatches || !History.IsValidIndex(SelectedHistoryMatchIndex))
+	if (!LoadedAnnouncements.IsValidIndex(SelectedAnnouncementIndex))
 	{
-		if (TxtHistoryBattlesHeader) TxtHistoryBattlesHeader->SetText(FText::FromString(TEXT("该局回合战报（暂无记录）")));
-		if (TxtHistoryPageInfo) TxtHistoryPageInfo->SetText(FText::FromString(TEXT("第 0 / 0 页")));
-		if (BtnHistoryPrevPage) BtnHistoryPrevPage->SetIsEnabled(false);
-		if (BtnHistoryNextPage) BtnHistoryNextPage->SetIsEnabled(false);
-		for (int32 Index = 0; Index < 8; ++Index)
-		{
-			if (HistoryBattleRows[Index].Root)
-			{
-				HistoryBattleRows[Index].Root->SetVisibility(ESlateVisibility::Collapsed);
-			}
-		}
 		return;
 	}
 
-	const FCleanSoftTissueMatchHistoryItem& SelectedMatch = History[SelectedHistoryMatchIndex];
-	const int32 TotalBattles = SelectedMatch.Battles.Num();
-	const int32 PageSize = 8;
-	const int32 TotalPages = FMath::Max(1, (TotalBattles + PageSize - 1) / PageSize);
-	HistoryBattlePage = FMath::Clamp(HistoryBattlePage, 0, TotalPages - 1);
-	const int32 StartIdx = HistoryBattlePage * PageSize;
-
-	if (TxtHistoryBattlesHeader)
+	const FCleanSoftTissueAnnouncementItem& Current = LoadedAnnouncements[SelectedAnnouncementIndex];
+	if (TxtAnnouncementBadge)
 	{
-		const FString ModeLabel = (SelectedMatch.Mode == TEXT("duo"))
-			? TEXT("双人对战")
-			: ((SelectedMatch.Mode == TEXT("match")) ? TEXT("随机匹配") : TEXT("单机爬塔"));
-		TxtHistoryBattlesHeader->SetText(FText::FromString(FString::Printf(TEXT("%s (%s) · 共 %d 场可重播战报"),
-			*ModeLabel, *SelectedMatch.MatchId.Left(18), TotalBattles)));
+		const FString BadgeText = Current.bPinned
+			? FString::Printf(TEXT("[置顶]  %s   |   发布日期：%s"), *Current.Tag, *Current.Date)
+			: FString::Printf(TEXT("%s   |   发布日期：%s"), *Current.Tag, *Current.Date);
+		TxtAnnouncementBadge->SetText(FText::FromString(BadgeText));
+		TxtAnnouncementBadge->SetColorAndOpacity(FSlateColor(Current.bPinned ? UiStyle::GoldText : UiStyle::Green));
 	}
-	if (TxtHistoryPageInfo)
+	if (TxtAnnouncementTitle)
 	{
-		TxtHistoryPageInfo->SetText(FText::FromString(FString::Printf(TEXT("第 %d / %d 页"), HistoryBattlePage + 1, TotalPages)));
+		TxtAnnouncementTitle->SetText(FText::FromString(Current.Title));
 	}
-	if (BtnHistoryPrevPage) BtnHistoryPrevPage->SetIsEnabled(HistoryBattlePage > 0);
-	if (BtnHistoryNextPage) BtnHistoryNextPage->SetIsEnabled(HistoryBattlePage + 1 < TotalPages);
-
-	for (int32 RowIdx = 0; RowIdx < PageSize; ++RowIdx)
+	if (TxtAnnouncementBody)
 	{
-		FHistoryBattleRowWidgets& Row = HistoryBattleRows[RowIdx];
-		if (!Row.Root)
-		{
-			continue;
-		}
-		const int32 BattleIdx = StartIdx + RowIdx;
-		if (BattleIdx >= TotalBattles)
-		{
-			Row.Root->SetVisibility(ESlateVisibility::Collapsed);
-			DisplayedBattleIds.Add(FString());
-			continue;
-		}
-		Row.Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		const FCleanSoftTissueBattleHistoryItem& Battle = SelectedMatch.Battles[BattleIdx];
-		DisplayedBattleIds.Add(Battle.BattleId);
-
-		const bool bWon = (Battle.WinnerSide == TEXT("Myself"));
-		const FString ResultTag = bWon ? TEXT("胜") : TEXT("负");
-		const FString OppType = Battle.bOpponentIsGhost ? TEXT("真人幽灵") : TEXT("AI镜像");
-		if (Row.Bg)
-		{
-			Row.Bg->SetBrush(bWon ? UiStyle::MakeCardBrush() : UiStyle::MakeSubCardBrush());
-		}
-		if (Row.Title)
-		{
-			Row.Title->SetText(FText::FromString(FString::Printf(TEXT("第 %d 回合  |  [%s]  vs  %s"),
-				Battle.Turn, *ResultTag, *Battle.OpponentName)));
-			Row.Title->SetColorAndOpacity(FSlateColor(bWon ? UiStyle::Green : UiStyle::Vermilion));
-		}
-		if (Row.Detail)
-		{
-			Row.Detail->SetText(FText::FromString(FString::Printf(TEXT("对手来源：%s  |  战报号：%s"),
-				*OppType, *Battle.BattleId.Left(24))));
-		}
+		TxtAnnouncementBody->SetText(FText::FromString(Current.Body));
+	}
+	if (ScrollAnnouncementBody)
+	{
+		ScrollAnnouncementBody->ScrollToStart();
 	}
 }
 
-//按当前双人房状态刷新建房进房与等待视图
-void UCleanSoftTissueLobbyWidget::RefreshDuoRoomModal()
+//选中指定公告条目并刷新右侧正文
+void UCleanSoftTissueLobbyWidget::SelectAnnouncementByIndex(int32 Index)
+{
+	if (!LoadedAnnouncements.IsValidIndex(Index))
+	{
+		return;
+	}
+	SelectedAnnouncementIndex = Index;
+	RefreshAnnouncementSelectionUI();
+}
+
+//更新设置底栏反馈提示
+void UCleanSoftTissueLobbyWidget::SetSettingsToast(const FString& Message, bool bIsError)
 {
 	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
+	if (TxtSettingsToast)
 	{
-		return;
+		TxtSettingsToast->SetText(FText::FromString(Message));
+		TxtSettingsToast->SetColorAndOpacity(FSlateColor(bIsError ? UiStyle::Vermilion : UiStyle::Green));
 	}
-	const FCleanSoftTissueRoomInfo& Room = MatchSub->GetCurrentRoom();
-	const bool bInWaiting = Room.bInRoom;
-	if (PanelDuoEntry)
-	{
-		PanelDuoEntry->SetVisibility(bInWaiting ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
-	}
-	if (PanelDuoWaiting)
-	{
-		PanelDuoWaiting->SetVisibility(bInWaiting ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-	}
-	if (!bInWaiting)
-	{
-		return;
-	}
+}
 
-	if (TxtDuoRoomCode)
+//解绑并清理动态公告条目按钮与代理
+void UCleanSoftTissueLobbyWidget::ClearAnnouncementListBindings()
+{
+	for (const FAnnouncementRowRefs& Refs : AnnouncementRows)
 	{
-		TxtDuoRoomCode->SetText(FText::FromString(FString::Printf(TEXT("房间码：%s   （%d 心 · %d 秒/回合）"),
-			*Room.RoomCode, Room.MaxLives, Room.TurnDurationSec)));
-	}
-	if (TxtDuoHostName)
-	{
-		TxtDuoHostName->SetText(FText::FromString(Room.HostDisplayName.IsEmpty() ? TEXT("房主") : Room.HostDisplayName));
-	}
-	if (TxtDuoGuestName)
-	{
-		if (Room.GuestUserId.IsEmpty())
+		if (Refs.RowButton)
 		{
-			TxtDuoGuestName->SetText(FText::FromString(TEXT("等待好友输入房间码加入...")));
-			TxtDuoGuestName->SetColorAndOpacity(FSlateColor(UiStyle::InkDim));
-		}
-		else
-		{
-			TxtDuoGuestName->SetText(FText::FromString(Room.GuestDisplayName.IsEmpty() ? TEXT("已就位好友") : Room.GuestDisplayName));
-			TxtDuoGuestName->SetColorAndOpacity(FSlateColor(UiStyle::Green));
+			Refs.RowButton->OnClicked.Clear();
 		}
 	}
-	if (TxtDuoRoomStatus)
+	AnnouncementRows.Reset();
+	AnnouncementClickProxies.Reset();
+}
+//*******************************************************************弹窗管理*******************************************************************//
+
+
+//*******************************************************************标题大厅按钮回调*******************************************************************//
+//进入独立玩法选择界面ModeHub
+void UCleanSoftTissueLobbyWidget::OnClickStartGame()
+{
+	CloseActiveModal(true);
+	if (ACleanSoftTissueScenarioLobby* ScenarioLobby = ACleanSoftTissueScenarioLobby::GetActive(this))
 	{
-		if (Room.bIsHost)
-		{
-			TxtDuoRoomStatus->SetText(FText::FromString(Room.bCanStart
-				? TEXT("好友已就位！点击「开始双人对决」，双方立即同步进入第 1 回合商店")
-				: TEXT("请把上方 4 位房间码告知好友（本机双开PIE将自动分配不同游客账号）")));
-		}
-		else
-		{
-			TxtDuoRoomStatus->SetText(FText::FromString(TEXT("已成功入座，等待房主点击「开始双人对决」后自动同步进局...")));
-		}
-	}
-	if (BtnStartDuoMatch)
-	{
-		BtnStartDuoMatch->SetVisibility(Room.bIsHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		BtnStartDuoMatch->SetIsEnabled(Room.bCanStart);
+		ScenarioLobby->ShowModeHub();
 	}
 }
 
-//更新底部状态提示
-void UCleanSoftTissueLobbyWidget::SetToastMessage(const FString& Message, bool bIsError)
+//打开设置弹窗
+void UCleanSoftTissueLobbyWidget::OnClickOpenSettings()
 {
-	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	const FSlateColor ToastColor(bIsError ? UiStyle::Vermilion : UiStyle::Green);
-	if (TxtToast)
-	{
-		TxtToast->SetText(FText::FromString(Message));
-		TxtToast->SetColorAndOpacity(ToastColor);
-	}
-	if (TxtModeToast)
-	{
-		TxtModeToast->SetText(FText::FromString(Message));
-		TxtModeToast->SetColorAndOpacity(ToastColor);
-	}
-}
-//*******************************************************************界面刷新*******************************************************************//
-
-
-//*******************************************************************界面导航*******************************************************************//
-//切回大厅主菜单屏
-void UCleanSoftTissueLobbyWidget::ShowMainMenu()
-{
-	if (PanelMainMenu)
-	{
-		PanelMainMenu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	}
-	if (PanelModeSelect)
-	{
-		PanelModeSelect->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	OpenModal(EActiveModal::Settings);
 }
 
-//切到模式选择屏并定位指定模式
-void UCleanSoftTissueLobbyWidget::ShowModeSelect(int32 ModeIndex)
+//打开公告弹窗
+void UCleanSoftTissueLobbyWidget::OnClickOpenAnnouncements()
 {
-	FocusedModeIndex = ModeIndex;
-	if (PanelMainMenu)
-	{
-		PanelMainMenu->SetVisibility(ESlateVisibility::Collapsed);
-	}
-	if (PanelModeSelect)
-	{
-		PanelModeSelect->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	}
-	RefreshModeSelectCards();
+	OpenModal(EActiveModal::Announcements);
 }
 
-//按当前定位模式刷新三张模式详情卡底板
-void UCleanSoftTissueLobbyWidget::RefreshModeSelectCards()
+//打开关于弹窗
+void UCleanSoftTissueLobbyWidget::OnClickOpenAbout()
 {
-	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	if (ImgModeCardSolo)
-	{
-		ImgModeCardSolo->SetBrush(FocusedModeIndex == 0 ? UiStyle::MakeGreenCardBrush() : UiStyle::MakeCardBrush());
-	}
-	if (ImgModeCardMatch)
-	{
-		ImgModeCardMatch->SetBrush(FocusedModeIndex == 1 ? UiStyle::MakeGreenCardBrush() : UiStyle::MakeCardBrush());
-	}
-	if (ImgModeCardDuo)
-	{
-		ImgModeCardDuo->SetBrush(FocusedModeIndex == 2 ? UiStyle::MakeGreenCardBrush() : UiStyle::MakeCardBrush());
-	}
+	OpenModal(EActiveModal::About);
 }
 
-//校验登录与未完成对局并给出提示
-bool UCleanSoftTissueLobbyWidget::PassModeEntryGate(bool bIsDuoMode)
+//打开退出二次确认弹窗
+void UCleanSoftTissueLobbyWidget::OnClickOpenQuitConfirm()
 {
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return false;
-	}
-	if (!MatchSub->IsLoggedIn())
-	{
-		SetToastMessage(TEXT("尚未登录服务端，请先启动本地服务端并点击重连"), true);
-		MatchSub->LoginGuest();
-		return false;
-	}
-	if (!MatchSub->GetUserProfile().ActiveMatchId.IsEmpty())
-	{
-		SetToastMessage(bIsDuoMode
-			? TEXT("已有未完成对局，请先点击上方「继续对局」恢复或「放弃旧局」")
-			: TEXT("已有未完成对局，请点击上方「继续对局」或「放弃旧局」"), true);
-		return false;
-	}
-	return true;
+	OpenModal(EActiveModal::QuitConfirm);
 }
-//*******************************************************************界面导航*******************************************************************//
 
-
-//*******************************************************************按钮回调*******************************************************************//
-//提交昵称修改
-void UCleanSoftTissueLobbyWidget::OnClickRename()
+//关闭当前激活弹窗（含遮罩点击）
+void UCleanSoftTissueLobbyWidget::OnClickCloseActiveModal()
 {
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub || !InputDisplayName)
+	CloseActiveModal(true);
+}
+//*******************************************************************标题大厅按钮回调*******************************************************************//
+
+
+//*******************************************************************设置弹窗按钮回调*******************************************************************//
+void UCleanSoftTissueLobbyWidget::OnClickMasterVolDec()
+{
+	DraftSettings.MasterVolume = FMath::Clamp(DraftSettings.MasterVolume - 5, 0, 100);
+	FCleanSoftTissueLobbySettingsHelper::ApplyAudioTransientVolume(GetWorld(), DraftSettings.MasterVolume, DraftSettings.bMuted);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickMasterVolInc()
+{
+	DraftSettings.MasterVolume = FMath::Clamp(DraftSettings.MasterVolume + 5, 0, 100);
+	FCleanSoftTissueLobbySettingsHelper::ApplyAudioTransientVolume(GetWorld(), DraftSettings.MasterVolume, DraftSettings.bMuted);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickMuteToggle()
+{
+	DraftSettings.bMuted = !DraftSettings.bMuted;
+	FCleanSoftTissueLobbySettingsHelper::ApplyAudioTransientVolume(GetWorld(), DraftSettings.MasterVolume, DraftSettings.bMuted);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickBgmVolDec()
+{
+	DraftSettings.BgmVolume = FMath::Clamp(DraftSettings.BgmVolume - 5, 0, 100);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickBgmVolInc()
+{
+	DraftSettings.BgmVolume = FMath::Clamp(DraftSettings.BgmVolume + 5, 0, 100);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickSfxVolDec()
+{
+	DraftSettings.SfxVolume = FMath::Clamp(DraftSettings.SfxVolume - 5, 0, 100);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickSfxVolInc()
+{
+	DraftSettings.SfxVolume = FMath::Clamp(DraftSettings.SfxVolume + 5, 0, 100);
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickWindowModeFullscreen()
+{
+	DraftSettings.WindowMode = EWindowMode::Fullscreen;
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickWindowModeBorderless()
+{
+	DraftSettings.WindowMode = EWindowMode::WindowedFullscreen;
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickWindowModeWindowed()
+{
+	DraftSettings.WindowMode = EWindowMode::Windowed;
+	RefreshSettingsModalUI();
+}
+
+void UCleanSoftTissueLobbyWidget::OnClickResolution0() { HandleSelectResolutionIndex(0); }
+void UCleanSoftTissueLobbyWidget::OnClickResolution1() { HandleSelectResolutionIndex(1); }
+void UCleanSoftTissueLobbyWidget::OnClickResolution2() { HandleSelectResolutionIndex(2); }
+void UCleanSoftTissueLobbyWidget::OnClickResolution3() { HandleSelectResolutionIndex(3); }
+
+void UCleanSoftTissueLobbyWidget::HandleSelectResolutionIndex(int32 Index)
+{
+	if (DraftSettings.WindowMode != EWindowMode::Windowed || !AvailableResolutions.IsValidIndex(Index))
 	{
 		return;
 	}
-	const FString NewName = InputDisplayName->GetText().ToString().TrimStartAndEnd();
-	if (NewName.IsEmpty())
-	{
-		SetToastMessage(TEXT("昵称不能为空"), true);
-		return;
-	}
-	SetToastMessage(TEXT("正在保存新道号..."));
-	MatchSub->UpdateDisplayName(NewName);
+	DraftSettings.Resolution = AvailableResolutions[Index];
+	RefreshSettingsModalUI();
 }
 
-//重新执行游客登录
-void UCleanSoftTissueLobbyWidget::OnClickReconnect()
+void UCleanSoftTissueLobbyWidget::OnClickVSyncToggle()
 {
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	SetToastMessage(TEXT("正在重新连接服务端并执行游客登录..."));
-	MatchSub->LoginGuest();
+	DraftSettings.bVSyncEnabled = !DraftSettings.bVSyncEnabled;
+	RefreshSettingsModalUI();
 }
 
-//打开战绩与历史战报弹窗
-void UCleanSoftTissueLobbyWidget::OnClickOpenHistory()
+void UCleanSoftTissueLobbyWidget::OnClickFps30()
 {
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub || !MatchSub->IsLoggedIn())
-	{
-		SetToastMessage(TEXT("尚未登录服务端，请先完成游客登录"), true);
-		return;
-	}
-	if (PanelHistoryModal)
-	{
-		PanelHistoryModal->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	}
-	SelectedHistoryMatchIndex = 0;
-	HistoryBattlePage = 0;
-	RefreshHistoryModal();
-	MatchSub->FetchMatchHistory();
+	DraftSettings.FrameRateLimit = 30.0f;
+	RefreshSettingsModalUI();
 }
 
-//关闭历史战报弹窗
-void UCleanSoftTissueLobbyWidget::OnClickCloseHistory()
+void UCleanSoftTissueLobbyWidget::OnClickFps60()
 {
-	if (PanelHistoryModal)
-	{
-		PanelHistoryModal->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	DraftSettings.FrameRateLimit = 60.0f;
+	RefreshSettingsModalUI();
 }
 
-//刷新历史战报与战绩统计
-void UCleanSoftTissueLobbyWidget::OnClickRefreshHistory()
+void UCleanSoftTissueLobbyWidget::OnClickFps120()
 {
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
-	{
-		MatchSub->FetchMatchHistory();
-	}
+	DraftSettings.FrameRateLimit = 120.0f;
+	RefreshSettingsModalUI();
 }
 
-//历史战报翻上一页
-void UCleanSoftTissueLobbyWidget::OnClickHistoryPrevPage()
+void UCleanSoftTissueLobbyWidget::OnClickFpsUnlimited()
 {
-	if (HistoryBattlePage > 0)
-	{
-		--HistoryBattlePage;
-		RefreshHistoryModal();
-	}
+	DraftSettings.FrameRateLimit = 0.0f;
+	RefreshSettingsModalUI();
 }
 
-//历史战报翻下一页
-void UCleanSoftTissueLobbyWidget::OnClickHistoryNextPage()
+//恢复默认设置并立即应用落盘
+void UCleanSoftTissueLobbyWidget::OnClickSettingsResetDefaults()
 {
-	++HistoryBattlePage;
-	RefreshHistoryModal();
+	AvailableResolutions = FCleanSoftTissueLobbySettingsHelper::GetAvailableResolutions();
+	DraftSettings = FCleanSoftTissueLobbySettingsHelper::MakeDefaultSettings(AvailableResolutions);
+	FCleanSoftTissueLobbySettingsHelper::SaveAndApplySettings(GetWorld(), DraftSettings);
+	SavedSettingsSnapshot = DraftSettings;
+	RefreshSettingsModalUI();
+	SetSettingsToast(TEXT("已恢复默认设置"));
 }
 
-//继续未完成对局
-void UCleanSoftTissueLobbyWidget::OnClickResumeMatch()
+//应用并保存当前设置
+void UCleanSoftTissueLobbyWidget::OnClickSettingsApplySave()
 {
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
+	FCleanSoftTissueLobbySettingsHelper::SaveAndApplySettings(GetWorld(), DraftSettings);
+	SavedSettingsSnapshot = DraftSettings;
+	RefreshSettingsModalUI();
+	SetSettingsToast(TEXT("设置已保存"));
+}
+
+//取消并回滚未保存设置
+void UCleanSoftTissueLobbyWidget::OnClickSettingsCancel()
+{
+	CloseActiveModal(true);
+}
+//*******************************************************************设置弹窗按钮回调*******************************************************************//
+
+
+//*******************************************************************退出确认按钮回调*******************************************************************//
+//防重入退出游戏
+void UCleanSoftTissueLobbyWidget::OnClickConfirmQuitGame()
+{
+	if (bQuitRequested)
 	{
 		return;
 	}
-	const FString ActiveId = MatchSub->GetUserProfile().ActiveMatchId;
-	if (ActiveId.IsEmpty())
-	{
-		SetToastMessage(TEXT("当前没有可恢复的对局"), true);
-		return;
-	}
-	bPendingAbandonForNewSolo = false;
-	SetToastMessage(TEXT("正在拉取对局进度..."));
-	MatchSub->ResumeMatch(ActiveId);
+	bQuitRequested = true;
+	print(UI, Display, TEXT("UCleanSoftTissueLobbyWidget::OnClickConfirmQuitGame quitting game"));
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
-
-//放弃未完成旧局
-void UCleanSoftTissueLobbyWidget::OnClickAbandonActive()
-{
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	const FString ActiveId = MatchSub->GetUserProfile().ActiveMatchId;
-	if (ActiveId.IsEmpty())
-	{
-		return;
-	}
-	bPendingAbandonForNewSolo = true;
-	SetToastMessage(TEXT("正在加载旧局并执行放弃..."));
-	MatchSub->ResumeMatch(ActiveId);
-}
-
-//通过门禁后切到模式选择屏单机卡
-void UCleanSoftTissueLobbyWidget::OnClickStartSolo()
-{
-	if (!PassModeEntryGate(false))
-	{
-		return;
-	}
-	bPendingAbandonForNewSolo = false;
-	ShowModeSelect(0);
-}
-
-//开启随机匹配（异步真人幽灵池）
-void UCleanSoftTissueLobbyWidget::OnClickRandomMatch()
-{
-	if (!PassModeEntryGate(false))
-	{
-		return;
-	}
-	bPendingAbandonForNewSolo = false;
-	ShowModeSelect(1);
-}
-
-//模式选择屏开启单机游玩爬塔
-void UCleanSoftTissueLobbyWidget::OnClickConfirmSoloMode()
-{
-	if (!PassModeEntryGate(false))
-	{
-		return;
-	}
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	bPendingAbandonForNewSolo = false;
-	SetToastMessage(TEXT("正在创建单机爬塔对局..."));
-	MatchSub->StartMatch(TEXT("solo"));
-}
-
-//模式选择屏开启随机匹配
-void UCleanSoftTissueLobbyWidget::OnClickConfirmMatchMode()
-{
-	if (!PassModeEntryGate(false))
-	{
-		return;
-	}
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	bPendingAbandonForNewSolo = false;
-	SetToastMessage(TEXT("正在开启随机匹配（异步真人幽灵池）对局..."));
-	MatchSub->StartMatch(TEXT("match"));
-}
-
-//通过门禁后切到模式选择屏双人对战卡
-void UCleanSoftTissueLobbyWidget::OnClickDuoMatch()
-{
-	if (!PassModeEntryGate(true))
-	{
-		return;
-	}
-	ShowModeSelect(2);
-}
-
-//模式选择屏打开双人对战好友房间弹窗
-void UCleanSoftTissueLobbyWidget::OnClickConfirmDuoMode()
-{
-	if (!PassModeEntryGate(true))
-	{
-		return;
-	}
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	if (PanelDuoRoomModal)
-	{
-		PanelDuoRoomModal->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	}
-	RefreshDuoRoomModal();
-	if (!MatchSub->IsRequestInFlight())
-	{
-		MatchSub->FetchCurrentRoom();
-	}
-}
-
-//模式选择屏返回大厅主菜单
-void UCleanSoftTissueLobbyWidget::OnClickReturnMainMenu()
-{
-	ShowMainMenu();
-}
-
-//关闭双人房间弹窗
-void UCleanSoftTissueLobbyWidget::OnClickCloseDuoModal()
-{
-	if (PanelDuoRoomModal)
-	{
-		PanelDuoRoomModal->SetVisibility(ESlateVisibility::Collapsed);
-	}
-}
-
-//创建4位房间码好友双人房
-void UCleanSoftTissueLobbyWidget::OnClickCreateDuoRoom()
-{
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
-	{
-		SetToastMessage(TEXT("正在创建 4 位房间码双人房..."));
-		MatchSub->CreateDuoRoom(6, 60);
-	}
-}
-
-//按输入房间码加入好友双人房
-void UCleanSoftTissueLobbyWidget::OnClickJoinDuoRoom()
-{
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub || !InputDuoRoomCode)
-	{
-		return;
-	}
-	const FString Code = InputDuoRoomCode->GetText().ToString().TrimStartAndEnd().ToUpper();
-	if (Code.IsEmpty())
-	{
-		SetToastMessage(TEXT("请先输入 4 位房间码"), true);
-		return;
-	}
-	SetToastMessage(FString::Printf(TEXT("正在加入房间 %s..."), *Code));
-	MatchSub->JoinDuoRoom(Code);
-}
-
-//复制当前4位房间码至剪贴板
-void UCleanSoftTissueLobbyWidget::OnClickCopyDuoRoomCode()
-{
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
-	{
-		const FString Code = MatchSub->GetCurrentRoom().RoomCode;
-		if (!Code.IsEmpty())
-		{
-			FPlatformApplicationMisc::ClipboardCopy(*Code);
-			SetToastMessage(FString::Printf(TEXT("已复制房间码 %s 至剪贴板！"), *Code));
-		}
-	}
-}
-
-//由房主正式开始双人对局
-void UCleanSoftTissueLobbyWidget::OnClickStartDuoMatch()
-{
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
-	{
-		SetToastMessage(TEXT("正在同步双方开启双人 1v1 对局..."));
-		MatchSub->StartDuoRoom();
-	}
-}
-
-//退出当前等待中的双人房间
-void UCleanSoftTissueLobbyWidget::OnClickLeaveDuoRoom()
-{
-	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
-	{
-		SetToastMessage(TEXT("正在退出双人房间..."));
-		MatchSub->LeaveDuoRoom();
-	}
-}
-
-//进入演武测试配装台
-void UCleanSoftTissueLobbyWidget::OnClickBattleTest()
-{
-	if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
-	{
-		FString SwitchErr;
-		ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Default")), false), SwitchErr);
-	}
-}
-
-void UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch0() { HandleSelectHistoryMatch(0); }
-void UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch1() { HandleSelectHistoryMatch(1); }
-void UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch2() { HandleSelectHistoryMatch(2); }
-void UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch3() { HandleSelectHistoryMatch(3); }
-void UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch4() { HandleSelectHistoryMatch(4); }
-void UCleanSoftTissueLobbyWidget::OnClickSelectHistoryMatch5() { HandleSelectHistoryMatch(5); }
-
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle0() { HandleReplayHistoryBattle(0); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle1() { HandleReplayHistoryBattle(1); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle2() { HandleReplayHistoryBattle(2); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle3() { HandleReplayHistoryBattle(3); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle4() { HandleReplayHistoryBattle(4); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle5() { HandleReplayHistoryBattle(5); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle6() { HandleReplayHistoryBattle(6); }
-void UCleanSoftTissueLobbyWidget::OnClickReplayHistoryBattle7() { HandleReplayHistoryBattle(7); }
-
-//选中指定历史对局并展开其战报列表
-void UCleanSoftTissueLobbyWidget::HandleSelectHistoryMatch(int32 RowIndex)
-{
-	SelectedHistoryMatchIndex = RowIndex;
-	HistoryBattlePage = 0;
-	RefreshHistoryModal();
-}
-
-//按当前页下标发起历史战报重播
-void UCleanSoftTissueLobbyWidget::HandleReplayHistoryBattle(int32 RowIndex)
-{
-	if (!DisplayedBattleIds.IsValidIndex(RowIndex) || DisplayedBattleIds[RowIndex].IsEmpty())
-	{
-		return;
-	}
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (!MatchSub)
-	{
-		return;
-	}
-	const FString BattleId = DisplayedBattleIds[RowIndex];
-	MatchSub->BeginHistoryReplay(BattleId);
-	if (PanelHistoryModal)
-	{
-		PanelHistoryModal->SetVisibility(ESlateVisibility::Collapsed);
-	}
-	if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
-	{
-		FString SwitchErr;
-		ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Match")), false), SwitchErr);
-	}
-}
-//*******************************************************************按钮回调*******************************************************************//
-
-
-//*******************************************************************子系统回调*******************************************************************//
-//响应登录与改名结果
-void UCleanSoftTissueLobbyWidget::HandleAuthUpdated(bool bSuccess, const FString& ErrorMessage)
-{
-	RefreshView();
-	if (bSuccess)
-	{
-		SetToastMessage(TEXT("游客登录成功！可开始「单机游玩」或「随机匹配（异步幽灵池）」，或点右上角「战报历史」重看往期战报。"));
-		if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
-		{
-			if (!MatchSub->IsRequestInFlight())
-			{
-				MatchSub->FetchMatchHistory();
-			}
-		}
-	}
-	else
-	{
-		SetToastMessage(FString::Printf(TEXT("登录失败：%s"), *ErrorMessage), true);
-	}
-}
-
-//开局或恢复成功后切入Scenario.Match
-void UCleanSoftTissueLobbyWidget::HandleMatchStateUpdated(const FCleanSoftTissueMatchModel& MatchModel, const FCleanSoftTissueBuildModel& BuildModel)
-{
-	UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this);
-	if (bPendingAbandonForNewSolo && MatchSub)
-	{
-		if (MatchModel.Phase == ECleanSoftTissueMatchPhase::Abandoned || MatchModel.Phase == ECleanSoftTissueMatchPhase::Finished)
-		{
-			bPendingAbandonForNewSolo = false;
-			MatchSub->ClearLocalMatchState();
-			RefreshView();
-			SetToastMessage(TEXT("旧对局已放弃，现在可以开启新的单机游玩或随机匹配对局。"));
-			return;
-		}
-		MatchSub->AbandonMatch();
-		return;
-	}
-
-	if (!MatchModel.bHasActiveMatch)
-	{
-		RefreshView();
-		return;
-	}
-
-	if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
-	{
-		FString SwitchErr;
-		ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Match")), false), SwitchErr);
-	}
-}
-
-//提示请求失败原因
-void UCleanSoftTissueLobbyWidget::HandleMatchRequestFailed(const FString& ActionName, const FString& ErrorMessage)
-{
-	bPendingAbandonForNewSolo = false;
-	RefreshView();
-	SetToastMessage(FString::Printf(TEXT("%s 失败：%s"), *ActionName, *ErrorMessage), true);
-}
-
-//刷新历史对局与战绩统计
-void UCleanSoftTissueLobbyWidget::HandleMatchHistoryUpdated(const FCleanSoftTissuePlayerStats& Stats, const TArray<FCleanSoftTissueMatchHistoryItem>& HistoryMatches)
-{
-	RefreshStatsDisplay();
-	if (PanelHistoryModal && PanelHistoryModal->GetVisibility() != ESlateVisibility::Collapsed)
-	{
-		RefreshHistoryModal();
-	}
-}
-
-//响应双人房成员变化与开局通知
-void UCleanSoftTissueLobbyWidget::HandleRoomUpdated(const FCleanSoftTissueRoomInfo& RoomInfo)
-{
-	RefreshDuoRoomModal();
-	if (RoomInfo.Status == TEXT("closed"))
-	{
-		SetToastMessage(TEXT("双人房间已关闭或房主已离开"));
-	}
-	else if (RoomInfo.Status == TEXT("in_match"))
-	{
-		if (PanelDuoRoomModal)
-		{
-			PanelDuoRoomModal->SetVisibility(ESlateVisibility::Collapsed);
-		}
-		SetToastMessage(TEXT("房主已开局，正在同步进入双人对战..."));
-	}
-	else if (RoomInfo.bInRoom)
-	{
-		if (PanelDuoRoomModal)
-		{
-			PanelDuoRoomModal->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		}
-		if (!RoomInfo.GuestUserId.IsEmpty())
-		{
-			SetToastMessage(FString::Printf(TEXT("房间 %s 双方已就位！"), *RoomInfo.RoomCode));
-		}
-		else
-		{
-			SetToastMessage(FString::Printf(TEXT("已创建房间 %s，等待好友加入..."), *RoomInfo.RoomCode));
-		}
-	}
-}
-
-//刷新顶栏WebSocket连接指示
-void UCleanSoftTissueLobbyWidget::HandleWebSocketStateChanged(bool bConnected)
-{
-	RefreshView();
-}
-//*******************************************************************子系统回调*******************************************************************//
-
-
-//*******************************************************************返回大厅浮标*******************************************************************//
-//构建右上角返回大厅按钮
-TSharedRef<SWidget> UCleanSoftTissueReturnLobbyOverlay::RebuildWidget()
-{
-	using namespace CleanSoftTissueLobbyWidgetPrivate;
-	if (WidgetTree && !WidgetTree->RootWidget)
-	{
-		UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
-		WidgetTree->RootWidget = Root;
-
-		BtnReturnLobby = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
-		FButtonStyle ButtonStyle = BtnReturnLobby->GetStyle();
-		ButtonStyle.Normal = UiStyle::MakePillBrush(UiStyle::Card, 44.0f, UiStyle::Green, UiStyle::EmphasisWidth);
-		ButtonStyle.Hovered = UiStyle::MakePillBrush(UiStyle::GreenLight, 44.0f, UiStyle::Green, UiStyle::EmphasisWidth);
-		ButtonStyle.Pressed = UiStyle::MakePillBrush(UiStyle::GreenLight, 44.0f, UiStyle::Green, UiStyle::EmphasisWidth);
-		ButtonStyle.NormalPadding = FMargin(0.0f);
-		ButtonStyle.PressedPadding = FMargin(0.0f);
-		BtnReturnLobby->SetStyle(ButtonStyle);
-
-		UTextBlock* Txt = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		Txt->SetText(FText::FromString(TEXT("← 返回大厅")));
-		FSlateFontInfo FontInfo = Txt->GetFont();
-		FontInfo.Size = UiStyle::FontSizeBody;
-		Txt->SetFont(FontInfo);
-		Txt->SetColorAndOpacity(FSlateColor(UiStyle::Green));
-		Txt->SetJustification(ETextJustify::Center);
-		Txt->SetVisibility(ESlateVisibility::HitTestInvisible);
-		BtnReturnLobby->AddChild(Txt);
-		if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(Txt->Slot))
-		{
-			BtnSlot->SetHorizontalAlignment(HAlign_Center);
-			BtnSlot->SetVerticalAlignment(VAlign_Center);
-		}
-
-		if (UCanvasPanelSlot* ReturnSlot = Root->AddChildToCanvas(BtnReturnLobby))
-		{
-			ReturnSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
-			ReturnSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-			ReturnSlot->SetPosition(FVector2D(-54.0f, 24.0f));
-			ReturnSlot->SetSize(FVector2D(156.0f, 44.0f));
-			ReturnSlot->SetZOrder(50);
-		}
-	}
-	return Super::RebuildWidget();
-}
-
-//绑定点击切回Scenario.Lobby
-void UCleanSoftTissueReturnLobbyOverlay::NativeConstruct()
-{
-	Super::NativeConstruct();
-	if (!bBound && BtnReturnLobby)
-	{
-		bBound = true;
-		BtnReturnLobby->OnClicked.AddDynamic(this, &UCleanSoftTissueReturnLobbyOverlay::OnClickReturnLobby);
-	}
-}
-
-//切换回主大厅玩法
-void UCleanSoftTissueReturnLobbyOverlay::OnClickReturnLobby()
-{
-	if (UCleanSoftTissueScenarioSubsystem* ScenarioSub = UCleanSoftTissueScenarioSubsystem::GetScenarioSubsystem(this))
-	{
-		FString SwitchErr;
-		ScenarioSub->SwitchScenario(FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false), SwitchErr);
-	}
-}
-//*******************************************************************返回大厅浮标*******************************************************************//
+//*******************************************************************退出确认按钮回调*******************************************************************//

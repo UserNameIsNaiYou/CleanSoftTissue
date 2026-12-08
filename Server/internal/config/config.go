@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"sort"
 	"strings"
@@ -17,6 +18,7 @@ const (
 	filePill      = "DT_Pill_Import.csv"
 	fileShopRule  = "DT_ShopRule_Import.csv"
 	fileSoloStage = "DT_SoloStage_Import.csv"
+	fileDaoBody   = "DT_DaoBody_Import.csv"
 )
 
 // Config持有全部共享配置表，Go服务端与UE客户端共用同一份CSV真源
@@ -30,6 +32,7 @@ type Config struct {
 	Pills      map[string]*PillRow
 	ShopRules  map[int]*ShopRuleRow
 	SoloStages []*SoloStageRow
+	DaoBodies  map[string]*DaoBodyRow
 }
 
 // skillCategories列出全部合法技能类别
@@ -85,7 +88,22 @@ var effectAttachTypes = map[string]bool{
 	"Caster": true, "Target": true, "Projectile": true, "FullScreen": true, "BuffLoop": true,
 }
 
-// Load从CSV目录直读全部八张配置表并完成启动自检
+// shopTriggerTimings列出全部合法商店触发时机。
+var shopTriggerTimings = map[string]bool{
+	"OnBuy": true, "OnSell": true, "OnRoll": true, "OnTurnEnd": true,
+}
+
+// shopItemKinds列出全部合法商店商品类型。
+var shopItemKinds = map[string]bool{
+	"pet": true, "trick": true, "occultism": true, "pill": true,
+}
+
+// pillTagCategories列出全部合法丹药分类标签。
+var pillTagCategories = map[string]bool{
+	"Base": true, "Dual": true, "Counter": true,
+}
+
+// Load从CSV目录直读全部九张配置表并完成启动自检
 func Load(dir string) (*Config, error) {
 	info, err := os.Stat(dir)
 	if err != nil || !info.IsDir() {
@@ -101,6 +119,7 @@ func Load(dir string) (*Config, error) {
 		Effects:    map[string]*EffectRow{},
 		Pills:      map[string]*PillRow{},
 		ShopRules:  map[int]*ShopRuleRow{},
+		DaoBodies:  map[string]*DaoBodyRow{},
 	}
 
 	characterTable, err := readTable(dir, fileCharacter)
@@ -113,6 +132,12 @@ func Load(dir string) (*Config, error) {
 	}
 	for _, row := range characterTable.rows {
 		character := parseCharacterRow(characterTable, row)
+		if character.CharacterTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty CharacterTag", fileCharacter, character.RowName)
+		}
+		if _, exists := result.Characters[character.CharacterTag]; exists {
+			return nil, fmt.Errorf("%s duplicate CharacterTag %s", fileCharacter, character.CharacterTag)
+		}
 		result.Characters[character.CharacterTag] = character
 	}
 
@@ -125,7 +150,16 @@ func Load(dir string) (*Config, error) {
 		return nil, err
 	}
 	for _, row := range petTable.rows {
-		pet := parsePetRow(petTable, row)
+		pet, err := parsePetRow(petTable, row)
+		if err != nil {
+			return nil, err
+		}
+		if pet.PetTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty PetTag", filePet, pet.RowName)
+		}
+		if _, exists := result.Pets[pet.PetTag]; exists {
+			return nil, fmt.Errorf("%s duplicate PetTag %s", filePet, pet.PetTag)
+		}
 		result.Pets[pet.PetTag] = pet
 	}
 
@@ -139,7 +173,16 @@ func Load(dir string) (*Config, error) {
 		return nil, err
 	}
 	for _, row := range trickTable.rows {
-		skill := parseSkillRow(trickTable, row, true)
+		skill, err := parseSkillRow(trickTable, row, true)
+		if err != nil {
+			return nil, err
+		}
+		if skill.SkillTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty SkillTag", fileTrick, skill.RowName)
+		}
+		if _, exists := result.Tricks[skill.SkillTag]; exists {
+			return nil, fmt.Errorf("%s duplicate SkillTag %s", fileTrick, skill.SkillTag)
+		}
 		result.Tricks[skill.SkillTag] = skill
 	}
 
@@ -152,7 +195,16 @@ func Load(dir string) (*Config, error) {
 		return nil, err
 	}
 	for _, row := range occultismTable.rows {
-		skill := parseSkillRow(occultismTable, row, false)
+		skill, err := parseSkillRow(occultismTable, row, false)
+		if err != nil {
+			return nil, err
+		}
+		if skill.SkillTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty SkillTag", fileOccultism, skill.RowName)
+		}
+		if _, exists := result.Occultisms[skill.SkillTag]; exists {
+			return nil, fmt.Errorf("%s duplicate SkillTag %s", fileOccultism, skill.SkillTag)
+		}
 		result.Occultisms[skill.SkillTag] = skill
 	}
 
@@ -165,6 +217,12 @@ func Load(dir string) (*Config, error) {
 	}
 	for _, row := range effectTable.rows {
 		effect := parseEffectRow(effectTable, row)
+		if effect.EffectTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty EffectTag", fileEffect, effect.RowName)
+		}
+		if _, exists := result.Effects[effect.EffectTag]; exists {
+			return nil, fmt.Errorf("%s duplicate EffectTag %s", fileEffect, effect.EffectTag)
+		}
 		result.Effects[effect.EffectTag] = effect
 	}
 
@@ -177,7 +235,16 @@ func Load(dir string) (*Config, error) {
 		return nil, err
 	}
 	for _, row := range pillTable.rows {
-		pill := parsePillRow(pillTable, row)
+		pill, err := parsePillRow(pillTable, row)
+		if err != nil {
+			return nil, err
+		}
+		if pill.PillTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty PillTag", filePill, pill.RowName)
+		}
+		if _, exists := result.Pills[pill.PillTag]; exists {
+			return nil, fmt.Errorf("%s duplicate PillTag %s", filePill, pill.PillTag)
+		}
 		result.Pills[pill.PillTag] = pill
 	}
 
@@ -193,6 +260,9 @@ func Load(dir string) (*Config, error) {
 		rule, err := parseShopRuleRow(shopRuleTable, row)
 		if err != nil {
 			return nil, err
+		}
+		if _, exists := result.ShopRules[rule.ShopTier]; exists {
+			return nil, fmt.Errorf("%s duplicate ShopTier %d", fileShopRule, rule.ShopTier)
 		}
 		result.ShopRules[rule.ShopTier] = rule
 	}
@@ -212,6 +282,28 @@ func Load(dir string) (*Config, error) {
 	sort.Slice(result.SoloStages, func(left int, right int) bool {
 		return result.SoloStages[left].StageTurn < result.SoloStages[right].StageTurn
 	})
+
+	daoBodyTable, err := readTable(dir, fileDaoBody)
+	if err != nil {
+		return nil, err
+	}
+	if err := daoBodyTable.requireColumns("Name", "DaoBodyTag", "DisplayName", "Description",
+		"DerivedRulesJson", "PenaltiesJson", "MaxUnitsOverride", "bForbidSummon"); err != nil {
+		return nil, err
+	}
+	for _, row := range daoBodyTable.rows {
+		daoBody, err := parseDaoBodyRow(daoBodyTable, row)
+		if err != nil {
+			return nil, err
+		}
+		if daoBody.DaoBodyTag == "" {
+			return nil, fmt.Errorf("%s row %s has empty DaoBodyTag", fileDaoBody, daoBody.RowName)
+		}
+		if _, exists := result.DaoBodies[daoBody.DaoBodyTag]; exists {
+			return nil, fmt.Errorf("%s duplicate DaoBodyTag %s", fileDaoBody, daoBody.DaoBodyTag)
+		}
+		result.DaoBodies[daoBody.DaoBodyTag] = daoBody
+	}
 
 	if err := result.Validate(); err != nil {
 		return nil, err
@@ -235,9 +327,9 @@ func (c *Config) FindSkill(tag string) *SkillRow {
 
 // Summary返回各表行数摘要，供启动日志使用
 func (c *Config) Summary() string {
-	return fmt.Sprintf("characters=%d pets=%d tricks=%d occultisms=%d effects=%d pills=%d shopRules=%d soloStages=%d",
+	return fmt.Sprintf("characters=%d pets=%d tricks=%d occultisms=%d effects=%d pills=%d shopRules=%d soloStages=%d daoBodies=%d",
 		len(c.Characters), len(c.Pets), len(c.Tricks), len(c.Occultisms), len(c.Effects),
-		len(c.Pills), len(c.ShopRules), len(c.SoloStages))
+		len(c.Pills), len(c.ShopRules), len(c.SoloStages), len(c.DaoBodies))
 }
 
 // Validate对全部配置做引用完整性与枚举合法性自检
@@ -279,6 +371,9 @@ func (c *Config) Validate() error {
 		if pet.ActionIntervalRounds <= 0 {
 			addProblem("pet %s has non positive action interval", tag)
 		}
+		if pet.VisualScale <= 0 {
+			addProblem("pet %s has non positive visual scale %.4f", tag, pet.VisualScale)
+		}
 	}
 
 	for tag, skill := range c.Tricks {
@@ -292,6 +387,7 @@ func (c *Config) Validate() error {
 		if skill.Quality < 1 || skill.Quality > 5 {
 			addProblem("occultism %s has quality %d out of range", tag, skill.Quality)
 		}
+		c.validateShopTriggerRow(skill, "occultism "+tag, &problems)
 	}
 
 	for tag, effect := range c.Effects {
@@ -310,11 +406,39 @@ func (c *Config) Validate() error {
 			continue
 		}
 		pillTiers[pill.ShopTier] = true
-		if _, ok := ResolveStatKind(pill.StatTag); !ok {
-			addProblem("pill %s references unknown stat tag %s", tag, pill.StatTag)
+		if pill.DisplayName == "" {
+			addProblem("pill %s missing display name", tag)
+		}
+		if pill.StatTag != "" {
+			if _, ok := ResolveStatKind(pill.StatTag); !ok {
+				addProblem("pill %s references unknown stat tag %s", tag, pill.StatTag)
+			}
+		}
+		for index, modifier := range pill.Modifiers {
+			if _, ok := ResolveStatKind(modifier.StatTag); !ok {
+				addProblem("pill %s modifier %d references unknown stat tag %s", tag, index, modifier.StatTag)
+			}
+			if modifier.Value == 0 || math.IsNaN(modifier.Value) || math.IsInf(modifier.Value, 0) {
+				addProblem("pill %s modifier %d has invalid value %v", tag, index, modifier.Value)
+			}
+		}
+		if pill.StatTag == "" && len(pill.Modifiers) == 0 && pill.GoldPerTurn <= 0 {
+			addProblem("pill %s has no stat modifier or gold effect", tag)
 		}
 		if pill.Price <= 0 {
 			addProblem("pill %s has non positive price", tag)
+		}
+		if pill.GoldPerTurn < 0 {
+			addProblem("pill %s has negative gold per turn %d", tag, pill.GoldPerTurn)
+		}
+		if pill.MaxStacks < 0 {
+			addProblem("pill %s has negative max stacks %d", tag, pill.MaxStacks)
+		}
+		if pill.IsNextBattleOnly && pill.GoldPerTurn > 0 {
+			addProblem("pill %s cannot combine IsNextBattleOnly with GoldPerTurn", tag)
+		}
+		if pill.TagCategory != "" && !pillTagCategories[pill.TagCategory] {
+			addProblem("pill %s has unknown tag category %s", tag, pill.TagCategory)
 		}
 	}
 	for tier := 1; tier <= 5; tier++ {
@@ -380,11 +504,132 @@ func (c *Config) Validate() error {
 		}
 	}
 
+	if len(c.DaoBodies) == 0 {
+		addProblem("dao body table has no rows")
+	}
+	for tag, daoBody := range c.DaoBodies {
+		c.validateDaoBodyRow(tag, daoBody, &problems)
+	}
+
 	if len(problems) > 0 {
 		sort.Strings(problems)
 		return fmt.Errorf("config validation failed: %s", strings.Join(problems, "; "))
 	}
 	return nil
+}
+
+// validateShopTriggerRow校验秘术的商店触发字段与结构化效果配置。
+func (c *Config) validateShopTriggerRow(skill *SkillRow, owner string, problems *[]string) {
+	if skill.ShopTriggerTiming == "" {
+		if skill.ShopMaxTriggersPerTurn != 0 {
+			*problems = append(*problems, fmt.Sprintf("%s sets ShopMaxTriggersPerTurn without ShopTriggerTiming", owner))
+		}
+		if skill.ShopEffect != nil {
+			*problems = append(*problems, fmt.Sprintf("%s sets ShopEffectJson without ShopTriggerTiming", owner))
+		}
+		return
+	}
+	if !shopTriggerTimings[skill.ShopTriggerTiming] {
+		*problems = append(*problems, fmt.Sprintf("%s has unknown shop trigger timing %s", owner, skill.ShopTriggerTiming))
+	}
+	if skill.ShopMaxTriggersPerTurn <= 0 {
+		*problems = append(*problems, fmt.Sprintf("%s has non positive ShopMaxTriggersPerTurn %d", owner, skill.ShopMaxTriggersPerTurn))
+	}
+	if skill.ShopEffect == nil {
+		*problems = append(*problems, fmt.Sprintf("%s missing ShopEffectJson", owner))
+		return
+	}
+	effect := skill.ShopEffect
+	if effect.MinRemainingGold < 0 || effect.EveryNRolls < 0 || effect.PerGoldSpent < 0 ||
+		effect.GoldBonus < 0 || effect.FreeRollsBonus < 0 {
+		*problems = append(*problems, fmt.Sprintf("%s shop effect has negative numeric field", owner))
+	}
+	for _, kind := range effect.ItemKinds {
+		if !shopItemKinds[kind] {
+			*problems = append(*problems, fmt.Sprintf("%s shop effect references unknown item kind %s", owner, kind))
+		}
+	}
+	for index, gold := range effect.NextTurnGoldByStar {
+		if gold < 0 {
+			*problems = append(*problems, fmt.Sprintf("%s shop effect next_turn_gold_by_star[%d] is negative", owner, index))
+		}
+	}
+	for index, modifier := range effect.PermanentStats {
+		if _, ok := ResolveStatKind(modifier.StatTag); !ok {
+			*problems = append(*problems, fmt.Sprintf("%s shop effect permanent_stats[%d] unknown stat tag %s", owner, index, modifier.StatTag))
+		}
+		if modifier.Value == 0 || math.IsNaN(modifier.Value) || math.IsInf(modifier.Value, 0) {
+			*problems = append(*problems, fmt.Sprintf("%s shop effect permanent_stats[%d] invalid value %v", owner, index, modifier.Value))
+		}
+	}
+	for index, modifier := range effect.RandomPermanentStats {
+		if _, ok := ResolveStatKind(modifier.StatTag); !ok {
+			*problems = append(*problems, fmt.Sprintf("%s shop effect random_permanent_stats[%d] unknown stat tag %s", owner, index, modifier.StatTag))
+		}
+		if modifier.Value == 0 || math.IsNaN(modifier.Value) || math.IsInf(modifier.Value, 0) {
+			*problems = append(*problems, fmt.Sprintf("%s shop effect random_permanent_stats[%d] invalid value %v", owner, index, modifier.Value))
+		}
+	}
+	hasReward := len(effect.NextTurnGoldByStar) > 0 || effect.GoldBonus > 0 || effect.FreeRollsBonus > 0 ||
+		len(effect.PermanentStats) > 0 || len(effect.RandomPermanentStats) > 0
+	if !hasReward {
+		*problems = append(*problems, fmt.Sprintf("%s shop effect defines no reward", owner))
+	}
+}
+
+// validateDaoBodyRow校验单条道体元数据与派生参数合法性。
+func (c *Config) validateDaoBodyRow(tag string, daoBody *DaoBodyRow, problems *[]string) {
+	owner := "dao body " + tag
+	if daoBody.DisplayName == "" {
+		*problems = append(*problems, fmt.Sprintf("%s missing display name", owner))
+	}
+	if daoBody.Description == "" {
+		*problems = append(*problems, fmt.Sprintf("%s missing description", owner))
+	}
+	if daoBody.MaxUnitsOverride < 0 {
+		*problems = append(*problems, fmt.Sprintf("%s has negative MaxUnitsOverride %d", owner, daoBody.MaxUnitsOverride))
+	}
+	rules := daoBody.DerivedRules
+	nonNegativeFields := map[string]float64{
+		"pet_damage_per_defense_bps":         rules.PetDamagePerDefenseBps,
+		"pet_damage_cap_bps":                 rules.PetDamageCapBps,
+		"round_shield_defense_pct":           rules.RoundShieldDefensePct,
+		"crit_per_speed_bps":                 rules.CritPerSpeedBps,
+		"crit_cap_bps":                       rules.CritCapBps,
+		"crit_overflow_ratio":                rules.CritOverflowRatio,
+		"crit_damage_cap_bps":                rules.CritDamageCapBps,
+		"dot_per_max_hp_bps":                 rules.DotPerMaxHpBps,
+		"dot_cap_bps":                        rules.DotCapBps,
+		"big_hit_energy_gain":                rules.BigHitEnergyGain,
+		"final_damage_per_empty_slot_bps":    rules.FinalDamagePerEmptySlotBps,
+		"final_reduction_per_empty_slot_bps": rules.FinalReductionPerEmptySlotBps,
+		"counter_per_defense_bps":            rules.CounterPerDefenseBps,
+		"counter_cap_bps":                    rules.CounterCapBps,
+		"counter_defense_damage_bps":         rules.CounterDefenseDamageBps,
+	}
+	hasPositiveRule := false
+	for fieldName, value := range nonNegativeFields {
+		if value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
+			*problems = append(*problems, fmt.Sprintf("%s derived rule %s has invalid value %v", owner, fieldName, value))
+		}
+		if value > 0 {
+			hasPositiveRule = true
+		}
+	}
+	if !hasPositiveRule {
+		*problems = append(*problems, fmt.Sprintf("%s has no positive derived rule", owner))
+	}
+	if daoBody.Penalties.AttackPenaltyBps > 0 {
+		*problems = append(*problems, fmt.Sprintf("%s attack_penalty_bps must be <= 0", owner))
+	}
+	if daoBody.Penalties.MaxHpPenaltyBps > 0 {
+		*problems = append(*problems, fmt.Sprintf("%s max_hp_penalty_bps must be <= 0", owner))
+	}
+	if daoBody.Penalties.DodgeOverride != nil && *daoBody.Penalties.DodgeOverride < 0 {
+		*problems = append(*problems, fmt.Sprintf("%s dodge_override must be >= 0", owner))
+	}
+	c.validateSkillReference(daoBody.OnBattleStartSkillTag, owner, problems)
+	c.validateSkillReference(daoBody.OnRoundStartSkillTag, owner, problems)
 }
 
 // validateSkillReference确认引用的技能标签能在招式表或秘术表里找到

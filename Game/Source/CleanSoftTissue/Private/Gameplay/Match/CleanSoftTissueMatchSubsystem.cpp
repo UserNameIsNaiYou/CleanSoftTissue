@@ -58,6 +58,199 @@ namespace CleanSoftTissueMatchSubsystemPrivate
 		return Item;
 	}
 
+	FCleanSoftTissueStatModifier ParseStatModifier(const TSharedPtr<FJsonObject>& ModJson)
+	{
+		FCleanSoftTissueStatModifier Mod;
+		if (!ModJson.IsValid())
+		{
+			return Mod;
+		}
+		ModJson->TryGetStringField(TEXT("stat_tag"), Mod.StatTag);
+		ModJson->TryGetNumberField(TEXT("value"), Mod.Value);
+		return Mod;
+	}
+
+	FCleanSoftTissueStatPanel ParseStatPanel(const TSharedPtr<FJsonObject>& PanelJson)
+	{
+		FCleanSoftTissueStatPanel Panel;
+		if (!PanelJson.IsValid())
+		{
+			return Panel;
+		}
+		PanelJson->TryGetNumberField(TEXT("attack"), Panel.Attack);
+		PanelJson->TryGetNumberField(TEXT("defense"), Panel.Defense);
+		PanelJson->TryGetNumberField(TEXT("max_hp"), Panel.MaxHP);
+		PanelJson->TryGetNumberField(TEXT("speed"), Panel.Speed);
+		PanelJson->TryGetNumberField(TEXT("crit"), Panel.Crit);
+		PanelJson->TryGetNumberField(TEXT("combo"), Panel.Combo);
+		PanelJson->TryGetNumberField(TEXT("dodge"), Panel.Dodge);
+		PanelJson->TryGetNumberField(TEXT("counter"), Panel.Counter);
+		PanelJson->TryGetNumberField(TEXT("stun"), Panel.Stun);
+		PanelJson->TryGetNumberField(TEXT("life_steal"), Panel.LifeSteal);
+		PanelJson->TryGetNumberField(TEXT("anti_crit"), Panel.AntiCrit);
+		PanelJson->TryGetNumberField(TEXT("anti_combo"), Panel.AntiCombo);
+		PanelJson->TryGetNumberField(TEXT("anti_dodge"), Panel.AntiDodge);
+		PanelJson->TryGetNumberField(TEXT("anti_counter"), Panel.AntiCounter);
+		PanelJson->TryGetNumberField(TEXT("anti_stun"), Panel.AntiStun);
+		PanelJson->TryGetNumberField(TEXT("anti_life_steal"), Panel.AntiLifeSteal);
+		PanelJson->TryGetNumberField(TEXT("crit_damage_bonus"), Panel.CritDamageBonus);
+		PanelJson->TryGetNumberField(TEXT("crit_damage_reduction"), Panel.CritDamageReduction);
+		PanelJson->TryGetNumberField(TEXT("final_bonus"), Panel.FinalBonus);
+		PanelJson->TryGetNumberField(TEXT("final_reduction"), Panel.FinalReduction);
+		PanelJson->TryGetNumberField(TEXT("pet_damage_bonus"), Panel.PetDamageBonus);
+		PanelJson->TryGetNumberField(TEXT("pet_damage_reduction"), Panel.PetDamageReduction);
+		PanelJson->TryGetNumberField(TEXT("heal_bonus"), Panel.HealBonus);
+		return Panel;
+	}
+
+	FCleanSoftTissueDaoBodyInfo ParseDaoBodyInfo(const TSharedPtr<FJsonObject>& DaoJson)
+	{
+		FCleanSoftTissueDaoBodyInfo Info;
+		if (!DaoJson.IsValid())
+		{
+			return Info;
+		}
+		DaoJson->TryGetStringField(TEXT("tag"), Info.Tag);
+		DaoJson->TryGetStringField(TEXT("display_name"), Info.DisplayName);
+		DaoJson->TryGetStringField(TEXT("description"), Info.Description);
+		DaoJson->TryGetStringField(TEXT("icon_path"), Info.IconPath);
+		DaoJson->TryGetStringField(TEXT("derived_summary"), Info.DerivedSummary);
+		DaoJson->TryGetStringField(TEXT("penalty_summary"), Info.PenaltySummary);
+		DaoJson->TryGetBoolField(TEXT("forbid_summon"), Info.bForbidSummon);
+		Info.bValid = !Info.Tag.IsEmpty() || !Info.DisplayName.IsEmpty();
+		return Info;
+	}
+
+	FCleanSoftTissuePendingChoice ParsePendingChoice(const TSharedPtr<FJsonObject>& ChoiceJson)
+	{
+		FCleanSoftTissuePendingChoice Choice;
+		if (!ChoiceJson.IsValid())
+		{
+			return Choice;
+		}
+		ChoiceJson->TryGetStringField(TEXT("choice_id"), Choice.ChoiceId);
+		ChoiceJson->TryGetStringField(TEXT("choice_type"), Choice.ChoiceType);
+		ChoiceJson->TryGetStringField(TEXT("title"), Choice.Title);
+
+		const TArray<TSharedPtr<FJsonValue>>* OptionArray = nullptr;
+		if (ChoiceJson->TryGetArrayField(TEXT("options"), OptionArray) && OptionArray)
+		{
+			Choice.Options.Reserve(OptionArray->Num());
+			for (const TSharedPtr<FJsonValue>& Val : *OptionArray)
+			{
+				if (Val.IsValid() && Val->Type == EJson::Object)
+				{
+					const TSharedPtr<FJsonObject> OptJson = Val->AsObject();
+					FCleanSoftTissueChoiceOption Option;
+					OptJson->TryGetStringField(TEXT("tag"), Option.Tag);
+					OptJson->TryGetStringField(TEXT("display_name"), Option.DisplayName);
+					OptJson->TryGetStringField(TEXT("description"), Option.Description);
+					OptJson->TryGetStringField(TEXT("icon_path"), Option.IconPath);
+					OptJson->TryGetStringField(TEXT("derived_summary"), Option.DerivedSummary);
+					OptJson->TryGetStringField(TEXT("penalty_summary"), Option.PenaltySummary);
+					if (!Option.Tag.IsEmpty())
+					{
+						Choice.Options.Add(MoveTemp(Option));
+					}
+				}
+			}
+		}
+		Choice.bValid = !Choice.ChoiceId.IsEmpty() && Choice.Options.Num() > 0;
+		return Choice;
+	}
+
+	FCleanSoftTissueDerivedMeta ParseDerivedMeta(const TSharedPtr<FJsonObject>& MetaJson)
+	{
+		FCleanSoftTissueDerivedMeta Meta;
+		if (!MetaJson.IsValid())
+		{
+			return Meta;
+		}
+		MetaJson->TryGetNumberField(TEXT("round_shield_defense_pct"), Meta.RoundShieldDefensePct);
+		MetaJson->TryGetNumberField(TEXT("dot_damage_bps"), Meta.DotDamageBps);
+		MetaJson->TryGetNumberField(TEXT("big_hit_energy_gain"), Meta.BigHitEnergyGain);
+		MetaJson->TryGetNumberField(TEXT("counter_defense_damage_bps"), Meta.CounterDefenseDamageBps);
+		MetaJson->TryGetBoolField(TEXT("forbid_summon"), Meta.bForbidSummon);
+		MetaJson->TryGetNumberField(TEXT("max_units_override"), Meta.MaxUnitsOverride);
+		return Meta;
+	}
+
+	FCleanSoftTissueDerivedPreview ParseDerivedPreview(const TSharedPtr<FJsonObject>& PreviewJson)
+	{
+		FCleanSoftTissueDerivedPreview Preview;
+		if (!PreviewJson.IsValid())
+		{
+			return Preview;
+		}
+		Preview.bValid = true;
+		PreviewJson->TryGetStringField(TEXT("dao_body_tag"), Preview.DaoBodyTag);
+		PreviewJson->TryGetNumberField(TEXT("empty_slot_count"), Preview.EmptySlotCount);
+		PreviewJson->TryGetNumberField(TEXT("enemy_hero_speed"), Preview.EnemyHeroSpeed);
+
+		const TSharedPtr<FJsonObject>* RawStatsPtr = nullptr;
+		if (PreviewJson->TryGetObjectField(TEXT("raw_stats"), RawStatsPtr) && RawStatsPtr && RawStatsPtr->IsValid())
+		{
+			Preview.RawStats = ParseStatPanel(*RawStatsPtr);
+		}
+		const TSharedPtr<FJsonObject>* FinalStatsPtr = nullptr;
+		if (PreviewJson->TryGetObjectField(TEXT("final_stats"), FinalStatsPtr) && FinalStatsPtr && FinalStatsPtr->IsValid())
+		{
+			Preview.FinalStats = ParseStatPanel(*FinalStatsPtr);
+		}
+		const TSharedPtr<FJsonObject>* MetaPtr = nullptr;
+		if (PreviewJson->TryGetObjectField(TEXT("meta"), MetaPtr) && MetaPtr && MetaPtr->IsValid())
+		{
+			Preview.Meta = ParseDerivedMeta(*MetaPtr);
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>* EntriesArray = nullptr;
+		if (PreviewJson->TryGetArrayField(TEXT("entries"), EntriesArray) && EntriesArray)
+		{
+			Preview.Entries.Reserve(EntriesArray->Num());
+			for (const TSharedPtr<FJsonValue>& Val : *EntriesArray)
+			{
+				if (Val.IsValid() && Val->Type == EJson::Object)
+				{
+					const TSharedPtr<FJsonObject> EntryJson = Val->AsObject();
+					FCleanSoftTissueDerivedStatEntry Entry;
+					EntryJson->TryGetStringField(TEXT("stat_tag"), Entry.StatTag);
+					EntryJson->TryGetStringField(TEXT("label"), Entry.Label);
+					EntryJson->TryGetNumberField(TEXT("flat_bonus"), Entry.FlatBonus);
+					EntryJson->TryGetNumberField(TEXT("percent_bps"), Entry.PercentBps);
+					double OverrideNum = 0.0;
+					if (EntryJson->TryGetNumberField(TEXT("override_value"), OverrideNum))
+					{
+						Entry.bHasOverride = true;
+						Entry.OverrideValue = OverrideNum;
+					}
+					EntryJson->TryGetNumberField(TEXT("final_value"), Entry.FinalValue);
+					Preview.Entries.Add(MoveTemp(Entry));
+				}
+			}
+		}
+		return Preview;
+	}
+
+	void ParseDoubleMapField(const TSharedPtr<FJsonObject>& ParentJson, const FString& FieldName, TMap<FString, double>& OutMap)
+	{
+		OutMap.Reset();
+		if (!ParentJson.IsValid())
+		{
+			return;
+		}
+		const TSharedPtr<FJsonObject>* MapObjPtr = nullptr;
+		if (ParentJson->TryGetObjectField(FieldName, MapObjPtr) && MapObjPtr && MapObjPtr->IsValid())
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*MapObjPtr)->Values)
+			{
+				if (Pair.Value.IsValid() && Pair.Value->Type == EJson::Number)
+				{
+					OutMap.Add(Pair.Key, Pair.Value->AsNumber());
+				}
+			}
+		}
+	}
+
 	FCleanSoftTissueShopSlot ParseShopSlot(const TSharedPtr<FJsonObject>& SlotJson)
 	{
 		FCleanSoftTissueShopSlot Slot;
@@ -79,6 +272,24 @@ namespace CleanSoftTissueMatchSubsystemPrivate
 		SlotJson->TryGetNumberField(TEXT("current_star"), Slot.CurrentStar);
 		SlotJson->TryGetStringField(TEXT("stat_tag"), Slot.StatTag);
 		SlotJson->TryGetNumberField(TEXT("add_flat_value"), Slot.AddFlatValue);
+		SlotJson->TryGetBoolField(TEXT("is_next_battle_only"), Slot.bIsNextBattleOnly);
+		SlotJson->TryGetNumberField(TEXT("gold_per_turn"), Slot.GoldPerTurn);
+		SlotJson->TryGetNumberField(TEXT("max_stacks"), Slot.MaxStacks);
+		SlotJson->TryGetNumberField(TEXT("current_stacks"), Slot.CurrentStacks);
+		SlotJson->TryGetStringField(TEXT("tag_category"), Slot.TagCategory);
+
+		const TArray<TSharedPtr<FJsonValue>>* ModArray = nullptr;
+		if (SlotJson->TryGetArrayField(TEXT("modifiers"), ModArray) && ModArray)
+		{
+			Slot.Modifiers.Reserve(ModArray->Num());
+			for (const TSharedPtr<FJsonValue>& Val : *ModArray)
+			{
+				if (Val.IsValid() && Val->Type == EJson::Object)
+				{
+					Slot.Modifiers.Add(ParseStatModifier(Val->AsObject()));
+				}
+			}
+		}
 		return Slot;
 	}
 
@@ -519,6 +730,52 @@ void UCleanSoftTissueMatchSubsystem::SellOwnedItem(const FString& ItemKind, cons
 	Network->PostJson(TEXT("/api/build/sell"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
 }
 
+//提交当前待确认的通用多选一事件（如开局道体三选一）
+void UCleanSoftTissueMatchSubsystem::ChooseOption(const FString& ChoiceId, const FString& OptionTag)
+{
+	if (!CurrentMatch.bHasActiveMatch)
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("ChooseOption"), TEXT("No active match"));
+		return;
+	}
+	const FString TrimmedOptionTag = OptionTag.TrimStartAndEnd();
+	if (TrimmedOptionTag.IsEmpty())
+	{
+		OnMatchRequestFailed.Broadcast(TEXT("ChooseOption"), TEXT("Option tag is required"));
+		return;
+	}
+	FString EffectiveChoiceId = ChoiceId.TrimStartAndEnd();
+	if (EffectiveChoiceId.IsEmpty() && CurrentBuild.PendingChoice.bValid)
+	{
+		EffectiveChoiceId = CurrentBuild.PendingChoice.ChoiceId;
+	}
+	if (!BeginRequest(TEXT("ChooseOption")))
+	{
+		return;
+	}
+	UCleanSoftTissueNetworkSubsystem* Network = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCleanSoftTissueNetworkSubsystem>() : nullptr;
+	if (!Network)
+	{
+		EndRequest();
+		OnMatchRequestFailed.Broadcast(TEXT("ChooseOption"), TEXT("Network subsystem unavailable"));
+		return;
+	}
+
+	TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("match_id"), CurrentMatch.MatchId);
+	Body->SetNumberField(TEXT("version"), CurrentMatch.Version);
+	Body->SetStringField(TEXT("choice_id"), EffectiveChoiceId);
+	Body->SetStringField(TEXT("option_tag"), TrimmedOptionTag);
+	Body->SetStringField(TEXT("request_id"), NextRequestId());
+
+	print_dev(Core, Display, TEXT("UCleanSoftTissueMatchSubsystem::ChooseOption match=%s ver=%d choice=%s option=%s"),
+		*CurrentMatch.MatchId, CurrentMatch.Version, *EffectiveChoiceId, *TrimmedOptionTag);
+
+	FCleanSoftTissueNetworkJsonResponse Callback;
+	Callback.BindUFunction(this, FName(TEXT("HandleMatchPayloadResponse")));
+	Network->PostJson(TEXT("/api/build/choose"), CleanSoftTissueMatchSubsystemPrivate::SerializeJson(Body), Callback);
+}
+
 //锁定阵容并触发本回合战斗
 void UCleanSoftTissueMatchSubsystem::EndTurn()
 {
@@ -956,6 +1213,7 @@ void UCleanSoftTissueMatchSubsystem::HandleMatchPayloadResponse(ECleanSoftTissue
 	if (Result != ECleanSoftTissueNetworkResult::Success)
 	{
 		//若服务端在409冲突里带回了active_match_id或最新match，顺带同步本地状态
+		bool bSyncedFromConflictPayload = false;
 		TSharedPtr<FJsonObject> ErrRoot;
 		const TSharedRef<TJsonReader<>> ErrReader = TJsonReaderFactory<>::Create(ResponseBody);
 		if (FJsonSerializer::Deserialize(ErrReader, ErrRoot) && ErrRoot.IsValid())
@@ -968,8 +1226,13 @@ void UCleanSoftTissueMatchSubsystem::HandleMatchPayloadResponse(ECleanSoftTissue
 			FString ParseErr;
 			if (ErrRoot->HasField(TEXT("match")) && ParseMatchPayload(ResponseBody, ParseErr))
 			{
+				bSyncedFromConflictPayload = true;
 				OnMatchStateUpdated.Broadcast(CurrentMatch, CurrentBuild);
 			}
+		}
+		if (StatusCode == 409 && !bSyncedFromConflictPayload && CurrentMatch.bHasActiveMatch && !CurrentMatch.MatchId.IsEmpty())
+		{
+			RequestMatchSync(CurrentMatch.MatchId);
 		}
 
 		const FString ErrorMsg = ExtractErrorMessage(ResponseBody, StatusCode, Result);
@@ -1215,7 +1478,7 @@ void UCleanSoftTissueMatchSubsystem::HandleWebSocketStateChanged(bool bConnected
 	{
 		return;
 	}
-	if (CurrentMatch.bHasActiveMatch && CurrentMatch.Mode == TEXT("duo") &&
+	if (CurrentMatch.bHasActiveMatch &&
 		CurrentMatch.Phase != ECleanSoftTissueMatchPhase::Finished &&
 		CurrentMatch.Phase != ECleanSoftTissueMatchPhase::Abandoned)
 	{
@@ -1454,9 +1717,22 @@ bool UCleanSoftTissueMatchSubsystem::ParseMatchPayload(const FString& JsonBody, 
 		BuildJson->TryGetNumberField(TEXT("gold"), ParsedBuild.Gold);
 		BuildJson->TryGetNumberField(TEXT("free_rolls"), ParsedBuild.FreeRolls);
 		BuildJson->TryGetNumberField(TEXT("roll_cost"), ParsedBuild.RollCost);
+		BuildJson->TryGetNumberField(TEXT("extra_gold_per_turn"), ParsedBuild.ExtraGoldPerTurn);
+		BuildJson->TryGetNumberField(TEXT("pending_next_turn_gold"), ParsedBuild.PendingNextTurnGold);
 		BuildJson->TryGetNumberField(TEXT("max_occultism_slots"), ParsedBuild.MaxOccultismSlots);
 		BuildJson->TryGetNumberField(TEXT("pills_consumed"), ParsedBuild.PillsConsumed);
 		BuildJson->TryGetStringField(TEXT("hero_name"), ParsedBuild.HeroName);
+		BuildJson->TryGetStringField(TEXT("dao_body_tag"), ParsedBuild.DaoBodyTag);
+		const TSharedPtr<FJsonObject>* DaoBodyJsonPtr = nullptr;
+		if (BuildJson->TryGetObjectField(TEXT("dao_body"), DaoBodyJsonPtr) && DaoBodyJsonPtr && DaoBodyJsonPtr->IsValid())
+		{
+			ParsedBuild.DaoBody = ParseDaoBodyInfo(*DaoBodyJsonPtr);
+		}
+		const TSharedPtr<FJsonObject>* PendingChoiceJsonPtr = nullptr;
+		if (BuildJson->TryGetObjectField(TEXT("pending_choice"), PendingChoiceJsonPtr) && PendingChoiceJsonPtr && PendingChoiceJsonPtr->IsValid())
+		{
+			ParsedBuild.PendingChoice = ParsePendingChoice(*PendingChoiceJsonPtr);
+		}
 		BuildJson->TryGetNumberField(TEXT("hero_attack"), ParsedBuild.HeroAttack);
 		BuildJson->TryGetNumberField(TEXT("hero_defense"), ParsedBuild.HeroDefense);
 		BuildJson->TryGetNumberField(TEXT("hero_max_hp"), ParsedBuild.HeroMaxHP);
@@ -1465,6 +1741,19 @@ bool UCleanSoftTissueMatchSubsystem::ParseMatchPayload(const FString& JsonBody, 
 		BuildJson->TryGetNumberField(TEXT("bonus_defense"), ParsedBuild.BonusDefense);
 		BuildJson->TryGetNumberField(TEXT("bonus_max_hp"), ParsedBuild.BonusMaxHP);
 		BuildJson->TryGetNumberField(TEXT("bonus_speed"), ParsedBuild.BonusSpeed);
+		ParseDoubleMapField(BuildJson, TEXT("bonus_stats"), ParsedBuild.BonusStats);
+		ParseDoubleMapField(BuildJson, TEXT("temp_modifiers"), ParsedBuild.TempModifiers);
+
+		const TSharedPtr<FJsonObject>* StatsJsonPtr = nullptr;
+		if (BuildJson->TryGetObjectField(TEXT("stats"), StatsJsonPtr) && StatsJsonPtr && StatsJsonPtr->IsValid())
+		{
+			ParsedBuild.Stats = ParseStatPanel(*StatsJsonPtr);
+		}
+		const TSharedPtr<FJsonObject>* DerivedPreviewJsonPtr = nullptr;
+		if (BuildJson->TryGetObjectField(TEXT("derived_preview"), DerivedPreviewJsonPtr) && DerivedPreviewJsonPtr && DerivedPreviewJsonPtr->IsValid())
+		{
+			ParsedBuild.DerivedPreview = ParseDerivedPreview(*DerivedPreviewJsonPtr);
+		}
 
 		const TSharedPtr<FJsonObject>* PetJsonPtr = nullptr;
 		if (BuildJson->TryGetObjectField(TEXT("pet"), PetJsonPtr) && PetJsonPtr && PetJsonPtr->IsValid())

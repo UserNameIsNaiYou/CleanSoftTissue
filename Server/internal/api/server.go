@@ -20,12 +20,12 @@ import (
 )
 
 const (
-	maxRequestBytes        = 1 << 20
+	maxRequestBytes         = 1 << 20
 	maxSimulateRequestBytes = 256 * 1024
-	maxRequestIDLen        = 128
-	maxConcurrentSimulates = 4
-	roomJoinMaxAttempts    = 10
-	roomJoinWindow         = 60 * time.Second
+	maxRequestIDLen         = 128
+	maxConcurrentSimulates  = 4
+	roomJoinMaxAttempts     = 10
+	roomJoinWindow          = 60 * time.Second
 )
 
 //Server封装全部HTTP业务路由，JWT鉴权，WebSocket长连接与请求幂等处理
@@ -92,6 +92,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/build/freeze", s.withAuth(s.handleBuildFreeze))
 	s.mux.HandleFunc("/api/build/buy", s.withAuth(s.handleBuildBuy))
 	s.mux.HandleFunc("/api/build/sell", s.withAuth(s.handleBuildSell))
+	s.mux.HandleFunc("/api/build/choose", s.withAuth(s.handleBuildChoose))
 	s.mux.HandleFunc("/api/build/end_turn", s.withAuth(s.handleEndTurn))
 
 	s.mux.HandleFunc("/api/battle/", s.withAuth(s.handleGetBattle))
@@ -137,6 +138,7 @@ func (s *Server) handleHealth(writer http.ResponseWriter, request *http.Request)
 			"pills":      len(s.cfg.Pills),
 			"shopRules":  len(s.cfg.ShopRules),
 			"soloStages": len(s.cfg.SoloStages),
+			"daoBodies":  len(s.cfg.DaoBodies),
 		},
 	})
 }
@@ -354,6 +356,29 @@ func (s *Server) handleBuildSell(writer http.ResponseWriter, request *http.Reque
 	}
 	payload, err := s.matchService.Sell(claims.UserID, body.MatchID, body.Version, body.ItemKind, body.ItemTag)
 	s.writeMatchMutationResult(writer, claims.UserID, body.RequestID, "/api/build/sell", payload, err)
+}
+
+//handleBuildChoose提交当前待确认的通用PendingChoice选择（如开局道体3选1）
+func (s *Server) handleBuildChoose(writer http.ResponseWriter, request *http.Request, claims *auth.Claims) {
+	if request.Method != http.MethodPost {
+		writeJSON(writer, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	var body struct {
+		MatchID   string `json:"match_id"`
+		Version   int    `json:"version"`
+		ChoiceID  string `json:"choice_id"`
+		OptionTag string `json:"option_tag"`
+		RequestID string `json:"request_id"`
+	}
+	if !decodeJSONBody(writer, request, &body) {
+		return
+	}
+	if s.tryServeIdempotent(writer, claims.UserID, body.RequestID, "/api/build/choose") {
+		return
+	}
+	payload, err := s.matchService.Choose(claims.UserID, body.MatchID, body.Version, body.ChoiceID, body.OptionTag)
+	s.writeMatchMutationResult(writer, claims.UserID, body.RequestID, "/api/build/choose", payload, err)
 }
 
 //handleEndTurn锁定阵容并即时演算本回合单机战斗
@@ -719,12 +744,14 @@ func mapMatchErrorStatus(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, match.ErrVersionConflict), errors.Is(err, match.ErrInvalidPhase),
 		errors.Is(err, match.ErrActiveMatchExists), errors.Is(err, match.ErrRoomNotWaiting),
-		errors.Is(err, match.ErrRoomFull):
+		errors.Is(err, match.ErrRoomFull), errors.Is(err, shop.ErrChoiceAlreadyResolved):
 		return http.StatusConflict
 	case errors.Is(err, shop.ErrInvalidSlot), errors.Is(err, shop.ErrSlotAlreadySold),
 		errors.Is(err, shop.ErrNotEnoughGold), errors.Is(err, shop.ErrAlreadyMaxStar),
 		errors.Is(err, shop.ErrOccultismFull), errors.Is(err, shop.ErrItemNotOwned),
-		errors.Is(err, shop.ErrInvalidItemKind), errors.Is(err, match.ErrUnsupportedMode),
+		errors.Is(err, shop.ErrInvalidItemKind), errors.Is(err, shop.ErrNoPendingChoice),
+		errors.Is(err, shop.ErrChoiceMismatch), errors.Is(err, shop.ErrInvalidChoiceOption),
+		errors.Is(err, shop.ErrPillMaxStacks), errors.Is(err, match.ErrUnsupportedMode),
 		errors.Is(err, match.ErrRoomNotHost), errors.Is(err, match.ErrRoomNeedsGuest),
 		errors.Is(err, match.ErrRoomSelfJoin):
 		return http.StatusBadRequest

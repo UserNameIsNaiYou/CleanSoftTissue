@@ -160,6 +160,36 @@ if (-not $env:UE_ENGINE_DIR) {
     Write-Warn "UE_ENGINE_DIR ($env:UE_ENGINE_DIR) differs from alias target ($registered)"
 }
 
+# ------------------------------------------------------------------ go toolchain
+# Battle core golden tests need a Go toolchain. The bundled SDK keeps the suite
+# reproducible on a fresh machine, a system go.exe is accepted as fallback.
+$goExe = $null
+$bundledGo = Join-Path $repoRoot 'Game\Intermediate\GoSDK\go\bin\go.exe'
+if (Test-Path $bundledGo) {
+    $goExe = $bundledGo
+} else {
+    $goCommand = Get-Command go.exe -ErrorAction SilentlyContinue
+    if ($goCommand) { $goExe = $goCommand.Source }
+}
+if (-not $goExe) {
+    Write-Warn 'Go toolchain not found (Game\Intermediate\GoSDK\go\bin\go.exe or go.exe on PATH), Server battle tests cannot run'
+} else {
+    $goVersion = $null
+    try {
+        $goOutput = & $goExe version 2>&1
+        if ($LASTEXITCODE -eq 0 -and $goOutput) {
+            $goVersion = ([string]$goOutput).Trim()
+        }
+    } catch {
+        $goVersion = $null
+    }
+    if ($goVersion) {
+        Write-Pass ("Go toolchain: {0}" -f $goVersion)
+    } else {
+        Write-Fail ("Go toolchain at {0} did not report a version" -f $goExe)
+    }
+}
+
 # ------------------------------------------------------------- tracked layout
 $tracked = Get-TrackedFiles -RepoRoot $repoRoot
 Write-Pass ("tracked files: {0}" -f $tracked.Count)

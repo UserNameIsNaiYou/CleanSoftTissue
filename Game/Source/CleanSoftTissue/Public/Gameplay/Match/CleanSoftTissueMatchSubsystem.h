@@ -61,6 +61,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void ToggleFreezeSlot(int32 SlotIndex); //切换指定货架槽位冻结状态
 	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void BuyShopSlot(int32 SlotIndex); //购买指定商店槽位
 	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void SellOwnedItem(const FString& ItemKind, const FString& ItemTag); //卖出已持有灵宠，招式或秘术
+	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void ChooseOption(const FString& ChoiceId, const FString& OptionTag); //提交当前待确认的通用多选一事件（如开局道体三选一）
 	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void EndTurn(); //锁定阵容并触发本回合战斗
 	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void FetchBattleReplay(const FString& BattleId); //按战报编号下载权威战报
 	UFUNCTION(BlueprintCallable, Category = "CleanSoftTissue|Match") void CompleteWatch(); //完成战报演出并推进下一回合或终局

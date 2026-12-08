@@ -2,212 +2,237 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Gameplay/Match/CleanSoftTissueMatchTypes.h"
+#include "Gameplay/Lobby/CleanSoftTissueLobbySettingsHelper.h"
 #include "CleanSoftTissueLobbyWidget.generated.h"
 
 class UButton;
-class UEditableTextBox;
 class UImage;
 class UPanelWidget;
+class UScrollBox;
 class UTextBlock;
+class UCleanSoftTissueLobbyWidget;
 
-//轻联网主大厅原生界面：展示游客鉴权，未完成对局恢复，战绩历史回放与四大玩法入口
+//公告列表按钮索引转发代理（弱引用宿主避免悬空回调）
+UCLASS()
+class CLEANSOFTTISSUE_API UCleanSoftTissueLobbyIndexButtonProxy : public UObject
+{
+	GENERATED_BODY()
+
+public:
+
+	//初始化与回调
+	void Initialize(UCleanSoftTissueLobbyWidget* InOwner, int32 InIndex); //绑定宿主与条目下标
+	UFUNCTION() void HandleClicked(); //转发按钮点击至宿主指定下标
+	//初始化与回调
+
+private:
+
+	//代理状态
+	TWeakObjectPtr<UCleanSoftTissueLobbyWidget> OwnerWidget; //宿主大厅界面弱引用
+	int32 ItemIndex = 0; //对应公告条目下标
+	//代理状态
+};
+
+//纯标题大厅原生界面：仅承载品牌Logo、开始游戏、设置、公告、关于、退出游戏与版本角标及四大轻量弹窗
 UCLASS()
 class CLEANSOFTTISSUE_API UCleanSoftTissueLobbyWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
-protected:
+public:
 
-	//生命周期
-	virtual TSharedRef<SWidget> RebuildWidget() override; //按青岚Bento视觉规范构建大厅控件树
-	virtual void NativeConstruct() override; //绑定子系统事件与按钮回调并刷新显示
-	virtual void NativeDestruct() override; //解绑子系统事件
-	//生命周期
-
-private:
-
-	//历史对局单行控件组
-	struct FHistoryMatchRowWidgets
-	{
-		UPanelWidget* Root = nullptr;
-		UImage* Bg = nullptr;
-		UTextBlock* Title = nullptr;
-		UTextBlock* Detail = nullptr;
-		UButton* BtnSelect = nullptr;
-	};
-
-	//历史战报单行控件组
-	struct FHistoryBattleRowWidgets
-	{
-		UPanelWidget* Root = nullptr;
-		UImage* Bg = nullptr;
-		UTextBlock* Title = nullptr;
-		UTextBlock* Detail = nullptr;
-		UButton* BtnReplay = nullptr;
-	};
-
-	//界面刷新
-	void BuildWidgetTree(); //构建2560x1440自适应缩放画布与全部控件
-	void RefreshView(); //按当前登录态与活跃对局刷新界面显示
-	void RefreshStatsDisplay(); //刷新顶栏与历史弹窗中的战绩统计
-	void RefreshHistoryModal(); //按当前历史对局缓存刷新弹窗内容
-	void RefreshDuoRoomModal(); //按当前双人房状态刷新建房进房与等待视图
-	void SetToastMessage(const FString& Message, bool bIsError = false); //更新底部状态提示
-	//界面刷新
-
-	//界面导航
-	void ShowMainMenu(); //切回大厅主菜单屏
-	void ShowModeSelect(int32 ModeIndex); //切到模式选择屏并定位指定模式
-	void RefreshModeSelectCards(); //按当前定位模式刷新三张模式详情卡底板
-	bool PassModeEntryGate(bool bIsDuoMode); //校验登录与未完成对局并给出提示
-	//界面导航
-
-	//按钮回调
-	UFUNCTION() void OnClickRename(); //提交昵称修改
-	UFUNCTION() void OnClickReconnect(); //重新执行游客登录
-	UFUNCTION() void OnClickOpenHistory(); //打开战绩与历史战报弹窗
-	UFUNCTION() void OnClickCloseHistory(); //关闭历史战报弹窗
-	UFUNCTION() void OnClickRefreshHistory(); //刷新历史战报与战绩统计
-	UFUNCTION() void OnClickHistoryPrevPage(); //历史战报翻上一页
-	UFUNCTION() void OnClickHistoryNextPage(); //历史战报翻下一页
-	UFUNCTION() void OnClickResumeMatch(); //继续未完成对局
-	UFUNCTION() void OnClickAbandonActive(); //放弃未完成旧局
-	UFUNCTION() void OnClickStartSolo(); //通过门禁后切到模式选择屏单机卡
-	UFUNCTION() void OnClickRandomMatch(); //通过门禁后切到模式选择屏随机匹配卡
-	UFUNCTION() void OnClickDuoMatch(); //通过门禁后切到模式选择屏双人对战卡
-	UFUNCTION() void OnClickConfirmSoloMode(); //模式选择屏开启单机游玩爬塔
-	UFUNCTION() void OnClickConfirmMatchMode(); //模式选择屏开启随机匹配
-	UFUNCTION() void OnClickConfirmDuoMode(); //模式选择屏打开双人对战好友房间弹窗
-	UFUNCTION() void OnClickReturnMainMenu(); //模式选择屏返回大厅主菜单
-	UFUNCTION() void OnClickCloseDuoModal(); //关闭双人房间弹窗
-	UFUNCTION() void OnClickCreateDuoRoom(); //创建4位房间码好友双人房
-	UFUNCTION() void OnClickJoinDuoRoom(); //按输入房间码加入好友双人房
-	UFUNCTION() void OnClickCopyDuoRoomCode(); //复制当前4位房间码至剪贴板
-	UFUNCTION() void OnClickStartDuoMatch(); //由房主正式开始双人对局
-	UFUNCTION() void OnClickLeaveDuoRoom(); //退出当前等待中的双人房间
-	UFUNCTION() void OnClickBattleTest(); //进入演武测试配装台
-	UFUNCTION() void OnClickSelectHistoryMatch0(); //选中历史对局0
-	UFUNCTION() void OnClickSelectHistoryMatch1(); //选中历史对局1
-	UFUNCTION() void OnClickSelectHistoryMatch2(); //选中历史对局2
-	UFUNCTION() void OnClickSelectHistoryMatch3(); //选中历史对局3
-	UFUNCTION() void OnClickSelectHistoryMatch4(); //选中历史对局4
-	UFUNCTION() void OnClickSelectHistoryMatch5(); //选中历史对局5
-	UFUNCTION() void OnClickReplayHistoryBattle0(); //重播当前页战报0
-	UFUNCTION() void OnClickReplayHistoryBattle1(); //重播当前页战报1
-	UFUNCTION() void OnClickReplayHistoryBattle2(); //重播当前页战报2
-	UFUNCTION() void OnClickReplayHistoryBattle3(); //重播当前页战报3
-	UFUNCTION() void OnClickReplayHistoryBattle4(); //重播当前页战报4
-	UFUNCTION() void OnClickReplayHistoryBattle5(); //重播当前页战报5
-	UFUNCTION() void OnClickReplayHistoryBattle6(); //重播当前页战报6
-	UFUNCTION() void OnClickReplayHistoryBattle7(); //重播当前页战报7
-	void HandleSelectHistoryMatch(int32 RowIndex); //选中指定历史对局并展开其战报列表
-	void HandleReplayHistoryBattle(int32 RowIndex); //按当前页下标发起历史战报重播
-	//按钮回调
-
-	//子系统回调
-	UFUNCTION() void HandleAuthUpdated(bool bSuccess, const FString& ErrorMessage); //响应登录与改名结果
-	UFUNCTION() void HandleMatchStateUpdated(const FCleanSoftTissueMatchModel& MatchModel, const FCleanSoftTissueBuildModel& BuildModel); //开局或恢复成功后切入Scenario.Match
-	UFUNCTION() void HandleMatchRequestFailed(const FString& ActionName, const FString& ErrorMessage); //提示请求失败原因
-	UFUNCTION() void HandleMatchHistoryUpdated(const FCleanSoftTissuePlayerStats& Stats, const TArray<FCleanSoftTissueMatchHistoryItem>& HistoryMatches); //刷新历史对局与战绩统计
-	UFUNCTION() void HandleRoomUpdated(const FCleanSoftTissueRoomInfo& RoomInfo); //响应双人房成员变化与开局通知
-	UFUNCTION() void HandleWebSocketStateChanged(bool bConnected); //刷新顶栏WebSocket连接指示
-	//子系统回调
-
-	//控件引用
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelMainMenu = nullptr; //大厅主菜单屏
-	UPROPERTY() TObjectPtr<UTextBlock> TxtServerStatus = nullptr; //服务端连接状态
-	UPROPERTY() TObjectPtr<UTextBlock> TxtUserId = nullptr; //玩家编号
-	UPROPERTY() TObjectPtr<UTextBlock> TxtPlayerStats = nullptr; //顶栏随机匹配战绩摘要
-	UPROPERTY() TObjectPtr<UEditableTextBox> InputDisplayName = nullptr; //昵称输入框
-	UPROPERTY() TObjectPtr<UButton> BtnRename = nullptr; //改名按钮
-	UPROPERTY() TObjectPtr<UButton> BtnOpenHistory = nullptr; //战报历史入口按钮
-	UPROPERTY() TObjectPtr<UButton> BtnReconnect = nullptr; //重连按钮
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelResumeBanner = nullptr; //未完成对局恢复横幅
-	UPROPERTY() TObjectPtr<UTextBlock> TxtResumeInfo = nullptr; //恢复横幅文案
-	UPROPERTY() TObjectPtr<UButton> BtnResumeMatch = nullptr; //继续对局按钮
-	UPROPERTY() TObjectPtr<UButton> BtnAbandonActive = nullptr; //放弃旧局按钮
-	UPROPERTY() TObjectPtr<UButton> BtnStartSolo = nullptr; //单机游玩按钮
-	UPROPERTY() TObjectPtr<UButton> BtnRandomMatch = nullptr; //随机匹配按钮
-	UPROPERTY() TObjectPtr<UButton> BtnDuoMatch = nullptr; //双人对战按钮
-	UPROPERTY() TObjectPtr<UButton> BtnBattleTest = nullptr; //演武测试按钮
-	UPROPERTY() TObjectPtr<UTextBlock> TxtToast = nullptr; //底部提示文本
-	//控件引用
-
-	//历史战报弹窗控件
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelHistoryModal = nullptr; //历史战报模态层
-	UPROPERTY() TObjectPtr<UTextBlock> TxtHistoryStatsBanner = nullptr; //弹窗顶部统计横幅
-	UPROPERTY() TObjectPtr<UTextBlock> TxtHistoryEmpty = nullptr; //空历史占位文案
-	UPROPERTY() TObjectPtr<UTextBlock> TxtHistoryBattlesHeader = nullptr; //右侧战报列表标题
-	UPROPERTY() TObjectPtr<UTextBlock> TxtHistoryPageInfo = nullptr; //右侧战报翻页文案
-	UPROPERTY() TObjectPtr<UButton> BtnRefreshHistory = nullptr; //刷新历史按钮
-	UPROPERTY() TObjectPtr<UButton> BtnCloseHistory = nullptr; //关闭历史弹窗按钮
-	UPROPERTY() TObjectPtr<UButton> BtnHistoryPrevPage = nullptr; //战报上一页按钮
-	UPROPERTY() TObjectPtr<UButton> BtnHistoryNextPage = nullptr; //战报下一页按钮
-	FHistoryMatchRowWidgets HistoryMatchRows[6]; //左侧最多6条近期对局
-	FHistoryBattleRowWidgets HistoryBattleRows[8]; //右侧每页8条战报记录
-	//历史战报弹窗控件
-
-	//双人房间弹窗控件
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelDuoRoomModal = nullptr; //双人好友房间模态层
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelDuoEntry = nullptr; //建房与输码进房视图
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelDuoWaiting = nullptr; //房间等待视图
-	UPROPERTY() TObjectPtr<UEditableTextBox> InputDuoRoomCode = nullptr; //4位房间码输入框
-	UPROPERTY() TObjectPtr<UTextBlock> TxtDuoRoomCode = nullptr; //等待室大号房间码文本
-	UPROPERTY() TObjectPtr<UTextBlock> TxtDuoHostName = nullptr; //房主席位昵称
-	UPROPERTY() TObjectPtr<UTextBlock> TxtDuoGuestName = nullptr; //客方席位昵称
-	UPROPERTY() TObjectPtr<UTextBlock> TxtDuoRoomStatus = nullptr; //房间状态提示
-	UPROPERTY() TObjectPtr<UButton> BtnCloseDuoModal = nullptr; //关闭双人房弹窗按钮
-	UPROPERTY() TObjectPtr<UButton> BtnCreateDuoRoom = nullptr; //创建双人房按钮
-	UPROPERTY() TObjectPtr<UButton> BtnJoinDuoRoom = nullptr; //加入双人房按钮
-	UPROPERTY() TObjectPtr<UButton> BtnCopyDuoRoomCode = nullptr; //复制房间码按钮
-	UPROPERTY() TObjectPtr<UButton> BtnStartDuoMatch = nullptr; //房主开始对局按钮
-	UPROPERTY() TObjectPtr<UButton> BtnLeaveDuoRoom = nullptr; //离开双人房按钮
-	//双人房间弹窗控件
-
-	//模式选择界面控件
-	UPROPERTY() TObjectPtr<UPanelWidget> PanelModeSelect = nullptr; //模式选择屏
-	UPROPERTY() TObjectPtr<UImage> ImgModeCardSolo = nullptr; //单机游玩模式详情卡底板
-	UPROPERTY() TObjectPtr<UImage> ImgModeCardMatch = nullptr; //随机匹配模式详情卡底板
-	UPROPERTY() TObjectPtr<UImage> ImgModeCardDuo = nullptr; //双人对战模式详情卡底板
-	UPROPERTY() TObjectPtr<UButton> BtnConfirmSoloMode = nullptr; //开始单机游玩按钮
-	UPROPERTY() TObjectPtr<UButton> BtnConfirmMatchMode = nullptr; //开始随机匹配按钮
-	UPROPERTY() TObjectPtr<UButton> BtnConfirmDuoMode = nullptr; //进入双人房间按钮
-	UPROPERTY() TObjectPtr<UButton> BtnReturnMainMenu = nullptr; //返回主菜单按钮
-	UPROPERTY() TObjectPtr<UTextBlock> TxtModeToast = nullptr; //模式选择屏状态提示文本
-	//模式选择界面控件
-
-	//运行时状态
-	TArray<FString> DisplayedBattleIds; //当前右侧页展示的战报编号映射
-	int32 SelectedHistoryMatchIndex = 0; //当前选中的历史对局下标
-	int32 HistoryBattlePage = 0; //当前右侧战报页码
-	int32 FocusedModeIndex = 0; //模式选择屏当前定位的模式下标
-	bool bButtonsBound = false; //防止重复绑定按钮委托
-	bool bPendingAbandonForNewSolo = false; //点击放弃旧局后的状态标记
-	//运行时状态
-};
-
-//演武测试页右上角轻浮返回大厅按钮
-UCLASS()
-class CLEANSOFTTISSUE_API UCleanSoftTissueReturnLobbyOverlay : public UUserWidget
-{
-	GENERATED_BODY()
+	//公告条目点击转发
+	void SelectAnnouncementByIndex(int32 Index); //选中指定公告条目并刷新右侧正文
+	//公告条目点击转发
 
 protected:
 
 	//生命周期
-	virtual TSharedRef<SWidget> RebuildWidget() override; //构建右上角返回大厅按钮
-	virtual void NativeConstruct() override; //绑定点击切回Scenario.Lobby
+	virtual TSharedRef<SWidget> RebuildWidget() override; //按青岚Bento规范构建纯标题大厅控件树
+	virtual void NativeConstruct() override; //绑定按钮回调并初始化版本与公告角标
+	virtual void NativeDestruct() override; //解绑全部按钮回调并清理代理引用
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override; //支持Esc键关闭当前打开的弹窗
 	//生命周期
 
 private:
 
-	//交互回调
-	UFUNCTION() void OnClickReturnLobby(); //切换回主大厅玩法
-	//交互回调
+	//当前打开的轻量弹窗类型（严格互斥）
+	enum class EActiveModal : uint8
+	{
+		None,
+		Settings,
+		Announcements,
+		About,
+		QuitConfirm,
+	};
 
-	//控件引用
-	UPROPERTY() TObjectPtr<UButton> BtnReturnLobby = nullptr; //返回大厅按钮
-	bool bBound = false; //防重绑定标记
-	//控件引用
+	//单条公告列表项控件引用
+	struct FAnnouncementRowRefs
+	{
+		UButton* RowButton = nullptr;
+		UImage* RowBg = nullptr;
+		UTextBlock* TitleText = nullptr;
+	};
+
+	//界面构建
+	void BuildWidgetTree(); //构建2560x1440标题大厅及4个互斥轻量弹窗
+	void BuildTitleLayer(class UCanvasPanel* Canvas); //构建非对称左文右画纯标题大厅层
+	void BuildSettingsModal(class UCanvasPanel* Canvas); //构建设置轻量弹窗
+	void BuildAnnouncementModal(class UCanvasPanel* Canvas); //构建公告轻量弹窗
+	void BuildAboutModal(class UCanvasPanel* Canvas); //构建关于轻量弹窗
+	void BuildQuitConfirmModal(class UCanvasPanel* Canvas); //构建退出游戏二次确认弹窗
+	//界面构建
+
+	//弹窗管理
+	void OpenModal(EActiveModal TargetModal); //互斥打开指定弹窗
+	void CloseActiveModal(bool bRollbackUnsavedSettings = true); //关闭当前弹窗并按需回滚未保存设置
+	void RefreshSettingsModalUI(); //按当前编辑态刷新设置面板全部数值与高亮态
+	void ReloadAndPopulateAnnouncements(); //加载Announcements.json并重建左侧条目列表
+	void RefreshAnnouncementSelectionUI(); //按当前选中公告刷新左右双栏显示
+	void SetSettingsToast(const FString& Message, bool bIsError = false); //更新设置底栏反馈提示
+	void ClearAnnouncementListBindings(); //解绑并清理动态公告条目按钮与代理
+	//弹窗管理
+
+	//标题大厅按钮回调
+	UFUNCTION() void OnClickStartGame(); //进入独立玩法选择界面ModeHub
+	UFUNCTION() void OnClickOpenSettings(); //打开设置弹窗
+	UFUNCTION() void OnClickOpenAnnouncements(); //打开公告弹窗
+	UFUNCTION() void OnClickOpenAbout(); //打开关于弹窗
+	UFUNCTION() void OnClickOpenQuitConfirm(); //打开退出二次确认弹窗
+	UFUNCTION() void OnClickCloseActiveModal(); //关闭当前激活弹窗（含遮罩点击）
+	//标题大厅按钮回调
+
+	//设置弹窗按钮回调
+	UFUNCTION() void OnClickMasterVolDec(); //主音量减5%
+	UFUNCTION() void OnClickMasterVolInc(); //主音量加5%
+	UFUNCTION() void OnClickMuteToggle(); //切换全局静音
+	UFUNCTION() void OnClickBgmVolDec(); //背景音乐减5%
+	UFUNCTION() void OnClickBgmVolInc(); //背景音乐加5%
+	UFUNCTION() void OnClickSfxVolDec(); //战斗音效减5%
+	UFUNCTION() void OnClickSfxVolInc(); //战斗音效加5%
+	UFUNCTION() void OnClickWindowModeFullscreen(); //选择全屏模式
+	UFUNCTION() void OnClickWindowModeBorderless(); //选择无边框窗口模式
+	UFUNCTION() void OnClickWindowModeWindowed(); //选择窗口化模式
+	UFUNCTION() void OnClickResolution0(); //选择分辨率档位0
+	UFUNCTION() void OnClickResolution1(); //选择分辨率档位1
+	UFUNCTION() void OnClickResolution2(); //选择分辨率档位2
+	UFUNCTION() void OnClickResolution3(); //选择分辨率档位3
+	UFUNCTION() void OnClickVSyncToggle(); //切换垂直同步开关
+	UFUNCTION() void OnClickFps30(); //选择30FPS上限
+	UFUNCTION() void OnClickFps60(); //选择60FPS上限
+	UFUNCTION() void OnClickFps120(); //选择120FPS上限
+	UFUNCTION() void OnClickFpsUnlimited(); //选择不限帧率
+	UFUNCTION() void OnClickSettingsResetDefaults(); //恢复默认设置并立即应用落盘
+	UFUNCTION() void OnClickSettingsApplySave(); //应用并保存当前设置
+	UFUNCTION() void OnClickSettingsCancel(); //取消并回滚未保存设置
+	void HandleSelectResolutionIndex(int32 Index); //按可用档位下标选择分辨率
+	//设置弹窗按钮回调
+
+	//退出确认按钮回调
+	UFUNCTION() void OnClickConfirmQuitGame(); //防重入退出游戏
+	//退出确认按钮回调
+
+	//标题大厅控件
+	UPROPERTY() TObjectPtr<UImage> ImgGameIcon = nullptr; //品牌游戏图标
+	UPROPERTY() TObjectPtr<UTextBlock> TxtBrandSealFallback = nullptr; //图标缺失时的论剑印章文字兜底
+	UPROPERTY() TObjectPtr<UImage> ImgGameLogo = nullptr; //游戏主标题Logo图
+	UPROPERTY() TObjectPtr<UTextBlock> TxtGameTitleFallback = nullptr; //Logo缺失时的纯文本主标题兜底
+	UPROPERTY() TObjectPtr<UTextBlock> TxtGameSubtitle = nullptr; //主界面副标题
+	UPROPERTY() TObjectPtr<UButton> BtnStartGame = nullptr; //开始游戏主CTA按钮
+	UPROPERTY() TObjectPtr<UButton> BtnSettings = nullptr; //设置按钮
+	UPROPERTY() TObjectPtr<UButton> BtnAnnouncements = nullptr; //公告按钮
+	UPROPERTY() TObjectPtr<UImage> ImgAnnouncementDot = nullptr; //公告右上朱砂提醒小点
+	UPROPERTY() TObjectPtr<UButton> BtnAbout = nullptr; //关于按钮
+	UPROPERTY() TObjectPtr<UButton> BtnQuitGame = nullptr; //退出游戏按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtVersionTag = nullptr; //版本号角标
+	//标题大厅控件
+
+	//设置弹窗控件
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelSettingsModal = nullptr; //设置弹窗根容器
+	UPROPERTY() TObjectPtr<UButton> BtnSettingsScrim = nullptr; //设置遮罩防穿透按钮
+	UPROPERTY() TObjectPtr<UButton> BtnSettingsClose = nullptr; //设置右上关闭按钮
+	UPROPERTY() TObjectPtr<UButton> BtnMasterVolDec = nullptr; //主音量减按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtMasterVolValue = nullptr; //主音量百分比文本
+	UPROPERTY() TObjectPtr<UButton> BtnMasterVolInc = nullptr; //主音量加按钮
+	UPROPERTY() TObjectPtr<UButton> BtnMuteToggle = nullptr; //静音切换按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtMuteToggleLabel = nullptr; //静音按钮文案
+	UPROPERTY() TObjectPtr<UButton> BtnBgmVolDec = nullptr; //BGM音量减按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtBgmVolValue = nullptr; //BGM音量百分比文本
+	UPROPERTY() TObjectPtr<UButton> BtnBgmVolInc = nullptr; //BGM音量加按钮
+	UPROPERTY() TObjectPtr<UButton> BtnSfxVolDec = nullptr; //音效音量减按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtSfxVolValue = nullptr; //音效音量百分比文本
+	UPROPERTY() TObjectPtr<UButton> BtnSfxVolInc = nullptr; //音效音量加按钮
+	UPROPERTY() TObjectPtr<UButton> BtnWindowModeFullscreen = nullptr; //全屏按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtWindowModeFullscreen = nullptr; //全屏按钮文案
+	UPROPERTY() TObjectPtr<UButton> BtnWindowModeBorderless = nullptr; //无边框窗口按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtWindowModeBorderless = nullptr; //无边框按钮文案
+	UPROPERTY() TObjectPtr<UButton> BtnWindowModeWindowed = nullptr; //窗口化按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtWindowModeWindowed = nullptr; //窗口化按钮文案
+	UPROPERTY() TObjectPtr<UTextBlock> TxtResolutionHint = nullptr; //分辨率说明与跟随桌面提示
+	UPROPERTY() TObjectPtr<UButton> BtnResolution0 = nullptr; //分辨率档位0按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtResolution0 = nullptr; //分辨率档位0文案
+	UPROPERTY() TObjectPtr<UButton> BtnResolution1 = nullptr; //分辨率档位1按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtResolution1 = nullptr; //分辨率档位1文案
+	UPROPERTY() TObjectPtr<UButton> BtnResolution2 = nullptr; //分辨率档位2按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtResolution2 = nullptr; //分辨率档位2文案
+	UPROPERTY() TObjectPtr<UButton> BtnResolution3 = nullptr; //分辨率档位3按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtResolution3 = nullptr; //分辨率档位3文案
+	UPROPERTY() TObjectPtr<UButton> BtnVSyncToggle = nullptr; //垂直同步开关按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtVSyncLabel = nullptr; //垂直同步开关文案
+	UPROPERTY() TObjectPtr<UButton> BtnFps30 = nullptr; //30FPS按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtFps30 = nullptr; //30FPS文案
+	UPROPERTY() TObjectPtr<UButton> BtnFps60 = nullptr; //60FPS按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtFps60 = nullptr; //60FPS文案
+	UPROPERTY() TObjectPtr<UButton> BtnFps120 = nullptr; //120FPS按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtFps120 = nullptr; //120FPS文案
+	UPROPERTY() TObjectPtr<UButton> BtnFpsUnlimited = nullptr; //不限帧率按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtFpsUnlimited = nullptr; //不限帧率文案
+	UPROPERTY() TObjectPtr<UTextBlock> TxtPieDisplayHint = nullptr; //PIE降级提示微标签
+	UPROPERTY() TObjectPtr<UTextBlock> TxtSettingsToast = nullptr; //设置保存反馈文案
+	UPROPERTY() TObjectPtr<UButton> BtnSettingsResetDefaults = nullptr; //恢复默认按钮
+	UPROPERTY() TObjectPtr<UButton> BtnSettingsCancel = nullptr; //取消按钮
+	UPROPERTY() TObjectPtr<UButton> BtnSettingsApplySave = nullptr; //应用并保存按钮
+	//设置弹窗控件
+
+	//公告弹窗控件
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelAnnouncementModal = nullptr; //公告弹窗根容器
+	UPROPERTY() TObjectPtr<UButton> BtnAnnouncementScrim = nullptr; //公告遮罩防穿透按钮
+	UPROPERTY() TObjectPtr<UButton> BtnAnnouncementClose = nullptr; //公告右上关闭按钮
+	UPROPERTY() TObjectPtr<UButton> BtnAnnouncementFooterClose = nullptr; //公告底栏我知道了按钮
+	UPROPERTY() TObjectPtr<UScrollBox> ScrollAnnouncementList = nullptr; //左侧公告条目滚动容器
+	UPROPERTY() TObjectPtr<UTextBlock> TxtAnnouncementListEmpty = nullptr; //左侧空态提示
+	UPROPERTY() TObjectPtr<UTextBlock> TxtAnnouncementBadge = nullptr; //右侧分类与置顶日期行
+	UPROPERTY() TObjectPtr<UTextBlock> TxtAnnouncementTitle = nullptr; //右侧公告标题
+	UPROPERTY() TObjectPtr<UScrollBox> ScrollAnnouncementBody = nullptr; //右侧正文垂直滚动容器
+	UPROPERTY() TObjectPtr<UTextBlock> TxtAnnouncementBody = nullptr; //右侧公告正文
+	UPROPERTY() TObjectPtr<UTextBlock> TxtAnnouncementEmptyBody = nullptr; //右侧友好空态提示
+	UPROPERTY() TArray<TObjectPtr<UCleanSoftTissueLobbyIndexButtonProxy>> AnnouncementClickProxies; //动态公告列表点击代理
+	TArray<FAnnouncementRowRefs> AnnouncementRows; //当前构建的左侧公告条目控件集合
+	//公告弹窗控件
+
+	//关于弹窗控件
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelAboutModal = nullptr; //关于弹窗根容器
+	UPROPERTY() TObjectPtr<UButton> BtnAboutScrim = nullptr; //关于遮罩防穿透按钮
+	UPROPERTY() TObjectPtr<UButton> BtnAboutClose = nullptr; //关于右上关闭按钮
+	UPROPERTY() TObjectPtr<UButton> BtnAboutFooterClose = nullptr; //关于底栏关闭按钮
+	UPROPERTY() TObjectPtr<UTextBlock> TxtAboutVersionLine = nullptr; //关于面板版本与引擎构建信息
+	//关于弹窗控件
+
+	//退出确认弹窗控件
+	UPROPERTY() TObjectPtr<UPanelWidget> PanelQuitConfirmModal = nullptr; //退出确认弹窗根容器
+	UPROPERTY() TObjectPtr<UButton> BtnQuitScrim = nullptr; //退出确认遮罩按钮
+	UPROPERTY() TObjectPtr<UButton> BtnQuitCancel = nullptr; //取消退出按钮
+	UPROPERTY() TObjectPtr<UButton> BtnQuitConfirm = nullptr; //确认退出按钮
+	//退出确认弹窗控件
+
+	//运行时状态
+	EActiveModal ActiveModal = EActiveModal::None; //当前激活弹窗
+	TArray<FIntPoint> AvailableResolutions; //按当前桌面分辨率过滤后的合法档位
+	FCleanSoftTissueUserSettingsData SavedSettingsSnapshot; //打开设置时的已落盘快照
+	FCleanSoftTissueUserSettingsData DraftSettings; //设置面板当前编辑草稿
+	TArray<FCleanSoftTissueAnnouncementItem> LoadedAnnouncements; //已读取并排序的本地公告集合
+	int32 SelectedAnnouncementIndex = 0; //当前选中的公告下标
+	bool bAnnouncementVisited = false; //本次展示期间是否已浏览公告
+	bool bQuitRequested = false; //退出按钮防重入标记
+	//运行时状态
 };

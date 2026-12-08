@@ -80,6 +80,12 @@ struct CLEANSOFTTISSUE_API FOccultismConfigRow : public FSkillConfigRow
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism") FGameplayTag OccultismTag; //秘术标签
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism") int32 Quality = 1; //秘术品质等级
 	//秘术标识
+
+	//商店触发
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|Shop") FString ShopTriggerTiming; //商店触发时机（OnBuy/OnSell/OnRoll/OnTurnEnd）
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|Shop") int32 ShopMaxTriggersPerTurn = 0; //每回合最大商店触发次数
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|Shop") FString ShopEffectJson; //商店触发条件与收益JSON
+	//商店触发
 };
 
 //角色配置行（DT_Character）：统一描述我方主角与敌方怪物/Boss，灵宠独立到DT_Pet
@@ -186,6 +192,37 @@ struct CLEANSOFTTISSUE_API FPillConfigRow : public FTableRowBase
 	//表现
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Visual") FString IconPath; //图标PNG磁盘路径
 	//表现
+
+	//双面与特殊规则
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Rule") FString ModifiersJson; //多词条正负属性修正JSON
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Rule") bool IsNextBattleOnly = false; //是否仅下场战斗生效（临场反制符）
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Rule") int32 GoldPerTurn = 0; //每回合额外固定灵石收益
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Rule") int32 MaxStacks = 0; //最大叠加购买层数，0表示不限
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pill|Rule") FString TagCategory; //丹药分类标签（Dual/Counter等）
+	//双面与特殊规则
+};
+
+//道体配置行（DT_DaoBody）：开局三选一核心流派，定义正向属性派生与代价约束
+USTRUCT(BlueprintType)
+struct CLEANSOFTTISSUE_API FDaoBodyConfigRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	//基础信息
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody") FName DaoBodyTag = NAME_None; //道体唯一标识
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody") FString DisplayName; //中文显示名
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody") FString Description; //规则与代价说明
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Visual") FString IconPath; //图标PNG磁盘路径
+	//基础信息
+
+	//派生与约束
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Rule") FString DerivedRulesJson; //正向属性派生规则JSON
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Rule") FString PenaltiesJson; //代价与属性覆盖约束JSON
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Rule") int32 MaxUnitsOverride = 0; //单方最大上阵单位覆写，0表示不限
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Rule") bool bForbidSummon = false; //是否禁止战内召唤
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Rule") FGameplayTag OnBattleStartSkillTag; //开战自动触发技能标签
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DaoBody|Rule") FGameplayTag OnRoundStartSkillTag; //回合初自动触发技能标签
+	//派生与约束
 };
 
 //商店等级规则行（DT_ShopRule）：统一ShopTier 1~5的经济与出货权重

@@ -206,6 +206,9 @@ func (s *Service) MutateBuild(userID string, matchID string, expectedVersion int
 	}
 
 	if err := mutator(buildState); err != nil {
+		if errors.Is(err, shop.ErrChoiceAlreadyResolved) {
+			return s.makePayload(matchRecord, participation, buildState, userName), err
+		}
 		return nil, err
 	}
 
@@ -253,6 +256,13 @@ func (s *Service) Sell(userID string, matchID string, expectedVersion int, itemK
 	})
 }
 
+//Choose提交当前待确认的通用PendingChoice选择（开局道体三选一等）
+func (s *Service) Choose(userID string, matchID string, expectedVersion int, choiceID string, optionTag string) (*MatchPayload, error) {
+	return s.MutateBuild(userID, matchID, expectedVersion, func(state *shop.BuildState) error {
+		return s.shopEngine.Choose(state, choiceID, optionTag)
+	})
+}
+
 //EndTurn锁定当前阵容，抽取本回合单机关卡AI演算权威战报并推进至观看阶段
 func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*EndTurnResponse, error) {
 	s.mu.Lock()
@@ -285,6 +295,16 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 
 	if matchRecord.Mode == ModeDuo {
 		return s.endTurnDuoLocked(userID, matchRecord, participation, buildState, userName)
+	}
+
+	resolvedChoice := s.shopEngine.AutoResolvePendingChoice(buildState)
+	resolvedTurnEnd := s.shopEngine.ApplyTurnEndEffects(buildState)
+	if resolvedChoice || resolvedTurnEnd {
+		buildBytes, err := json.Marshal(buildState)
+		if err != nil {
+			return nil, err
+		}
+		participation.BuildJSON = string(buildBytes)
 	}
 
 	myselfUnits := s.shopEngine.ToBattleTeamUnits(buildState, userName)
@@ -324,7 +344,11 @@ func (s *Service) EndTurn(userID string, matchID string, expectedVersion int) (*
 	}
 
 	eloDelta := 0
-	if packet.Result.Winner == battle.TeamMyself {
+	if packet.Result.Draw {
+		//平局：双方都不扣心不涨胜场，也互不加分。
+		packet.Result.MyselfVictoriesDelta = 0
+		packet.Result.MyselfLivesDelta = 0
+	} else if packet.Result.Winner == battle.TeamMyself {
 		participation.Victories++
 		packet.Result.MyselfVictoriesDelta = 1
 		packet.Result.MyselfLivesDelta = 0
@@ -410,6 +434,13 @@ func (s *Service) WatchDone(userID string, matchID string, watchedTurn int) (*Ma
 	now := time.Now().UnixMilli()
 	awardTenWinBonus := false
 	if participation.Victories >= matchRecord.TargetVictories {
+		if s.shopEngine.ClearTempModifiers(buildState) {
+			buildBytes, err := json.Marshal(buildState)
+			if err != nil {
+				return nil, err
+			}
+			participation.BuildJSON = string(buildBytes)
+		}
 		matchRecord.State = StateFinished
 		matchRecord.WinnerUserID = userID
 		participation.State = StateFinished
@@ -417,10 +448,18 @@ func (s *Service) WatchDone(userID string, matchID string, watchedTurn int) (*Ma
 			awardTenWinBonus = true
 		}
 	} else if participation.Lives <= 0 {
+		if s.shopEngine.ClearTempModifiers(buildState) {
+			buildBytes, err := json.Marshal(buildState)
+			if err != nil {
+				return nil, err
+			}
+			participation.BuildJSON = string(buildBytes)
+		}
 		matchRecord.State = StateFinished
 		matchRecord.WinnerUserID = ""
 		participation.State = StateFinished
 	} else {
+		s.shopEngine.ClearTempModifiers(buildState)
 		matchRecord.CurrentTurn++
 		s.shopEngine.AdvanceTurn(buildState, matchRecord.CurrentTurn)
 		buildBytes, err := json.Marshal(buildState)
@@ -512,9 +551,7 @@ func (s *Service) loadContext(userID string, matchID string) (*store.MatchRecord
 	if err := json.Unmarshal([]byte(participation.BuildJSON), buildState); err != nil {
 		return nil, nil, nil, "", fmt.Errorf("decode build state failed: %w", err)
 	}
-	if buildState.BonusStats == nil {
-		buildState.BonusStats = map[string]float64{}
-	}
+	s.shopEngine.NormalizeBuildState(buildState)
 	userName := ""
 	if user, err := s.store.GetUser(userID); err == nil && user != nil {
 		userName = user.DisplayName

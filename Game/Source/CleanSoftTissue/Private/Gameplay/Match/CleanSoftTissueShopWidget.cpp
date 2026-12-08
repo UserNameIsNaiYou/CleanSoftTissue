@@ -13,6 +13,8 @@
 #include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Engine/Texture2D.h"
 #include "Gameplay/Match/CleanSoftTissueMatchSubsystem.h"
 #include "GameplayTagContainer.h"
@@ -143,6 +145,177 @@ namespace CleanSoftTissueShopWidgetPrivate
 		if (ItemKind == TEXT("pill")) return InkMid;
 		return Line;
 	}
+
+	bool IsFlatStatTag(const FString& StatTag)
+	{
+		return StatTag == TEXT("Battle.Stat.Attack")
+			|| StatTag == TEXT("Battle.Stat.Defense")
+			|| StatTag == TEXT("Battle.Stat.MaxHP")
+			|| StatTag == TEXT("Battle.Stat.Speed");
+	}
+
+	FString ResolveStatLabel(const FString& StatTag)
+	{
+		if (StatTag == TEXT("Battle.Stat.Attack")) return TEXT("攻击");
+		if (StatTag == TEXT("Battle.Stat.Defense")) return TEXT("防御");
+		if (StatTag == TEXT("Battle.Stat.MaxHP")) return TEXT("气血");
+		if (StatTag == TEXT("Battle.Stat.Speed")) return TEXT("速度");
+		if (StatTag == TEXT("Battle.Stat.Crit")) return TEXT("暴击");
+		if (StatTag == TEXT("Battle.Stat.Combo")) return TEXT("连击");
+		if (StatTag == TEXT("Battle.Stat.Dodge")) return TEXT("闪避");
+		if (StatTag == TEXT("Battle.Stat.Counter")) return TEXT("反击");
+		if (StatTag == TEXT("Battle.Stat.Stun")) return TEXT("击晕");
+		if (StatTag == TEXT("Battle.Stat.LifeSteal")) return TEXT("吸血");
+		if (StatTag == TEXT("Battle.Stat.AntiCrit")) return TEXT("抗暴");
+		if (StatTag == TEXT("Battle.Stat.AntiCombo")) return TEXT("抗连击");
+		if (StatTag == TEXT("Battle.Stat.AntiDodge")) return TEXT("抗闪避");
+		if (StatTag == TEXT("Battle.Stat.AntiCounter")) return TEXT("抗反击");
+		if (StatTag == TEXT("Battle.Stat.AntiStun")) return TEXT("抗击晕");
+		if (StatTag == TEXT("Battle.Stat.AntiLifeSteal")) return TEXT("抗吸血");
+		if (StatTag == TEXT("Battle.Stat.CritDamageBonus")) return TEXT("爆伤");
+		if (StatTag == TEXT("Battle.Stat.CritDamageReduction")) return TEXT("爆抗");
+		if (StatTag == TEXT("Battle.Stat.FinalDamageBonus")) return TEXT("最终增伤");
+		if (StatTag == TEXT("Battle.Stat.FinalDamageReduction")) return TEXT("最终减伤");
+		if (StatTag == TEXT("Battle.Stat.PetDamageBonus")) return TEXT("灵宠增伤");
+		if (StatTag == TEXT("Battle.Stat.PetDamageReduction")) return TEXT("灵宠减伤");
+		if (StatTag == TEXT("Battle.Stat.HealBonus")) return TEXT("治疗加成");
+		return StatTag;
+	}
+
+	FString FormatBpsPercent(double ValueBps, bool bShowPlus)
+	{
+		const double Percent = ValueBps / 100.0;
+		const TCHAR* Sign = (bShowPlus && Percent > 0.0) ? TEXT("+") : TEXT("");
+		if (FMath::Abs(Percent - FMath::RoundToDouble(Percent)) < 0.05)
+		{
+			return FString::Printf(TEXT("%s%.0f%%"), Sign, Percent);
+		}
+		return FString::Printf(TEXT("%s%.1f%%"), Sign, Percent);
+	}
+
+	FString FormatStatAmount(const FString& StatTag, double Value, bool bShowPlus)
+	{
+		if (IsFlatStatTag(StatTag))
+		{
+			const TCHAR* Sign = (bShowPlus && Value > 0.0) ? TEXT("+") : TEXT("");
+			return FString::Printf(TEXT("%s%.0f"), Sign, Value);
+		}
+		return FormatBpsPercent(Value, bShowPlus);
+	}
+
+	//仅格式化服务端下发的DerivedPreview数据，不在客户端重算任何派生公式
+	FString FormatDerivedPreviewText(const FCleanSoftTissueBuildModel& Build)
+	{
+		if (!Build.DaoBody.bValid && Build.DaoBodyTag.IsEmpty())
+		{
+			return TEXT("实时派生：尚未择定道体，择定后将显示服务端下发的实时属性派生");
+		}
+
+		TArray<FString> Parts;
+		if (Build.DerivedPreview.bValid)
+		{
+			for (const FCleanSoftTissueDerivedStatEntry& Entry : Build.DerivedPreview.Entries)
+			{
+				const FString Label = Entry.Label.IsEmpty() ? ResolveStatLabel(Entry.StatTag) : Entry.Label;
+				if (Entry.bHasOverride)
+				{
+					Parts.Add(FString::Printf(TEXT("%s 锁定%s"), *Label, *FormatStatAmount(Entry.StatTag, Entry.OverrideValue, false)));
+					continue;
+				}
+				TArray<FString> Deltas;
+				if (!FMath::IsNearlyZero(Entry.FlatBonus))
+				{
+					Deltas.Add(FormatStatAmount(Entry.StatTag, Entry.FlatBonus, true));
+				}
+				if (!FMath::IsNearlyZero(Entry.PercentBps))
+				{
+					Deltas.Add(FormatBpsPercent(Entry.PercentBps, true));
+				}
+				const FString DeltaText = FString::Join(Deltas, TEXT("/"));
+				Parts.Add(FString::Printf(TEXT("%s %s（终值%s）"),
+					*Label, *DeltaText, *FormatStatAmount(Entry.StatTag, Entry.FinalValue, false)));
+			}
+
+			const FCleanSoftTissueDerivedMeta& Meta = Build.DerivedPreview.Meta;
+			if (Meta.RoundShieldDefensePct > 0.0)
+			{
+				Parts.Add(FString::Printf(TEXT("回合盾 防御×%.0f%%"), Meta.RoundShieldDefensePct * 100.0));
+			}
+			if (!FMath::IsNearlyZero(Meta.DotDamageBps))
+			{
+				Parts.Add(FString::Printf(TEXT("持续伤 %s"), *FormatBpsPercent(Meta.DotDamageBps, true)));
+			}
+			if (Meta.BigHitEnergyGain > 0.0)
+			{
+				Parts.Add(FString::Printf(TEXT("重伤回能 +%.0f"), Meta.BigHitEnergyGain));
+			}
+			if (Meta.CounterDefenseDamageBps > 0.0)
+			{
+				Parts.Add(FString::Printf(TEXT("反击真伤 防御×%.0f%%"), Meta.CounterDefenseDamageBps / 100.0));
+			}
+			if (Meta.bForbidSummon)
+			{
+				Parts.Add(TEXT("禁战内召唤"));
+			}
+			if (Meta.MaxUnitsOverride > 0)
+			{
+				Parts.Add(FString::Printf(TEXT("单位上限 %d"), Meta.MaxUnitsOverride));
+			}
+		}
+
+		if (Parts.Num() == 0)
+		{
+			if (!Build.DaoBody.DerivedSummary.IsEmpty())
+			{
+				return FString::Printf(TEXT("实时派生：%s"), *Build.DaoBody.DerivedSummary);
+			}
+			return TEXT("实时派生：当前无生效派生条目");
+		}
+		return FString::Printf(TEXT("实时派生：%s"), *FString::Join(Parts, TEXT("  ·  ")));
+	}
+
+	FString FormatTempModifiersText(const TMap<FString, double>& TempModifiers)
+	{
+		if (TempModifiers.Num() == 0)
+		{
+			return TEXT("下场临场反制：无（购买临场反制符仅对下场战斗生效）");
+		}
+		TArray<FString> Keys;
+		TempModifiers.GetKeys(Keys);
+		Keys.Sort();
+
+		TArray<FString> Parts;
+		for (const FString& Key : Keys)
+		{
+			const double Value = TempModifiers.FindRef(Key);
+			if (FMath::IsNearlyZero(Value))
+			{
+				continue;
+			}
+			Parts.Add(FString::Printf(TEXT("%s %s"), *ResolveStatLabel(Key), *FormatStatAmount(Key, Value, true)));
+		}
+		if (Parts.Num() == 0)
+		{
+			return TEXT("下场临场反制：无（购买临场反制符仅对下场战斗生效）");
+		}
+		return FString::Printf(TEXT("下场反制生效：%s"), *FString::Join(Parts, TEXT("  ·  ")));
+	}
+
+	UTextBlock* CreateVerticalText(UWidgetTree* Tree, UVerticalBox* Box, int32 FontSize, const FLinearColor& Color, float BottomPadding)
+	{
+		UTextBlock* Txt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		FSlateFontInfo FontInfo = Txt->GetFont();
+		FontInfo.Size = FontSize;
+		Txt->SetFont(FontInfo);
+		Txt->SetColorAndOpacity(FSlateColor(Color));
+		Txt->SetAutoWrapText(true);
+		Txt->SetVisibility(ESlateVisibility::Collapsed);
+		if (UVerticalBoxSlot* BoxSlot = Box->AddChildToVerticalBox(Txt))
+		{
+			BoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, BottomPadding));
+		}
+		return Txt;
+	}
 }
 
 //*******************************************************************生命周期*******************************************************************//
@@ -193,6 +366,10 @@ void UCleanSoftTissueShopWidget::NativeConstruct()
 		if (OccSlots[3].BtnSell) OccSlots[3].BtnSell->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickSellOcc3);
 		if (OccSlots[4].BtnSell) OccSlots[4].BtnSell->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickSellOcc4);
 		if (OccSlots[5].BtnSell) OccSlots[5].BtnSell->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickSellOcc5);
+
+		if (ChoiceCards[0].BtnSelect) ChoiceCards[0].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickChoice0);
+		if (ChoiceCards[1].BtnSelect) ChoiceCards[1].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickChoice1);
+		if (ChoiceCards[2].BtnSelect) ChoiceCards[2].BtnSelect->OnClicked.AddDynamic(this, &UCleanSoftTissueShopWidget::OnClickChoice2);
 	}
 
 	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
@@ -348,79 +525,93 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 	const float LeftW = 1013.0f;
 	const float MainY = 152.0f;
 
-	//2a. 道体基础面板
-	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, MainY), FVector2D(LeftW, 184.0f), 1);
-	AddLabel(WidgetTree, DesignCanvas, TEXT("我方道体"), FontSizeCaption, InkDim,
-		FVector2D(LeftX + 32.0f, MainY + 22.0f), FVector2D(300.0f, 24.0f), 3);
+	//2a. 道体与实时派生预览面板
+	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, MainY), FVector2D(LeftW, 316.0f), 1);
+	AddLabel(WidgetTree, DesignCanvas, TEXT("我方道体 · 实时派生预览"), FontSizeCaption, InkDim,
+		FVector2D(LeftX + 32.0f, MainY + 14.0f), FVector2D(360.0f, 22.0f), 3);
+	TxtDaoBodyBadge = AddLabel(WidgetTree, DesignCanvas, TEXT("道体：待择定"), FontSizeBody, Green,
+		FVector2D(LeftX + 396.0f, MainY + 12.0f), FVector2D(LeftW - 428.0f, 26.0f), 3, ETextJustify::Right);
 	TxtHeroTitle = AddLabel(WidgetTree, DesignCanvas, TEXT("无名剑修  |  已服丹药 0 枚"), FontSizeTitle, Ink,
-		FVector2D(LeftX + 32.0f, MainY + 52.0f), FVector2D(LeftW - 64.0f, 36.0f), 3);
+		FVector2D(LeftX + 32.0f, MainY + 40.0f), FVector2D(LeftW - 64.0f, 30.0f), 3);
 	TxtHeroStats = AddLabel(WidgetTree, DesignCanvas, TEXT("攻 2400  |  防 860  |  血 12000  |  速 320"), FontSizeBody, Green,
-		FVector2D(LeftX + 32.0f, MainY + 98.0f), FVector2D(LeftW - 64.0f, 72.0f), 3, ETextJustify::Left, true);
+		FVector2D(LeftX + 32.0f, MainY + 74.0f), FVector2D(LeftW - 64.0f, 28.0f), 3, ETextJustify::Left, false);
+	TxtCoreSixStats = AddLabel(WidgetTree, DesignCanvas, TEXT("暴击 0%  |  连击 0%  |  闪避 0%  |  反击 0%  |  击晕 0%  |  吸血 0%"),
+		FontSizeCaption, InkMid, FVector2D(LeftX + 32.0f, MainY + 106.0f), FVector2D(LeftW - 64.0f, 44.0f), 3, ETextJustify::Left, true);
+
+	ImgDerivedBoxBg = AddBrushImage(WidgetTree, DesignCanvas, MakeRoundedBrush(GreenLight, SubRadius, GreenLine, HairlineWidth),
+		FVector2D(LeftX + 24.0f, MainY + 154.0f), FVector2D(LeftW - 48.0f, 96.0f), 2);
+	TxtDerivedPreview = AddLabel(WidgetTree, DesignCanvas, TEXT("实时派生：尚未择定道体"), FontSizeCaption, Ink,
+		FVector2D(LeftX + 38.0f, MainY + 162.0f), FVector2D(LeftW - 76.0f, 80.0f), 3, ETextJustify::Left, true);
+
+	ImgTempModifiersBg = AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(),
+		FVector2D(LeftX + 24.0f, MainY + 258.0f), FVector2D(LeftW - 48.0f, 44.0f), 2);
+	TxtTempModifiers = AddLabel(WidgetTree, DesignCanvas, TEXT("下场临场反制：无（购买临场反制符仅对下场战斗生效）"), FontSizeCaption, InkDim,
+		FVector2D(LeftX + 38.0f, MainY + 268.0f), FVector2D(LeftW - 76.0f, 26.0f), 3, ETextJustify::Left, false);
 
 	//2b. 灵宠槽与主动招式槽并排
-	const float TrioY = 352.0f;
+	const float TrioY = 484.0f;
 	const float HalfW = 498.0f;
-	const float TrioH = 261.0f;
+	const float TrioH = 232.0f;
 	const float TrickX = LeftX + HalfW + 17.0f;
 
 	//灵宠卡
 	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, TrioY), FVector2D(HalfW, TrioH), 1);
 	AddLabel(WidgetTree, DesignCanvas, TEXT("伴生灵宠（1槽）"), FontSizeCaption, InkDim,
-		FVector2D(LeftX + 24.0f, TrioY + 20.0f), FVector2D(300.0f, 24.0f), 3);
-	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(LeftX + 24.0f, TrioY + 56.0f), FVector2D(88.0f, 88.0f), 2);
+		FVector2D(LeftX + 24.0f, TrioY + 14.0f), FVector2D(300.0f, 22.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(LeftX + 24.0f, TrioY + 42.0f), FVector2D(80.0f, 80.0f), 2);
 	ImgPetIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	ImgPetIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	Place(DesignCanvas, ImgPetIcon, FVector2D(LeftX + 30.0f, TrioY + 62.0f), FVector2D(76.0f, 76.0f), 3);
+	Place(DesignCanvas, ImgPetIcon, FVector2D(LeftX + 30.0f, TrioY + 48.0f), FVector2D(68.0f, 68.0f), 3);
 	TxtPetName = AddLabel(WidgetTree, DesignCanvas, TEXT("空槽位"), FontSizeTitle, Ink,
-		FVector2D(LeftX + 128.0f, TrioY + 56.0f), FVector2D(HalfW - 152.0f, 36.0f), 3);
+		FVector2D(LeftX + 120.0f, TrioY + 42.0f), FVector2D(HalfW - 144.0f, 30.0f), 3);
 	TxtPetDesc = AddLabel(WidgetTree, DesignCanvas, TEXT("在右侧商店购买灵宠上阵"), FontSizeCaption, InkMid,
-		FVector2D(LeftX + 128.0f, TrioY + 98.0f), FVector2D(HalfW - 152.0f, 72.0f), 3, ETextJustify::Left, true);
+		FVector2D(LeftX + 120.0f, TrioY + 76.0f), FVector2D(HalfW - 144.0f, 84.0f), 3, ETextJustify::Left, true);
 	BtnSellPet = AddPillButton(WidgetTree, DesignCanvas, TEXT("卖出 (+1金)"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
-		FVector2D(LeftX + 24.0f, TrioY + 190.0f), FVector2D(HalfW - 48.0f, 48.0f), 4, TxtSellPet, LineStrong, HairlineWidth);
+		FVector2D(LeftX + 24.0f, TrioY + 170.0f), FVector2D(HalfW - 48.0f, 44.0f), 4, TxtSellPet, LineStrong, HairlineWidth);
 
 	//主动招式卡
 	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(TrickX, TrioY), FVector2D(HalfW, TrioH), 1);
 	AddLabel(WidgetTree, DesignCanvas, TEXT("主动绝招（1槽）"), FontSizeCaption, InkDim,
-		FVector2D(TrickX + 24.0f, TrioY + 20.0f), FVector2D(300.0f, 24.0f), 3);
-	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(TrickX + 24.0f, TrioY + 56.0f), FVector2D(88.0f, 88.0f), 2);
+		FVector2D(TrickX + 24.0f, TrioY + 14.0f), FVector2D(300.0f, 22.0f), 3);
+	AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(TrickX + 24.0f, TrioY + 42.0f), FVector2D(80.0f, 80.0f), 2);
 	ImgTrickIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	ImgTrickIcon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	Place(DesignCanvas, ImgTrickIcon, FVector2D(TrickX + 30.0f, TrioY + 62.0f), FVector2D(76.0f, 76.0f), 3);
+	Place(DesignCanvas, ImgTrickIcon, FVector2D(TrickX + 30.0f, TrioY + 48.0f), FVector2D(68.0f, 68.0f), 3);
 	TxtTrickName = AddLabel(WidgetTree, DesignCanvas, TEXT("空槽位"), FontSizeTitle, Ink,
-		FVector2D(TrickX + 128.0f, TrioY + 56.0f), FVector2D(HalfW - 152.0f, 36.0f), 3);
+		FVector2D(TrickX + 120.0f, TrioY + 42.0f), FVector2D(HalfW - 144.0f, 30.0f), 3);
 	TxtTrickDesc = AddLabel(WidgetTree, DesignCanvas, TEXT("在右侧商店购买主动招式"), FontSizeCaption, InkMid,
-		FVector2D(TrickX + 128.0f, TrioY + 98.0f), FVector2D(HalfW - 152.0f, 72.0f), 3, ETextJustify::Left, true);
+		FVector2D(TrickX + 120.0f, TrioY + 76.0f), FVector2D(HalfW - 144.0f, 84.0f), 3, ETextJustify::Left, true);
 	BtnSellTrick = AddPillButton(WidgetTree, DesignCanvas, TEXT("卖出 (+1金)"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
-		FVector2D(TrickX + 24.0f, TrioY + 190.0f), FVector2D(HalfW - 48.0f, 48.0f), 4, TxtSellTrick, LineStrong, HairlineWidth);
+		FVector2D(TrickX + 24.0f, TrioY + 170.0f), FVector2D(HalfW - 48.0f, 44.0f), 4, TxtSellTrick, LineStrong, HairlineWidth);
 
 	//2c. 秘术6槽位区
-	const float OccPanelY = 629.0f;
-	const float OccPanelH = 758.0f;
+	const float OccPanelY = 732.0f;
+	const float OccPanelH = 655.0f;
 	AddBrushImage(WidgetTree, DesignCanvas, MakeCardBrush(), FVector2D(LeftX, OccPanelY), FVector2D(LeftW, OccPanelH), 1);
 	TxtOccHeader = AddLabel(WidgetTree, DesignCanvas, TEXT("已携被动秘术（0 / 6）  ·  满6槽需卖出腾位"), FontSizeTitle, Ink,
-		FVector2D(LeftX + 20.0f, OccPanelY + 24.0f), FVector2D(LeftW - 40.0f, 36.0f), 3);
+		FVector2D(LeftX + 20.0f, OccPanelY + 18.0f), FVector2D(LeftW - 40.0f, 34.0f), 3);
 
 	const float OccCellW = 478.0f;
-	const float OccCellH = 208.0f;
+	const float OccCellH = 180.0f;
 	for (int32 Index = 0; Index < 6; ++Index)
 	{
 		const int32 Row = Index / 2;
 		const int32 Column = Index % 2;
 		const float CellX = LeftX + 20.0f + Column * (OccCellW + 17.0f);
-		const float CellY = OccPanelY + 77.0f + Row * (OccCellH + 18.0f);
+		const float CellY = OccPanelY + 64.0f + Row * (OccCellH + 14.0f);
 
 		FOccSlotWidgets& Cell = OccSlots[Index];
 		Cell.Bg = AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(CellX, CellY), FVector2D(OccCellW, OccCellH), 2);
-		AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(CellX + 16.0f, CellY + 16.0f), FVector2D(68.0f, 68.0f), 2);
+		AddBrushImage(WidgetTree, DesignCanvas, MakeSubCardBrush(), FVector2D(CellX + 14.0f, CellY + 14.0f), FVector2D(60.0f, 60.0f), 2);
 		Cell.Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 		Cell.Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		Place(DesignCanvas, Cell.Icon, FVector2D(CellX + 22.0f, CellY + 22.0f), FVector2D(56.0f, 56.0f), 3);
+		Place(DesignCanvas, Cell.Icon, FVector2D(CellX + 19.0f, CellY + 19.0f), FVector2D(50.0f, 50.0f), 3);
 		Cell.Name = AddLabel(WidgetTree, DesignCanvas, TEXT("空秘术槽"), FontSizeBody, InkDim,
-			FVector2D(CellX + 100.0f, CellY + 20.0f), FVector2D(OccCellW - 116.0f, 30.0f), 3);
+			FVector2D(CellX + 88.0f, CellY + 14.0f), FVector2D(OccCellW - 104.0f, 28.0f), 3);
 		Cell.Desc = AddLabel(WidgetTree, DesignCanvas, TEXT(""), FontSizeCaption, InkMid,
-			FVector2D(CellX + 100.0f, CellY + 54.0f), FVector2D(OccCellW - 116.0f, 88.0f), 3, ETextJustify::Left, true);
+			FVector2D(CellX + 88.0f, CellY + 46.0f), FVector2D(OccCellW - 104.0f, 76.0f), 3, ETextJustify::Left, true);
 		Cell.BtnSell = AddPillButton(WidgetTree, DesignCanvas, TEXT("卖出 (+1金)"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
-			FVector2D(CellX + 16.0f, CellY + 152.0f), FVector2D(OccCellW - 32.0f, 40.0f), 4, Cell.TxtSell, LineStrong, HairlineWidth);
+			FVector2D(CellX + 14.0f, CellY + 130.0f), FVector2D(OccCellW - 28.0f, 38.0f), 4, Cell.TxtSell, LineStrong, HairlineWidth);
 	}
 
 	//3. 右栏：本回合对手预览 + 五格玄宝商店 + 底部操作栏
@@ -484,6 +675,13 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 		SlotCard.Desc = AddLabel(WidgetTree, SlotCanvas, TEXT(""), FontSizeCaption, InkMid,
 			FVector2D(20.0f, 272.0f), FVector2D(SlotW - 40.0f, 250.0f), 2, ETextJustify::Left, true);
 
+		SlotCard.PillModBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		SlotCard.PillModBox->SetVisibility(ESlateVisibility::Collapsed);
+		Place(SlotCanvas, SlotCard.PillModBox, FVector2D(20.0f, 266.0f), FVector2D(SlotW - 40.0f, 260.0f), 2);
+		SlotCard.PillPositiveMods = CreateVerticalText(WidgetTree, SlotCard.PillModBox, FontSizeCaption, Green, 8.0f);
+		SlotCard.PillNegativeMods = CreateVerticalText(WidgetTree, SlotCard.PillModBox, FontSizeCaption, Vermilion, 8.0f);
+		SlotCard.PillMetaNote = CreateVerticalText(WidgetTree, SlotCard.PillModBox, FontSizeCaption, GoldText, 0.0f);
+
 		SlotCard.BtnBuy = AddPillButton(WidgetTree, SlotCanvas, TEXT("购买 (3金)"), FontSizeBody, Green, GreenHover, GreenPress, Card,
 			FVector2D(20.0f, 536.0f), FVector2D(SlotW - 40.0f, 56.0f), 4, SlotCard.TxtBuy);
 		SlotCard.BtnFreeze = AddPillButton(WidgetTree, SlotCanvas, TEXT("冻结"), FontSizeBody, Card, GreenLight, GreenLight, InkMid,
@@ -504,6 +702,67 @@ void UCleanSoftTissueShopWidget::BuildWidgetTree()
 		FVector2D(RightX + 32.0f, CommandY + 120.0f), FVector2D(480.0f, 96.0f), 4, TxtRollBtn);
 	BtnEndTurn = AddPillButton(WidgetTree, DesignCanvas, TEXT("锁定阵容 · 开战"), FontSizeHero, Vermilion, VermilionHover, Vermilion, Card,
 		FVector2D(RightX + RightW - 565.0f, CommandY + 120.0f), FVector2D(533.0f, 96.0f), 4, UnusedLabel);
+
+	//3d-0. 开局道体三选一浮层（PendingChoice非空时展示，居中遮罩）
+	UCanvasPanel* ChoiceOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+	Place(DesignCanvas, ChoiceOverlay, FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 40);
+	PanelChoiceOverlay = ChoiceOverlay;
+	UImage* ChoiceScrim = AddBrushImage(WidgetTree, ChoiceOverlay, MakeRoundedBrush(Scrim),
+		FVector2D(0.0f, 0.0f), FVector2D(DesignWidth, DesignHeight), 0);
+	ChoiceScrim->SetVisibility(ESlateVisibility::Visible);
+
+	const float ChoiceModalW = 1920.0f;
+	const float ChoiceModalH = 880.0f;
+	const float ChoiceModalX = (DesignWidth - ChoiceModalW) * 0.5f;
+	const float ChoiceModalY = (DesignHeight - ChoiceModalH) * 0.5f;
+	AddBrushImage(WidgetTree, ChoiceOverlay, MakeCardBrush(), FVector2D(ChoiceModalX, ChoiceModalY), FVector2D(ChoiceModalW, ChoiceModalH), 2);
+	AddBrushImage(WidgetTree, ChoiceOverlay, MakePillBrush(Green, 48.0f),
+		FVector2D(ChoiceModalX + (ChoiceModalW - 210.0f) * 0.5f, ChoiceModalY + 34.0f), FVector2D(210.0f, 48.0f), 3);
+	AddLabel(WidgetTree, ChoiceOverlay, TEXT("开局抉择"), FontSizeTitle, Card,
+		FVector2D(ChoiceModalX + (ChoiceModalW - 210.0f) * 0.5f, ChoiceModalY + 44.0f), FVector2D(210.0f, 30.0f), 4, ETextJustify::Center);
+	TxtChoiceTitle = AddLabel(WidgetTree, ChoiceOverlay, TEXT("择定开局道体（3选1）"), FontSizeHero, Ink,
+		FVector2D(ChoiceModalX + 60.0f, ChoiceModalY + 96.0f), FVector2D(ChoiceModalW - 120.0f, 44.0f), 3, ETextJustify::Center);
+	TxtChoiceSubtitle = AddLabel(WidgetTree, ChoiceOverlay, TEXT("择定道体将决定本局核心属性派生与代价约束，点击对应卡片立即生效"),
+		FontSizeBody, InkMid, FVector2D(ChoiceModalX + 60.0f, ChoiceModalY + 146.0f), FVector2D(ChoiceModalW - 120.0f, 32.0f), 3, ETextJustify::Center);
+
+	const float ChoiceCardW = 580.0f;
+	const float ChoiceCardH = 620.0f;
+	const float ChoiceCardGap = 36.0f;
+	const float ChoiceStartX = ChoiceModalX + (ChoiceModalW - (ChoiceCardW * 3.0f + ChoiceCardGap * 2.0f)) * 0.5f;
+	const float ChoiceCardY = ChoiceModalY + 206.0f;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const float CardX = ChoiceStartX + Index * (ChoiceCardW + ChoiceCardGap);
+		UCanvasPanel* CardCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+		Place(ChoiceOverlay, CardCanvas, FVector2D(CardX, ChoiceCardY), FVector2D(ChoiceCardW, ChoiceCardH), 3);
+
+		FDaoBodyChoiceCardWidgets& CardWidget = ChoiceCards[Index];
+		CardWidget.Root = CardCanvas;
+		AddBrushImage(WidgetTree, CardCanvas, MakeSubCardBrush(), FVector2D(0.0f, 0.0f), FVector2D(ChoiceCardW, ChoiceCardH), 0);
+		AddBrushImage(WidgetTree, CardCanvas, MakePillBrush(Green, 6.0f),
+			FVector2D(SubRadius, 0.0f), FVector2D(ChoiceCardW - SubRadius * 2.0f, 6.0f), 1);
+
+		CardWidget.Name = AddLabel(WidgetTree, CardCanvas, TEXT("道体名称"), FontSizeHero, Ink,
+			FVector2D(24.0f, 28.0f), FVector2D(ChoiceCardW - 48.0f, 44.0f), 2, ETextJustify::Center);
+
+		AddBrushImage(WidgetTree, CardCanvas, MakeRoundedBrush(GreenLight, SubRadius, GreenLine, HairlineWidth),
+			FVector2D(24.0f, 90.0f), FVector2D(ChoiceCardW - 48.0f, 232.0f), 1);
+		AddLabel(WidgetTree, CardCanvas, TEXT("正向派生收益"), FontSizeCaption, Green,
+			FVector2D(42.0f, 106.0f), FVector2D(ChoiceCardW - 84.0f, 24.0f), 2);
+		CardWidget.DerivedSummary = AddLabel(WidgetTree, CardCanvas, TEXT(""), FontSizeBody, Ink,
+			FVector2D(42.0f, 136.0f), FVector2D(ChoiceCardW - 84.0f, 174.0f), 2, ETextJustify::Left, true);
+
+		AddBrushImage(WidgetTree, CardCanvas, MakeRoundedBrush(VermilionLight, SubRadius, Vermilion, HairlineWidth),
+			FVector2D(24.0f, 340.0f), FVector2D(ChoiceCardW - 48.0f, 166.0f), 1);
+		AddLabel(WidgetTree, CardCanvas, TEXT("负向代价约束"), FontSizeCaption, Vermilion,
+			FVector2D(42.0f, 356.0f), FVector2D(ChoiceCardW - 84.0f, 24.0f), 2);
+		CardWidget.PenaltySummary = AddLabel(WidgetTree, CardCanvas, TEXT(""), FontSizeBody, Vermilion,
+			FVector2D(42.0f, 386.0f), FVector2D(ChoiceCardW - 84.0f, 108.0f), 2, ETextJustify::Left, true);
+
+		CardWidget.BtnSelect = AddPillButton(WidgetTree, CardCanvas, TEXT("择定此道体"), FontSizeTitle, Green, GreenHover, GreenPress, Card,
+			FVector2D(40.0f, 528.0f), FVector2D(ChoiceCardW - 80.0f, 68.0f), 4, CardWidget.TxtSelect);
+	}
+	ChoiceOverlay->SetVisibility(ESlateVisibility::Collapsed);
 
 	//3d. 双人模式等待对手同步遮罩（仅WaitingOpponent显示）
 	UCanvasPanel* WaitOverlay = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
@@ -604,27 +863,110 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 	}
 	if (TxtGold)
 	{
-		TxtGold->SetText(FText::FromString(FString::Printf(TEXT("灵石 %d  |  免费刷新 %d"), Build.Gold, Build.FreeRolls)));
+		FString GoldTextStr = FString::Printf(TEXT("灵石 %d  |  免费刷新 %d"), Build.Gold, Build.FreeRolls);
+		if (Build.ExtraGoldPerTurn > 0)
+		{
+			GoldTextStr += FString::Printf(TEXT("  (+%d/回)"), Build.ExtraGoldPerTurn);
+		}
+		if (Build.PendingNextTurnGold > 0)
+		{
+			GoldTextStr += FString::Printf(TEXT("  (下回+%d)"), Build.PendingNextTurnGold);
+		}
+		TxtGold->SetText(FText::FromString(GoldTextStr));
 	}
 	if (TxtCountdown && !bIsDuoMatch)
 	{
 		TxtCountdown->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
-	//主角面板
+	//主角道体与实时派生面板（仅展示服务端下发数值）
+	if (TxtDaoBodyBadge)
+	{
+		if (Build.DaoBody.bValid && !Build.DaoBody.DisplayName.IsEmpty())
+		{
+			TxtDaoBodyBadge->SetText(FText::FromString(FString::Printf(TEXT("已选道体：%s"), *Build.DaoBody.DisplayName)));
+			TxtDaoBodyBadge->SetColorAndOpacity(FSlateColor(Green));
+		}
+		else if (!Build.DaoBodyTag.IsEmpty())
+		{
+			TxtDaoBodyBadge->SetText(FText::FromString(FString::Printf(TEXT("已选道体：%s"), *Build.DaoBodyTag)));
+			TxtDaoBodyBadge->SetColorAndOpacity(FSlateColor(Green));
+		}
+		else
+		{
+			TxtDaoBodyBadge->SetText(FText::FromString(TEXT("道体：待择定")));
+			TxtDaoBodyBadge->SetColorAndOpacity(FSlateColor(GoldText));
+		}
+	}
 	if (TxtHeroTitle)
 	{
-		TxtHeroTitle->SetText(FText::FromString(FString::Printf(TEXT("%s  |  已服丹药 %d 枚"),
-			Build.HeroName.IsEmpty() ? TEXT("无名剑修") : *Build.HeroName, Build.PillsConsumed)));
+		FString TitleStr = FString::Printf(TEXT("%s  |  已服丹药 %d 枚"),
+			Build.HeroName.IsEmpty() ? TEXT("无名剑修") : *Build.HeroName, Build.PillsConsumed);
+		if (Build.ExtraGoldPerTurn > 0)
+		{
+			TitleStr += FString::Printf(TEXT("  |  经济丹 +%d金/回"), Build.ExtraGoldPerTurn);
+		}
+		TxtHeroTitle->SetText(FText::FromString(TitleStr));
 	}
 	if (TxtHeroStats)
 	{
 		TxtHeroStats->SetText(FText::FromString(FString::Printf(
-			TEXT("攻击 %.0f (+%.0f)   |   防御 %.0f (+%.0f)\n气血 %.0f (+%.0f)   |   速度 %.0f (+%.0f)"),
+			TEXT("攻击 %.0f (%+.0f)   |   防御 %.0f (%+.0f)   |   气血 %.0f (%+.0f)   |   速度 %.0f (%+.0f)"),
 			Build.HeroAttack, Build.BonusAttack,
 			Build.HeroDefense, Build.BonusDefense,
 			Build.HeroMaxHP, Build.BonusMaxHP,
 			Build.HeroSpeed, Build.BonusSpeed)));
+	}
+	if (TxtCoreSixStats)
+	{
+		const FCleanSoftTissueStatPanel& Panel = Build.Stats;
+		FString Line1 = FString::Printf(
+			TEXT("暴击 %s  |  连击 %s  |  闪避 %s  |  反击 %s  |  击晕 %s  |  吸血 %s"),
+			*FormatBpsPercent(Panel.Crit, false),
+			*FormatBpsPercent(Panel.Combo, false),
+			*FormatBpsPercent(Panel.Dodge, false),
+			*FormatBpsPercent(Panel.Counter, false),
+			*FormatBpsPercent(Panel.Stun, false),
+			*FormatBpsPercent(Panel.LifeSteal, false));
+
+		TArray<FString> ExtraParts;
+		if (!FMath::IsNearlyZero(Panel.CritDamageBonus)) ExtraParts.Add(FString::Printf(TEXT("爆伤%s"), *FormatBpsPercent(Panel.CritDamageBonus, true)));
+		if (!FMath::IsNearlyZero(Panel.FinalBonus)) ExtraParts.Add(FString::Printf(TEXT("终增%s"), *FormatBpsPercent(Panel.FinalBonus, true)));
+		if (!FMath::IsNearlyZero(Panel.FinalReduction)) ExtraParts.Add(FString::Printf(TEXT("终减%s"), *FormatBpsPercent(Panel.FinalReduction, true)));
+		if (!FMath::IsNearlyZero(Panel.PetDamageBonus)) ExtraParts.Add(FString::Printf(TEXT("宠增%s"), *FormatBpsPercent(Panel.PetDamageBonus, true)));
+		if (!FMath::IsNearlyZero(Panel.HealBonus)) ExtraParts.Add(FString::Printf(TEXT("治疗%s"), *FormatBpsPercent(Panel.HealBonus, true)));
+		if (!FMath::IsNearlyZero(Panel.AntiCrit)) ExtraParts.Add(FString::Printf(TEXT("抗暴%s"), *FormatBpsPercent(Panel.AntiCrit, false)));
+		if (!FMath::IsNearlyZero(Panel.AntiDodge)) ExtraParts.Add(FString::Printf(TEXT("抗闪%s"), *FormatBpsPercent(Panel.AntiDodge, false)));
+		if (!FMath::IsNearlyZero(Panel.AntiStun)) ExtraParts.Add(FString::Printf(TEXT("抗晕%s"), *FormatBpsPercent(Panel.AntiStun, false)));
+		if (!FMath::IsNearlyZero(Panel.CritDamageReduction)) ExtraParts.Add(FString::Printf(TEXT("爆抗%s"), *FormatBpsPercent(Panel.CritDamageReduction, false)));
+
+		if (ExtraParts.Num() > 0)
+		{
+			Line1 += TEXT("\n") + FString::Join(ExtraParts, TEXT("  ·  "));
+		}
+		TxtCoreSixStats->SetText(FText::FromString(Line1));
+	}
+	if (TxtDerivedPreview)
+	{
+		TxtDerivedPreview->SetText(FText::FromString(FormatDerivedPreviewText(Build)));
+	}
+	if (ImgDerivedBoxBg)
+	{
+		ImgDerivedBoxBg->SetBrush(Build.DaoBody.bValid
+			? MakeRoundedBrush(GreenLight, SubRadius, GreenLine, HairlineWidth)
+			: MakeSubCardBrush());
+	}
+	const bool bHasTempModifiers = Build.TempModifiers.Num() > 0;
+	if (ImgTempModifiersBg)
+	{
+		ImgTempModifiersBg->SetBrush(bHasTempModifiers
+			? MakeRoundedBrush(VermilionLight, SubRadius, Vermilion, HairlineWidth)
+			: MakeSubCardBrush());
+	}
+	if (TxtTempModifiers)
+	{
+		TxtTempModifiers->SetText(FText::FromString(FormatTempModifiersText(Build.TempModifiers)));
+		TxtTempModifiers->SetColorAndOpacity(FSlateColor(bHasTempModifiers ? Vermilion : InkDim));
 	}
 
 	//灵宠槽
@@ -775,6 +1117,10 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 		if (SlotCard.Root) SlotCard.Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
 		const FCleanSoftTissueShopSlot& ShopItem = Build.ShopSlots[Index];
+		const bool bIsPill = (ShopItem.ItemKind == TEXT("pill"));
+		const bool bIsCounterPill = bIsPill && ShopItem.bIsNextBattleOnly;
+		const bool bIsEconomyPill = bIsPill && (ShopItem.GoldPerTurn > 0 || ShopItem.MaxStacks > 0);
+		const bool bPillAtMaxStacks = bIsPill && ShopItem.MaxStacks > 0 && ShopItem.CurrentStacks >= ShopItem.MaxStacks;
 		const bool bCanAfford = Build.Gold >= ShopItem.Price;
 		const bool bAtMaxStar = ShopItem.CurrentStar >= 3;
 
@@ -791,21 +1137,191 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 		{
 			SlotBrush = MakeGoldCardBrush();
 		}
+		else if (bIsCounterPill)
+		{
+			SlotBrush = MakeRoundedBrush(Card, CardRadius, Vermilion, EmphasisWidth);
+		}
+		else if (bIsEconomyPill)
+		{
+			SlotBrush = MakeRoundedBrush(Card, CardRadius, Gold, EmphasisWidth);
+		}
 		if (SlotCard.Bg) SlotCard.Bg->SetBrush(SlotBrush);
-		if (SlotCard.KindBar) SlotCard.KindBar->SetBrush(MakePillBrush(ResolveKindBarColor(ShopItem.ItemKind), KindBarHeight));
+
+		FLinearColor KindColor = ResolveKindBarColor(ShopItem.ItemKind);
+		if (bIsCounterPill)
+		{
+			KindColor = Vermilion;
+		}
+		else if (bIsEconomyPill)
+		{
+			KindColor = Gold;
+		}
+		else if (bIsPill && ShopItem.TagCategory == TEXT("Dual"))
+		{
+			KindColor = Green;
+		}
+		if (SlotCard.KindBar) SlotCard.KindBar->SetBrush(MakePillBrush(KindColor, KindBarHeight));
 
 		if (SlotCard.KindTier)
 		{
-			SlotCard.KindTier->SetText(FText::FromString(FString::Printf(TEXT("%s · %d阶"), *ResolveKindLabel(ShopItem.ItemKind), ShopItem.ShopTier)));
+			FString KindTitle = ResolveKindLabel(ShopItem.ItemKind);
+			if (bIsCounterPill)
+			{
+				KindTitle = TEXT("临场反制");
+			}
+			else if (bIsEconomyPill)
+			{
+				KindTitle = TEXT("经济丹");
+			}
+			else if (bIsPill && ShopItem.TagCategory == TEXT("Dual"))
+			{
+				KindTitle = TEXT("双面丹");
+			}
+			SlotCard.KindTier->SetText(FText::FromString(FString::Printf(TEXT("%s · %d阶"), *KindTitle, ShopItem.ShopTier)));
 		}
 		ApplyItemIcon(SlotCard.Icon, ShopItem.IconPath, FallbackIconForKind(ShopItem.ItemKind));
 		if (SlotCard.Name) SlotCard.Name->SetText(FText::FromString(ShopItem.DisplayName));
-		if (SlotCard.Desc) SlotCard.Desc->SetText(FText::FromString(ShopItem.Description));
+
+		//丹药卡采用松绿正向/朱砂负向词条着色，其余品类沿用描述文本
+		if (bIsPill && !ShopItem.bSold && SlotCard.PillModBox)
+		{
+			TArray<FString> PositiveLines;
+			TArray<FString> NegativeLines;
+			if (ShopItem.Modifiers.Num() > 0)
+			{
+				for (const FCleanSoftTissueStatModifier& Mod : ShopItem.Modifiers)
+				{
+					if (FMath::IsNearlyZero(Mod.Value))
+					{
+						continue;
+					}
+					const FString ModifierLine = FString::Printf(TEXT("%s %s"),
+						*ResolveStatLabel(Mod.StatTag), *FormatStatAmount(Mod.StatTag, Mod.Value, true));
+					if (Mod.Value > 0.0)
+					{
+						PositiveLines.Add(ModifierLine);
+					}
+					else
+					{
+						NegativeLines.Add(ModifierLine);
+					}
+				}
+			}
+			else if (!ShopItem.StatTag.IsEmpty() && !FMath::IsNearlyZero(ShopItem.AddFlatValue))
+			{
+				const FString ModifierLine = FString::Printf(TEXT("%s %s"),
+					*ResolveStatLabel(ShopItem.StatTag), *FormatStatAmount(ShopItem.StatTag, ShopItem.AddFlatValue, true));
+				if (ShopItem.AddFlatValue > 0.0)
+				{
+					PositiveLines.Add(ModifierLine);
+				}
+				else
+				{
+					NegativeLines.Add(ModifierLine);
+				}
+			}
+			if (ShopItem.GoldPerTurn > 0)
+			{
+				PositiveLines.Add(FString::Printf(TEXT("每回合 +%d 灵石"), ShopItem.GoldPerTurn));
+			}
+
+			if (SlotCard.Desc) SlotCard.Desc->SetVisibility(ESlateVisibility::Collapsed);
+			SlotCard.PillModBox->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+
+			if (SlotCard.PillPositiveMods)
+			{
+				if (PositiveLines.Num() > 0)
+				{
+					SlotCard.PillPositiveMods->SetText(FText::FromString(TEXT("增益：\n") + FString::Join(PositiveLines, TEXT("\n"))));
+					SlotCard.PillPositiveMods->SetColorAndOpacity(FSlateColor(Green));
+					SlotCard.PillPositiveMods->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+				}
+				else
+				{
+					SlotCard.PillPositiveMods->SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
+			if (SlotCard.PillNegativeMods)
+			{
+				if (NegativeLines.Num() > 0)
+				{
+					SlotCard.PillNegativeMods->SetText(FText::FromString(TEXT("代价：\n") + FString::Join(NegativeLines, TEXT("\n"))));
+					SlotCard.PillNegativeMods->SetColorAndOpacity(FSlateColor(Vermilion));
+					SlotCard.PillNegativeMods->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+				}
+				else
+				{
+					SlotCard.PillNegativeMods->SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
+			if (SlotCard.PillMetaNote)
+			{
+				FString MetaText;
+				FLinearColor MetaColor = GoldText;
+				if (bIsCounterPill)
+				{
+					MetaText = TEXT("仅下场战斗生效，战后清空");
+					MetaColor = Vermilion;
+				}
+				else if (ShopItem.MaxStacks > 0)
+				{
+					MetaText = bPillAtMaxStacks
+						? FString::Printf(TEXT("经济丹已满层（%d/%d）"), ShopItem.CurrentStacks, ShopItem.MaxStacks)
+						: FString::Printf(TEXT("经济丹叠层：%d / %d"), ShopItem.CurrentStacks, ShopItem.MaxStacks);
+					MetaColor = bPillAtMaxStacks ? Vermilion : GoldText;
+				}
+				if (!MetaText.IsEmpty())
+				{
+					SlotCard.PillMetaNote->SetText(FText::FromString(MetaText));
+					SlotCard.PillMetaNote->SetColorAndOpacity(FSlateColor(MetaColor));
+					SlotCard.PillMetaNote->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+				}
+				else
+				{
+					SlotCard.PillMetaNote->SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
+		}
+		else
+		{
+			if (SlotCard.PillModBox) SlotCard.PillModBox->SetVisibility(ESlateVisibility::Collapsed);
+			if (SlotCard.Desc)
+			{
+				SlotCard.Desc->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+				SlotCard.Desc->SetText(FText::FromString(ShopItem.Description));
+			}
+		}
 
 		if (SlotCard.UpgradeBadgeBg)
 		{
-			SlotCard.UpgradeBadgeBg->SetVisibility((!ShopItem.bSold && ShopItem.bCanUpgrade)
-				? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+			if (ShopItem.bSold)
+			{
+				SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::Collapsed);
+			}
+			else if (ShopItem.bCanUpgrade)
+			{
+				SlotCard.UpgradeBadgeBg->SetBrush(MakePillBrush(GoldLight, 32.0f, Gold, HairlineWidth));
+				SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			}
+			else if (bIsCounterPill)
+			{
+				SlotCard.UpgradeBadgeBg->SetBrush(MakePillBrush(VermilionLight, 32.0f, Vermilion, HairlineWidth));
+				SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			}
+			else if (bIsEconomyPill)
+			{
+				SlotCard.UpgradeBadgeBg->SetBrush(MakePillBrush(GoldLight, 32.0f, Gold, HairlineWidth));
+				SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			}
+			else if (bIsPill)
+			{
+				SlotCard.UpgradeBadgeBg->SetBrush(MakePillBrush(GreenLight, 32.0f, GreenLine, HairlineWidth));
+				SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			}
+			else
+			{
+				SlotCard.UpgradeBadgeBg->SetVisibility(ESlateVisibility::Collapsed);
+			}
 		}
 		if (SlotCard.UpgradeBadge)
 		{
@@ -823,7 +1339,29 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 				SlotCard.UpgradeBadge->SetText(FText::FromString(TEXT("已满三星 ★★★")));
 				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(GoldText));
 			}
-			else if (ShopItem.ItemKind == TEXT("pill"))
+			else if (bIsCounterPill)
+			{
+				SlotCard.UpgradeBadge->SetText(FText::FromString(TEXT("临场反制 · 仅下场")));
+				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(Vermilion));
+			}
+			else if (bIsEconomyPill)
+			{
+				if (ShopItem.MaxStacks > 0)
+				{
+					SlotCard.UpgradeBadge->SetText(FText::FromString(FString::Printf(TEXT("经济丹 (%d/%d)"), ShopItem.CurrentStacks, ShopItem.MaxStacks)));
+				}
+				else
+				{
+					SlotCard.UpgradeBadge->SetText(FText::FromString(FString::Printf(TEXT("经济丹 (+%d金/回)"), ShopItem.GoldPerTurn)));
+				}
+				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(bPillAtMaxStacks ? Vermilion : GoldText));
+			}
+			else if (bIsPill && ShopItem.TagCategory == TEXT("Dual"))
+			{
+				SlotCard.UpgradeBadge->SetText(FText::FromString(TEXT("双面丹 · 永驻盈亏")));
+				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(Green));
+			}
+			else if (bIsPill)
 			{
 				SlotCard.UpgradeBadge->SetText(FText::FromString(TEXT("即服永久加成")));
 				SlotCard.UpgradeBadge->SetColorAndOpacity(FSlateColor(Green));
@@ -838,11 +1376,15 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 		if (SlotCard.BtnBuy)
 		{
 			SlotCard.BtnBuy->SetVisibility(ShopItem.bSold ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-			SlotCard.BtnBuy->SetIsEnabled(!ShopItem.bSold && bCanAfford && !bAtMaxStar);
+			SlotCard.BtnBuy->SetIsEnabled(!ShopItem.bSold && bCanAfford && !bAtMaxStar && !bPillAtMaxStacks);
 		}
 		if (SlotCard.TxtBuy)
 		{
-			if (ShopItem.bCanUpgrade)
+			if (bPillAtMaxStacks)
+			{
+				SlotCard.TxtBuy->SetText(FText::FromString(TEXT("已达上限")));
+			}
+			else if (ShopItem.bCanUpgrade)
 			{
 				SlotCard.TxtBuy->SetText(FText::FromString(FString::Printf(TEXT("升星 (%d金)"), ShopItem.Price)));
 			}
@@ -861,9 +1403,58 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 		}
 	}
 
+	//开局道体三选一浮层（断线重连后收到非空PendingChoice自动恢复展示，择定后自动隐藏）
+	const bool bShowChoice = (Match.Phase == ECleanSoftTissueMatchPhase::Build)
+		&& Build.PendingChoice.bValid
+		&& Build.PendingChoice.Options.Num() > 0;
+	CachedChoiceId = bShowChoice ? Build.PendingChoice.ChoiceId : FString();
+	CachedChoiceOptionTags.Reset();
+	if (PanelChoiceOverlay)
+	{
+		PanelChoiceOverlay->SetVisibility(bShowChoice ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (bShowChoice)
+	{
+		if (TxtChoiceTitle)
+		{
+			const FString TitleStr = Build.PendingChoice.Title.IsEmpty() ? TEXT("择定开局道体（3选1）") : Build.PendingChoice.Title;
+			TxtChoiceTitle->SetText(FText::FromString(TitleStr));
+		}
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			FDaoBodyChoiceCardWidgets& CardWidget = ChoiceCards[Index];
+			if (Index < Build.PendingChoice.Options.Num())
+			{
+				const FCleanSoftTissueChoiceOption& Option = Build.PendingChoice.Options[Index];
+				CachedChoiceOptionTags.Add(Option.Tag);
+				if (CardWidget.Root) CardWidget.Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+				if (CardWidget.Name)
+				{
+					CardWidget.Name->SetText(FText::FromString(Option.DisplayName.IsEmpty() ? Option.Tag : Option.DisplayName));
+				}
+				if (CardWidget.DerivedSummary)
+				{
+					const FString DerivedStr = Option.DerivedSummary.IsEmpty() ? Option.Description : Option.DerivedSummary;
+					CardWidget.DerivedSummary->SetText(FText::FromString(DerivedStr));
+				}
+				if (CardWidget.PenaltySummary)
+				{
+					const FString PenaltyStr = Option.PenaltySummary.IsEmpty() ? TEXT("无额外代价") : Option.PenaltySummary;
+					CardWidget.PenaltySummary->SetText(FText::FromString(PenaltyStr));
+				}
+				if (CardWidget.BtnSelect) CardWidget.BtnSelect->SetIsEnabled(true);
+			}
+			else
+			{
+				CachedChoiceOptionTags.Add(FString());
+				if (CardWidget.Root) CardWidget.Root->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+	}
+
 	//刷新按钮文案与禁用态
 	const bool bCanRoll = (Build.FreeRolls > 0) || (Build.Gold >= Build.RollCost);
-	if (BtnRoll) BtnRoll->SetIsEnabled(bCanRoll && Match.Phase == ECleanSoftTissueMatchPhase::Build);
+	if (BtnRoll) BtnRoll->SetIsEnabled(!bShowChoice && bCanRoll && Match.Phase == ECleanSoftTissueMatchPhase::Build);
 	if (TxtRollBtn)
 	{
 		if (Build.FreeRolls > 0)
@@ -875,7 +1466,7 @@ void UCleanSoftTissueShopWidget::RefreshView(const FCleanSoftTissueMatchModel& M
 			TxtRollBtn->SetText(FText::FromString(FString::Printf(TEXT("刷新商店 (%d金)"), Build.RollCost)));
 		}
 	}
-	if (BtnEndTurn) BtnEndTurn->SetIsEnabled(Match.Phase == ECleanSoftTissueMatchPhase::Build);
+	if (BtnEndTurn) BtnEndTurn->SetIsEnabled(!bShowChoice && Match.Phase == ECleanSoftTissueMatchPhase::Build);
 
 	//双人模式等待同步遮罩
 	const bool bShowWaiting = (Match.Phase == ECleanSoftTissueMatchPhase::WaitingOpponent);
@@ -1096,6 +1687,10 @@ void UCleanSoftTissueShopWidget::OnClickSellOcc3() { HandleSellOccultism(3); }
 void UCleanSoftTissueShopWidget::OnClickSellOcc4() { HandleSellOccultism(4); }
 void UCleanSoftTissueShopWidget::OnClickSellOcc5() { HandleSellOccultism(5); }
 
+void UCleanSoftTissueShopWidget::OnClickChoice0() { HandleChooseOption(0); }
+void UCleanSoftTissueShopWidget::OnClickChoice1() { HandleChooseOption(1); }
+void UCleanSoftTissueShopWidget::OnClickChoice2() { HandleChooseOption(2); }
+
 //统一购买商店槽位
 void UCleanSoftTissueShopWidget::HandleBuySlot(int32 SlotIndex)
 {
@@ -1128,6 +1723,31 @@ void UCleanSoftTissueShopWidget::HandleSellOccultism(int32 OccIndex)
 		MatchSub->SellOwnedItem(TEXT("occultism"), CachedOccTags[OccIndex]);
 	}
 }
+
+//统一提交通用多选一事件
+void UCleanSoftTissueShopWidget::HandleChooseOption(int32 OptionIndex)
+{
+	if (!CachedChoiceOptionTags.IsValidIndex(OptionIndex) || CachedChoiceOptionTags[OptionIndex].IsEmpty())
+	{
+		return;
+	}
+	if (UCleanSoftTissueMatchSubsystem* MatchSub = UCleanSoftTissueMatchSubsystem::Get(this))
+	{
+		if (MatchSub->IsRequestInFlight())
+		{
+			return;
+		}
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			if (ChoiceCards[Index].BtnSelect)
+			{
+				ChoiceCards[Index].BtnSelect->SetIsEnabled(false);
+			}
+		}
+		SetToast(TEXT("正在向服务端确认所选道体..."));
+		MatchSub->ChooseOption(CachedChoiceId, CachedChoiceOptionTags[OptionIndex]);
+	}
+}
 //*******************************************************************商店操作回调*******************************************************************//
 
 
@@ -1145,6 +1765,16 @@ void UCleanSoftTissueShopWidget::HandleMatchStateUpdated(const FCleanSoftTissueM
 //响应业务请求失败
 void UCleanSoftTissueShopWidget::HandleMatchRequestFailed(const FString& ActionName, const FString& ErrorMessage)
 {
+	if (ActionName == TEXT("ChooseOption"))
+	{
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			if (ChoiceCards[Index].BtnSelect)
+			{
+				ChoiceCards[Index].BtnSelect->SetIsEnabled(true);
+			}
+		}
+	}
 	SetToast(FString::Printf(TEXT("操作失败：%s"), *ErrorMessage), true);
 }
 //*******************************************************************子系统回调*******************************************************************//

@@ -41,7 +41,8 @@
 | `Docs/Decisions/ADR_0005_战斗组件瘦身与全GA数据Lua混合架构.md` | 人 + AI | 已演进（`ADR_0008`） | 双属性集分层概念留作参考；客户端战斗GA与UnLua技能钩子将在`ADR_0008` M1收口退役 |
 | `Docs/Decisions/ADR_0006_战斗UI三轨GAS解耦与表现回传.md` | 人 + AI | 已演进（`ADR_0008`） | 战斗HUD由直绑GAS演进为订阅战报播放器状态与反馈事件 |
 | `Docs/Decisions/ADR_0007_ASC内聚回合制GE并退役Buff组件.md` | 人 + AI | 已演进（`ADR_0008`） | 回合制Buff/DoT离散时机语义迁移至Go服务端战斗核，客户端不再承载战斗GE |
-| `Docs/Decisions/ADR_0008_轻联网三玩法与服务端战报演出架构.md` | 人 + AI | 已定 | 同仓库`Server/`（Go + SQLite）轻服务端、全程轻联网三玩法（单机AI/异步真人幽灵随机匹配/房间码双人1v1）+演武测试、唯一战报演出管线并退役客户端实时GAS、统一`ShopTier`商店与预留Steam登录 |
+| `Docs/Decisions/ADR_0008_轻联网三玩法与服务端战报演出架构.md` | 人 + AI | 已定（战斗局形态由`ADR_0009`扩展） | 同仓库`Server/`（Go + SQLite）轻服务端、全程轻联网三玩法（单机AI/异步真人幽灵随机匹配/房间码双人1v1）+演武测试、唯一战报演出管线并退役客户端实时GAS、统一`ShopTier`商店与预留Steam登录 |
+| `Docs/Decisions/ADR_0009_方案D单主角斩首与动态堆栈五单位架构.md` | 人+AI | 已定 | 正式立项方案D：唯一主角死即终局、动态堆栈至多5单位（默认只打最前+极少数技能破例）、场外限1独立可战死灵宠+场内召唤与满员溢出、Brotato属性派生、ISMC三层视觉分级、9接缝分两期与特批Go战斗核单测 |
 
 ## 5. 架构看板与规则工作台
 
@@ -67,6 +68,8 @@
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
 | `Docs/grill-me/Plan_AntigravityToCodeBuddyDelegation.md` | 人 + AI | 已废弃 | 早期 Antigravity 单向派单 CodeBuddy 协同方案（已取消派单机制，规则与脚本已移除） |
+| `Docs/grill-me/Plan_SchemeD_CombatOverhaul.md` | 人+AI | 生效 | 方案D战斗与构筑重构总蓝图：单主角斩首制、动态堆栈5单位（`SpawnPlacement`/`TargetPolicy`/`OverflowPolicy`）、Brotato属性派生与4大流派、ISMC三层渲染规格、9接缝与Phase 1（含20局标定）/Phase 2分期施工清单 |
+| `Docs/grill-me/Plan_SchemeD_Phase2_ConfigSpec.md` | 人+AI | 生效 | 方案D Phase 2完整内容与CSV配表规格书：8召唤物（对齐`T_SummonAtlas_2048` 0~7）、12宠独立可战死属性、招式与灵宠技极少数破例`TargetPolicy`标定、10门召唤/亡语/溢灵秘术与4道体Phase 2平衡校准 |
 | `Docs/grill-me/Plan_OnlineSAPArchitecture.md` | 人 + AI | 生效 | 轻联网三玩法与服务端战报演出架构总蓝图：Go + SQLite服务端、HTTP/WS协议、战报剧本结构、统一`ShopTier`商店、客户端减法清单与M0~M5分期施工路线 |
 | `Docs/grill-me/Plan_M0M1_ServerAndReplayExecution.md` | 人 + AI | 已完成 | M0 + M1 直接执行施工清单：共享CSV配置源、Go权威战斗服务端、UE纯战报演出管线、演武测试切换与客户端旧GAS退役 |
 | `Docs/grill-me/Plan_BattleFinalArchitecture.md` | 人 + AI | 历史方案 | 早期单机实时GAS战斗定稿架构（已由`Plan_OnlineSAPArchitecture.md`与`ADR_0008`取代） |

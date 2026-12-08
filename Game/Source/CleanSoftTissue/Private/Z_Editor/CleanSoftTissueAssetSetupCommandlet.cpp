@@ -757,6 +757,16 @@ namespace
 		{
 			++FailCount;
 		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Pill_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Pill.DT_Pill"), FPillConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_DaoBody_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_DaoBody.DT_DaoBody"), FDaoBodyConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
 
 		for (UObject* AssetToSave : AssetsToSave)
 		{

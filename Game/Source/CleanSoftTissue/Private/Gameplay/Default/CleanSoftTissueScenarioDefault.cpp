@@ -12,7 +12,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
-#include "Gameplay/Lobby/CleanSoftTissueLobbyWidget.h"
+#include "Base/Support/UI/CleanSoftTissueReturnLobbyOverlay.h"
 
 namespace
 {

@@ -28,12 +28,12 @@ const (
 
 //双人房间与实时对局业务错误
 var (
-	ErrRoomNotFound     = errors.New("room not found")
-	ErrRoomNotWaiting   = errors.New("room is no longer accepting players")
-	ErrRoomFull         = errors.New("room is already full")
-	ErrRoomNotHost      = errors.New("only room host can start the duo match")
-	ErrRoomNeedsGuest   = errors.New("waiting for opponent to join the room")
-	ErrRoomSelfJoin     = errors.New("cannot join your own room as opponent")
+	ErrRoomNotFound   = errors.New("room not found")
+	ErrRoomNotWaiting = errors.New("room is no longer accepting players")
+	ErrRoomFull       = errors.New("room is already full")
+	ErrRoomNotHost    = errors.New("only room host can start the duo match")
+	ErrRoomNeedsGuest = errors.New("waiting for opponent to join the room")
+	ErrRoomSelfJoin   = errors.New("cannot join your own room as opponent")
 )
 
 //RoomSettings表示双人房创建时保存的规则参数
@@ -420,6 +420,15 @@ func (s *Service) endTurnDuoLocked(userID string, matchRecord *store.MatchRecord
 	}
 
 	now := time.Now().UnixMilli()
+	resolvedChoice := s.shopEngine.AutoResolvePendingChoice(buildState)
+	resolvedTurnEnd := s.shopEngine.ApplyTurnEndEffects(buildState)
+	if resolvedChoice || resolvedTurnEnd {
+		raw, err := json.Marshal(buildState)
+		if err != nil {
+			return nil, err
+		}
+		selfPart.BuildJSON = string(raw)
+	}
 	selfPart.State = StateWaiting
 	selfPart.Version++
 	selfPart.UpdatedAt = now
@@ -429,6 +438,11 @@ func (s *Service) endTurnDuoLocked(userID string, matchRecord *store.MatchRecord
 		battleID, err := s.resolveDuoBattleLocked(matchRecord, parts)
 		if err != nil {
 			return nil, err
+		}
+		updatedBuild := &shop.BuildState{}
+		if err := json.Unmarshal([]byte(selfPart.BuildJSON), updatedBuild); err == nil {
+			s.shopEngine.NormalizeBuildState(updatedBuild)
+			buildState = updatedBuild
 		}
 		payload := s.makePayload(matchRecord, selfPart, buildState, userName)
 		return &EndTurnResponse{
@@ -479,12 +493,13 @@ func (s *Service) resolveDuoBattleLocked(matchRecord *store.MatchRecord, parts [
 	if err := json.Unmarshal([]byte(defenderPart.BuildJSON), defenderBuild); err != nil {
 		return "", fmt.Errorf("decode defender build failed: %w", err)
 	}
-	if attackerBuild.BonusStats == nil {
-		attackerBuild.BonusStats = map[string]float64{}
-	}
-	if defenderBuild.BonusStats == nil {
-		defenderBuild.BonusStats = map[string]float64{}
-	}
+	s.shopEngine.NormalizeBuildState(attackerBuild)
+	s.shopEngine.NormalizeBuildState(defenderBuild)
+	//双人备战超时自动锁阵兜底：若玩家仍未选道体则自动择定第1项，并补齐OnTurnEnd商店秘术。
+	s.shopEngine.AutoResolvePendingChoice(attackerBuild)
+	s.shopEngine.AutoResolvePendingChoice(defenderBuild)
+	s.shopEngine.ApplyTurnEndEffects(attackerBuild)
+	s.shopEngine.ApplyTurnEndEffects(defenderBuild)
 
 	attackerName := s.lookupUserName(attackerPart.UserID)
 	defenderName := s.lookupUserName(defenderPart.UserID)
@@ -510,7 +525,25 @@ func (s *Service) resolveDuoBattleLocked(matchRecord *store.MatchRecord, parts [
 		return "", fmt.Errorf("simulate duo battle failed: %w", err)
 	}
 
-	if packet.Result.Winner == battle.TeamMyself {
+	//双人战后结算出口强制清空临场反制符TempModifiers，并写回道体兜底与回合末收益。
+	s.shopEngine.ClearTempModifiers(attackerBuild)
+	s.shopEngine.ClearTempModifiers(defenderBuild)
+	attackerRaw, err := json.Marshal(attackerBuild)
+	if err != nil {
+		return "", err
+	}
+	defenderRaw, err := json.Marshal(defenderBuild)
+	if err != nil {
+		return "", err
+	}
+	attackerPart.BuildJSON = string(attackerRaw)
+	defenderPart.BuildJSON = string(defenderRaw)
+
+	if packet.Result.Draw {
+		//平局：双方均不扣心不涨胜场，避免把平局误判成对手获胜。
+		packet.Result.MyselfVictoriesDelta = 0
+		packet.Result.MyselfLivesDelta = 0
+	} else if packet.Result.Winner == battle.TeamMyself {
 		attackerPart.Victories++
 		defenderPart.Losses++
 		if defenderPart.Lives > 0 {
@@ -595,6 +628,11 @@ func (s *Service) watchDoneDuoLocked(userID string, matchRecord *store.MatchReco
 	now := time.Now().UnixMilli()
 	//若已有一方道心归零，先让本方立刻进入终局结算，待双方均确认或超时再将主记录置为finished
 	if selfPart.Lives <= 0 || oppPart.Lives <= 0 {
+		if s.shopEngine.ClearTempModifiers(buildState) {
+			if raw, marshalErr := json.Marshal(buildState); marshalErr == nil {
+				selfPart.BuildJSON = string(raw)
+			}
+		}
 		if selfPart.Lives > 0 && oppPart.Lives <= 0 {
 			matchRecord.WinnerUserID = selfPart.UserID
 		} else if oppPart.Lives > 0 && selfPart.Lives <= 0 {
@@ -626,9 +664,7 @@ func (s *Service) watchDoneDuoLocked(userID string, matchRecord *store.MatchReco
 		//重新加载selfPart更新后的buildState
 		updatedBuild := &shop.BuildState{}
 		_ = json.Unmarshal([]byte(selfPart.BuildJSON), updatedBuild)
-		if updatedBuild.BonusStats == nil {
-			updatedBuild.BonusStats = map[string]float64{}
-		}
+		s.shopEngine.NormalizeBuildState(updatedBuild)
 		return s.makePayload(matchRecord, selfPart, updatedBuild, userName), nil
 	}
 
@@ -655,6 +691,12 @@ func (s *Service) advanceDuoAfterWatchLocked(matchRecord *store.MatchRecord, par
 		matchRecord.TurnEndUnixMs = 0
 		matchRecord.UpdatedAt = now
 		for _, p := range parts {
+			bState := &shop.BuildState{}
+			if err := json.Unmarshal([]byte(p.BuildJSON), bState); err == nil && s.shopEngine.ClearTempModifiers(bState) {
+				if raw, marshalErr := json.Marshal(bState); marshalErr == nil {
+					p.BuildJSON = string(raw)
+				}
+			}
 			if p.Lives > 0 {
 				matchRecord.WinnerUserID = p.UserID
 			}
@@ -685,9 +727,8 @@ func (s *Service) advanceDuoAfterWatchLocked(matchRecord *store.MatchRecord, par
 		if err := json.Unmarshal([]byte(p.BuildJSON), bState); err != nil {
 			return err
 		}
-		if bState.BonusStats == nil {
-			bState.BonusStats = map[string]float64{}
-		}
+		s.shopEngine.NormalizeBuildState(bState)
+		s.shopEngine.ClearTempModifiers(bState)
 		s.shopEngine.AdvanceTurn(bState, matchRecord.CurrentTurn)
 		raw, err := json.Marshal(bState)
 		if err != nil {

@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "atlas_texture": "Game/Content/Art/summons/T_SummonAtlas_2048.png",
+  "ue_asset_path": "/Game/Art/summons/T_SummonAtlas_2048.T_SummonAtlas_2048",
+  "atlas_size": [
+    2048,
+    2048
+  ],
+  "grid": {
+    "cols": 4,
+    "rows": 2,
+    "capacity_cols": 4,
+    "capacity_rows": 4,
+    "tile_size": [
+      512,
+      512
+    ],
+    "uv_tile_size": [
+      0.25,
+      0.25
+    ],
+    "safe_margin_px": 24
+  },
+  "default_facing": "Right",
+  "foot_anchor_uv_y": 0.88,
+  "default_world_size_cm": [
+    155.0,
+    155.0
+  ],
+  "quad_center_offset_z_cm": 58.9,
+  "nameplate_offset_z_cm": 175.0,
+  "custom_data_contract": [
+    {
+      "index": 0,
+      "name": "TileIndex",
+      "range": "0..7",
+      "default": 0.0,
+      "desc": "Atlas slot index (col=floor(idx%4), row=floor(idx/4), uvScale=(0.25,0.25))"
+    },
+    {
+      "index": 1,
+      "name": "FlipX",
+      "range": "1.0 or -1.0",
+      "default": 1.0,
+      "desc": "1.0=Myself(Right), -1.0=Enemy(Left)"
+    },
+    {
+      "index": 2,
+      "name": "HitFlash",
+      "range": "0.0..1.0",
+      "default": 0.0,
+      "desc": "Hit flash blend toward white/vermilion"
+    },
+    {
+      "index": 3,
+      "name": "Dissolve",
+      "range": "0.0..1.0",
+      "default": 0.0,
+      "desc": "Death/sacrifice dissolve progress (0=solid, 1=gone)"
+    },
+    {
+      "index": 4,
+      "name": "AnimPhase",
+      "range": "float rad",
+      "default": 0.0,
+      "desc": "Idle breath / UV spirit-sway phase"
+    },
+    {
+      "index": 5,
+      "name": "ScaleX",
+      "range": "float",
+      "default": 1.0,
+      "desc": "Squash & stretch X multiplier"
+    },
+    {
+      "index": 6,
+      "name": "ScaleZ",
+      "range": "float",
+      "default": 1.0,
+      "desc": "Squash & stretch Z multiplier"
+    }
+  ],
+  "templates": [
+    {
+      "index": 0,
+      "key": "guard_golem",
+      "name_zh": "护卫灵傀",
+      "role": "万兽/护卫挡刀召唤物",
+      "col": 0,
+      "row": 0,
+      "uv": {
+        "u0": 0.0,
+        "v0": 0.0,
+        "u1": 0.25,
+        "v1": 0.25
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_0_guard_golem.png"
+    },
+    {
+      "index": 1,
+      "key": "jade_sword_spirit",
+      "name_zh": "青玉剑影",
+      "role": "连击/速攻协战召唤物",
+      "col": 1,
+      "row": 0,
+      "uv": {
+        "u0": 0.25,
+        "v0": 0.0,
+        "u1": 0.5,
+        "v1": 0.25
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_1_jade_sword_spirit.png"
+    },
+    {
+      "index": 2,
+      "key": "karma_flame_imp",
+      "name_zh": "业火灵童",
+      "role": "献祭/亡语灼烧与溢灵爆破召唤物",
+      "col": 2,
+      "row": 0,
+      "uv": {
+        "u0": 0.5,
+        "v0": 0.0,
+        "u1": 0.75,
+        "v1": 0.25
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_2_karma_flame_imp.png"
+    },
+    {
+      "index": 3,
+      "key": "iron_shield_guard",
+      "name_zh": "玄铁盾卫",
+      "role": "反击护卫召唤物",
+      "col": 3,
+      "row": 0,
+      "uv": {
+        "u0": 0.75,
+        "v0": 0.0,
+        "u1": 1.0,
+        "v1": 0.25
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_3_iron_shield_guard.png"
+    },
+    {
+      "index": 4,
+      "key": "soul_talisman_soldier",
+      "name_zh": "噬魂符兵",
+      "role": "穿刺/破防召唤物",
+      "col": 0,
+      "row": 1,
+      "uv": {
+        "u0": 0.0,
+        "v0": 0.25,
+        "u1": 0.25,
+        "v1": 0.5
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_4_soul_talisman_soldier.png"
+    },
+    {
+      "index": 5,
+      "key": "spirit_lotus_avatar",
+      "name_zh": "聚灵法相",
+      "role": "回能/辅助光环召唤物",
+      "col": 1,
+      "row": 1,
+      "uv": {
+        "u0": 0.25,
+        "v0": 0.25,
+        "u1": 0.5,
+        "v1": 0.5
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_5_spirit_lotus_avatar.png"
+    },
+    {
+      "index": 6,
+      "key": "thunder_blade_spirit",
+      "name_zh": "雷霆剑灵",
+      "role": "暴击斩首协战召唤物",
+      "col": 2,
+      "row": 1,
+      "uv": {
+        "u0": 0.5,
+        "v0": 0.25,
+        "u1": 0.75,
+        "v1": 0.5
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_6_thunder_blade_spirit.png"
+    },
+    {
+      "index": 7,
+      "key": "blood_bone_golem",
+      "name_zh": "血煞骨傀",
+      "role": "高血献祭/吸血肉盾召唤物",
+      "col": 3,
+      "row": 1,
+      "uv": {
+        "u0": 0.75,
+        "v0": 0.25,
+        "u1": 1.0,
+        "v1": 0.5
+      },
+      "foot_anchor_px": [
+        256.0,
+        450.56
+      ],
+      "foot_anchor_norm": [
+        0.5,
+        0.88
+      ],
+      "recommended_world_size_cm": [
+        155.0,
+        155.0
+      ],
+      "preview_png": "Game/Content/Art/summons/preview/summon_7_blood_bone_golem.png"
+    }
+  ]
+}
