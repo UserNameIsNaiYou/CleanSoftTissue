@@ -17,6 +17,27 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemyPet);
 	//单位身份标签
 
+	//编队槽位与召唤物身份标签
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSlot0);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSlot1);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSlot2);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSlot3);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSlot4);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySlot0);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySlot1);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySlot2);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySlot3);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySlot4);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSummon0);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSummon1);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSummon2);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitMyselfSummon3);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySummon0);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySummon1);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySummon2);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleUnitEnemySummon3);
+	//编队槽位与召唤物身份标签
+
 	//技能类型根标签
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleSkillNormalRoot);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleSkillActiveRoot);
@@ -38,7 +59,15 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(EventOnCrit);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(EventOnDodge);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(EventOnDamaged);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(EventOnKill);
 	//战斗GAS事件标签
+
+	//间接伤害与状态标签
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(DamageIndirect);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleStateDead);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleBuffShield);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleDebuffDot);
+	//间接伤害与状态标签
 
 	//状态与回合推进时机标签
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BattleStateStunned);
@@ -104,6 +133,8 @@ namespace CleanSoftTissueBattleGameplayTags
 	CLEANSOFTTISSUE_API FGameplayTag GetPetUnitTag(EBattleTeam BattleTeam); //获取指定阵营灵宠单位标签
 	CLEANSOFTTISSUE_API FGameplayTag GetTeamUnitRootTag(EBattleTeam BattleTeam); //获取指定阵营单位根标签
 	CLEANSOFTTISSUE_API bool IsPetUnitTag(const FGameplayTag& UnitTag); //判断单位标签是否属于灵宠
+	CLEANSOFTTISSUE_API FGameplayTag GetSlotUnitTag(EBattleTeam BattleTeam, int32 SlotIndex); //取编队槽位身份标签
+	CLEANSOFTTISSUE_API FGameplayTag GetSummonUnitTag(EBattleTeam BattleTeam, int32 SummonIndex); //取召唤物身份标签
 	//单位标签获取
 
 	//时机映射

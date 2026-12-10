@@ -6,6 +6,7 @@
 #include "Base/Core/Unit/Visual/CleanSoftTissueUnitVisualTypes.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleSkillTypes.h"
 #include "Gameplay/Battle/Framework/Common/CleanSoftTissueBattleTypes.h"
+#include "Gameplay/XunDao/XunDaoTypes.h"
 #include "CleanSoftTissueConfigRows.generated.h"
 
 //战斗特效挂接方式
@@ -56,6 +57,15 @@ struct CLEANSOFTTISSUE_API FSkillConfigRow : public FTableRowBase
 	//原子效果
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|Effect") TArray<FBattleAtomicEffectSpec> AtomicEffects; //原子效果与GE组合
 	//原子效果
+
+	//寻道玩法扩展
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|XunDao") EXunDaoSkillCategory XunDaoCategory = EXunDaoSkillCategory::SingleBurst; //招式五分类
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|XunDao") int32 TargetCount = 1; //单体效果作用的敌人数，1为单体，5为全队
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|XunDao") FName SummonConfigID = NAME_None; //召唤物配置行键，取自DT_Pet
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|XunDao") EXunDaoSummonInsert SummonInsertPosition = EXunDaoSummonInsert::Back; //召唤物插入位置
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|XunDao") int32 StarMultiplierStep = 1000; //每星追加倍率，万分比
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill|XunDao") int32 MaxStar = 5; //满星
+	//寻道玩法扩展
 };
 
 //招式配置行（DT_Trick）：存放全部主动技能（普攻，大招，反击，死亡，灵宠主动技）
@@ -86,6 +96,14 @@ struct CLEANSOFTTISSUE_API FOccultismConfigRow : public FSkillConfigRow
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|Shop") int32 ShopMaxTriggersPerTurn = 0; //每回合最大商店触发次数
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|Shop") FString ShopEffectJson; //商店触发条件与收益JSON
 	//商店触发
+
+	//寻道玩法扩展
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|XunDao") EXunDaoSecretTrigger XunDaoTrigger = EXunDaoSecretTrigger::BattleStart; //三类触发器
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|XunDao") EXunDaoCombatEvent XunDaoEvent = EXunDaoCombatEvent::OnCrit; //事件触发器的具体事件
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|XunDao") EXunDaoSecretEffect XunDaoEffect = EXunDaoSecretEffect::DamageBoost; //三类效果
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|XunDao") double BaseValue = 0.0; //基础数值，万分比或固定值
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Occultism|XunDao") bool bTriggerOncePerBattle = true; //单场是否只触发一次
+	//寻道玩法扩展
 };
 
 //角色配置行（DT_Character）：统一描述我方主角与敌方怪物/Boss，灵宠独立到DT_Pet

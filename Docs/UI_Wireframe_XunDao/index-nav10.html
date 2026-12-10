@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六页导航 · 10 套风格白模</title>
+<style>
+:root { --bg:#EDEDED; --card:#FFFFFF; --line:#C9C9C9; --ink:#262626; --ink2:#5C5C5C; --ink3:#8C8C8C; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--ink); font-family:"PingFang SC","Microsoft YaHei",sans-serif; }
+.wrap { max-width:1600px; margin:0 auto; padding:32px 32px 64px; }
+h1 { font-size:28px; }
+.lede { margin-top:10px; font-size:15px; line-height:1.7; color:var(--ink2); max-width:72em; }
+.stage { margin-top:22px; background:var(--card); border:1px solid var(--line); }
+.bar { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+.bar a { color:var(--ink); }
+.bar span { margin-left:auto; font-size:12px; color:var(--ink3); }
+.frame { position:relative; width:100%; aspect-ratio:16/9; background:#F6F6F6; }
+.frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.picker { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; }
+.picker button { padding:8px 14px; font-size:13px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+.picker button.is-on { background:var(--ink); border-color:var(--ink); color:#fff; font-weight:700; }
+.cards { margin-top:22px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.card { background:var(--card); border:1px solid var(--line); padding:14px 16px; }
+.card h3 { font-size:15px; }
+.card .tagline { margin-top:2px; font-size:11px; letter-spacing:.1em; color:var(--ink3); }
+.card p { margin-top:8px; font-size:12.5px; line-height:1.6; color:var(--ink2); }
+.card a { display:inline-block; margin-top:10px; font-size:12px; color:var(--ink); }
+.back { display:inline-block; margin-top:20px; font-size:13px; color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>左侧六页导航 · 10 套风格白模</h1>
+  <p class="lede">导航固定六页：挂机 / 抽卡 / 装备 / 招式 / 秘术 / 灵宠。抽卡页内再分装备、招式、秘术、灵宠四个池子分页，按原神那种「海报 + 池内一览 + 概率保底 + 单抽十连」排；装备、招式、秘术、灵宠四页各自是配装页。十套只有风格不同。</p>
+
+  <div class="stage">
+    <div class="bar"><a id="openLink" href="o01.html" target="_blank" rel="noopener">在新窗口打开</a><span id="stageName">O01 · 深色反白</span></div>
+    <div class="frame"><iframe id="frame" src="o01.html" title="白模预览"></iframe></div>
+  </div>
+
+  <div class="picker"><button type="button" class="is-on" data-src="o01.html" data-name="O01 · 深色反白">O01</button><button type="button" class="" data-src="o02.html" data-name="O02 · 竖排右起">O02</button><button type="button" class="" data-src="o03.html" data-name="O03 · 杂志编辑">O03</button><button type="button" class="" data-src="o04.html" data-name="O04 · 数据终端">O04</button><button type="button" class="" data-src="o05.html" data-name="O05 · 斜切分割">O05</button><button type="button" class="" data-src="o06.html" data-name="O06 · 超宽导航">O06</button><button type="button" class="" data-src="o07.html" data-name="O07 · 多层窗口">O07</button><button type="button" class="" data-src="o08.html" data-name="O08 · 等分棋盘">O08</button><button type="button" class="" data-src="o09.html" data-name="O09 · 文件夹标签">O09</button><button type="button" class="" data-src="o10.html" data-name="O10 · 文档窄列">O10</button></div>
+  <div class="cards"><div class="card"><h3>O01 · 深色反白</h3><div class="tagline">暗底 / 白线 / 高对比</div><p>唯一深色方案：底色压到近黑，只用白线白字分组，抽卡海报在暗底上最突出。</p><a href="o01.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O02 · 竖排右起</h3><div class="tagline">竖排文字 / 纸色 / 古典</div><p>导航文字竖排右起，整体米纸底色，抽卡海报做成竖幅。</p><a href="o02.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O03 · 杂志编辑</h3><div class="tagline">刊头 / 数据带 / 图注 / 编号目录</div><p>像杂志跨页：顶部刊头与四格数据带，左侧战区带图注，右栏本场，底部 01–05 编号目录；抽卡页是封面版式。</p><a href="o03.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O04 · 数据终端</h3><div class="tagline">等宽字 / 表格式 / 状态点</div><p>整屏按表格排：等宽字体、细横线、每行带序号与状态点，抽卡概率与保底也走表格。</p><a href="o04.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O05 · 斜切分割</h3><div class="tagline">斜切边 / 硬块 / 对角张力</div><p>导航与海报都做斜切边，主区被斜线切开，硬块对比最强烈。</p><a href="o05.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O06 · 超宽导航</h3><div class="tagline">520 宽导航 / 标题+说明</div><p>导航占掉四分之一屏并带副标题，主区收窄；导航本身就是一页目录。</p><a href="o06.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O07 · 多层窗口</h3><div class="tagline">窗口标题栏 / 叠放 / 桌面感</div><p>所有区块都做成带标题栏的窗口，大小不一地叠在桌面上，层级靠窗口而非栏位。</p><a href="o07.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O08 · 等分棋盘</h3><div class="tagline">强网格 / 等分格 / 零圆角</div><p>全部切成等分格子，块与块只有接缝没有间距，像棋盘；抽卡四池也按格排。</p><a href="o08.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O09 · 文件夹标签</h3><div class="tagline">标签页 / 索引卡 / 纸感</div><p>导航做成左侧文件夹标签，当前页与内容连成一张卡；抽卡页像索引卡册。</p><a href="o09.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>O10 · 文档窄列</h3><div class="tagline">窄栏 / 大留白 / 页眉页脚</div><p>内容收成 1020 宽的文档列，两侧留白；带页眉规则线与页脚注，最克制但最贵气。</p><a href="o10.html" target="_blank" rel="noopener">打开白模 →</a></div></div>
+
+  <a class="back" href="index.html">← 返回 12 套框架总览</a>
+</div>
+<script>
+(function () {
+  var frame = document.getElementById('frame');
+  var link = document.getElementById('openLink');
+  var name = document.getElementById('stageName');
+  var picks = document.querySelectorAll('.picker button');
+  for (var i = 0; i < picks.length; i += 1) {
+    picks[i].addEventListener('click', function () {
+      var src = this.getAttribute('data-src');
+      frame.src = src;
+      link.href = src;
+      name.textContent = this.getAttribute('data-name');
+      for (var j = 0; j < picks.length; j += 1) {
+        picks[j].classList.toggle('is-on', picks[j] === this);
+      }
+    });
+  }
+}());
+</script>
+</body>
+</html>

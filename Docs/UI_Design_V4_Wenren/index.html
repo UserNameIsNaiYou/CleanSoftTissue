@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文人水墨 · 高明调 ｜ 风格对照台</title>
+<meta name="description" content="CleanSoftTissue 界面风格对照台：文人写意水墨、高明调、纸白亮底。含墨阶表、对比度审计与两版静态稿。">
+<link rel="stylesheet" href="wenren.css">
+<style>
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 44px 32px 72px; }
+  h1 { font-family: var(--font-kai); font-size: 38px; font-weight: 700; letter-spacing: .12em; color: var(--ink-5); }
+  .lede { margin-top: 12px; font-size: 15px; line-height: 1.75; color: var(--ink-3); max-width: 64em; }
+  .lede b { font-weight: 700; color: var(--ink-4); }
+
+  .rules { margin-top: 30px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .rule { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .rule h2 { font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .10em; }
+  .rule p { margin-top: 8px; font-size: 13px; line-height: 1.65; color: var(--ink-3); }
+
+  .entries { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .entry {
+    display: flex;
+    flex-direction: column;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    overflow: hidden;
+    transition: border-color 140ms ease;
+  }
+  .entry:hover { border-color: var(--green); }
+  .thumb { position: relative; height: 210px; background: var(--paper); overflow: hidden; border-bottom: 1px solid var(--line-soft); }
+  .thumb .wash { filter: blur(28px); }
+  .thumb-seal { position: absolute; left: 44px; top: 46px; width: 34px; height: 34px; border-radius: 4px; background: var(--vermilion); }
+  .thumb-line { position: absolute; background: var(--ink-5); border-radius: 2px; }
+  .thumb-cta { position: absolute; left: 44px; top: 128px; width: 190px; height: 30px; border-radius: 999px; background: var(--green); }
+  .thumb-card {
+    position: absolute; width: 74px; height: 96px; border-radius: 10px;
+    background: #FFF; border: 1.5px solid rgba(196, 84, 62, .5);
+  }
+  .thumb-bar { position: absolute; height: 24px; border: 1px solid var(--line-strong); border-radius: 999px; background: rgba(255,255,255,.6); }
+  .entry-body { padding: 20px 24px 24px; }
+  .entry h3 { font-size: 16px; font-weight: 700; color: var(--ink-4); letter-spacing: .10em; }
+  .entry p { margin-top: 8px; font-size: 13px; line-height: 1.7; color: var(--ink-3); }
+  .entry .go { margin-top: 16px; font-size: 13px; color: var(--green); letter-spacing: .10em; }
+
+  .section { margin-top: 46px; }
+  .section h2 { font-size: 15px; font-weight: 700; color: var(--ink-4); letter-spacing: .10em; }
+  .section .hint { margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+
+  .scale { margin-top: 16px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .swatch { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper-raised); }
+  .chip { height: 74px; border-bottom: 1px solid var(--line-soft); }
+  .swatch .info { padding: 9px 10px 11px; }
+  .swatch .n { font-size: 11px; color: var(--ink-3); letter-spacing: .06em; }
+  .swatch .h { margin-top: 3px; font-family: var(--font-num); font-size: 11px; color: var(--ink-2); }
+  .swatch .r { margin-top: 4px; font-family: var(--font-num); font-size: 11px; color: var(--ink-2); }
+
+  table { margin-top: 16px; width: 100%; border-collapse: collapse; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  th, td { padding: 12px 16px; text-align: left; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
+  th { font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: .08em; background: var(--paper-recess); }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-family: var(--font-num); color: var(--ink-4); }
+  .verdict { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; letter-spacing: .06em; }
+  .ok { background: var(--green-soft); color: var(--green-deep); }
+  .mid { background: #F6EFD8; color: var(--gold-text); }
+  .bad { background: var(--vermilion-soft); color: var(--vermilion); }
+
+  ol.anti { margin-top: 16px; padding-left: 22px; }
+  ol.anti li { margin-top: 9px; font-size: 13px; line-height: 1.7; color: var(--ink-3); }
+  ol.anti li b { color: var(--ink-4); font-weight: 700; }
+
+  footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.8; color: var(--ink-2); }
+  @media (max-width: 900px) { .rules, .entries { grid-template-columns: 1fr; } .scale { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>文人水墨 · 高明调</h1>
+  <p class="lede">
+    方向取自你给的三条约束：<b>水墨宣纸文人风</b>、<b>高明度素雅亮底</b>、<b>不做昏暗元素</b>。
+    两层含义分开落：材质层是写意水墨与宣纸肌理，系统层是高明调纸白与墨阶。
+    <b>层次靠墨阶差，不靠暗背景</b>——暗色只出现在「字」上，不出现在「面」上。
+  </p>
+
+  <div class="rules">
+    <div class="rule">
+      <h2>高明调 · HIGH-KEY</h2>
+      <p>明度重心压在纸白以上，全场无暗底。焦墨仅作字标，禁作场地。</p>
+    </div>
+    <div class="rule">
+      <h2>墨阶分层 · INK SCALE</h2>
+      <p>五档墨色替代阴影。卡片靠 3% 白度差与 1px 清墨线浮起，不用投影。</p>
+    </div>
+    <div class="rule">
+      <h2>素雅 = 彩度上限</h2>
+      <p>松绿与朱砂降饱和当淡彩用；唯一高饱和点是印章，单屏面积 &lt; 3%。</p>
+    </div>
+  </div>
+
+  <div class="entries">
+    <a class="entry" href="lobby.html">
+      <div class="thumb">
+        <div class="wash" style="right: -40px; top: 10px; width: 420px; height: 200px; background: radial-gradient(ellipse 60% 55% at 55% 55%, rgba(138,145,138,.34), rgba(138,145,138,0) 70%);"></div>
+        <div class="wash" style="right: 30px; top: 60px; width: 320px; height: 190px; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(44,107,87,.12), rgba(44,107,87,0) 70%);"></div>
+        <div class="thumb-seal"></div>
+        <div class="thumb-line" style="left: 44px; top: 44px; width: 148px; height: 10px; margin-top: 42px;"></div>
+        <div class="thumb-line" style="left: 44px; top: 104px; width: 92px; height: 6px; background: var(--ink-1);"></div>
+        <div class="thumb-cta"></div>
+        <div class="thumb-bar" style="left: 44px; top: 172px; width: 88px;"></div>
+        <div class="thumb-bar" style="left: 142px; top: 172px; width: 88px;"></div>
+      </div>
+      <div class="entry-body">
+        <h3>标题大厅</h3>
+        <p>非对称左文右画，竖排题跋与朱砂印章作识别符；主 CTA 是全局唯一强色重心。</p>
+        <div class="go">查看静态稿 →</div>
+      </div>
+    </a>
+
+    <a class="entry" href="battle.html">
+      <div class="thumb">
+        <div class="wash" style="right: -20px; bottom: 0; width: 460px; height: 180px; background: radial-gradient(ellipse 60% 45% at 50% 50%, rgba(58,66,60,.16), rgba(58,66,60,0) 70%);"></div>
+        <div class="thumb-card" style="left: 44px; top: 56px; border-color: rgba(44,107,87,.5);"></div>
+        <div class="thumb-card" style="left: 128px; top: 68px; transform: scale(.9);"></div>
+        <div class="thumb-card" style="left: 214px; top: 46px; transform: scale(.84);"></div>
+        <div class="thumb-bar" style="left: 44px; top: 22px; width: 210px; height: 22px;"></div>
+        <div class="thumb-bar" style="left: 44px; top: 172px; width: 110px; height: 26px; background: var(--green); border-color: var(--green);"></div>
+      </div>
+      <div class="entry-body">
+        <h3>战斗 HUD</h3>
+        <p>亮底剪影加墨线外描，血条压在半透纸白上；敌方五单位动态堆栈用明度通透拉开纵深。</p>
+        <div class="go">查看静态稿 →</div>
+      </div>
+    </a>
+  </div>
+
+  <div class="section">
+    <h2>墨阶表</h2>
+    <p class="hint">对比度基准为纸白 #F7F5EE。装饰档不得承载信息。</p>
+    <div class="scale">
+      <div class="swatch"><div class="chip" style="background:#F7F5EE"></div><div class="info"><div class="n">纸白</div><div class="h">#F7F5EE</div><div class="r">1.00</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#EFEBE0"></div><div class="info"><div class="n">纸凹</div><div class="h">#EFEBE0</div><div class="r">1.10</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#B9BDB4"></div><div class="info"><div class="n">清墨</div><div class="h">#B9BDB4</div><div class="r">2.60</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#8A918A"></div><div class="info"><div class="n">淡墨</div><div class="h">#8A918A</div><div class="r">2.96</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#5C665E"></div><div class="info"><div class="n">重墨</div><div class="h">#5C665E</div><div class="r">5.33</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#3A423C"></div><div class="info"><div class="n">浓墨</div><div class="h">#3A423C</div><div class="r">9.50</div></div></div>
+      <div class="swatch"><div class="chip" style="background:#1E2321"></div><div class="info"><div class="n">焦墨</div><div class="h">#1E2321</div><div class="r">13.0</div></div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>现有 Token 对比度审计</h2>
+    <p class="hint">按 CleanSoftTissueUIStyle.h 现值实测，亮底换色前必须先处理这三处。</p>
+    <table>
+      <thead>
+        <tr><th>Token</th><th>现值</th><th>对纸白</th><th>判决</th><th>处理</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>InkDim</td><td class="num">#8B9791</td><td class="num">2.78 : 1</td><td><span class="verdict bad">不合格</span></td><td>仅可做版本号，信息性文字升到重墨</td></tr>
+        <tr><td>Gold</td><td class="num">#C9A227</td><td class="num">2.22 : 1</td><td><span class="verdict bad">不合格</span></td><td>亮底不可读，金只做底与描边</td></tr>
+        <tr><td>GoldText</td><td class="num">#8A6D12</td><td class="num">4.46 : 1</td><td><span class="verdict mid">限大字号</span></td><td>金色文字统一走这一支</td></tr>
+        <tr><td>Vermilion</td><td class="num">#C4543E</td><td class="num">4.13 : 1</td><td><span class="verdict mid">限大字号</span></td><td>只做印章、主 CTA 与警示</td></tr>
+        <tr><td>Green</td><td class="num">#2C6B57</td><td class="num">5.68 : 1</td><td><span class="verdict ok">合格</span></td><td>主 CTA 与正文级文字可用</td></tr>
+        <tr><td>Scrim</td><td class="num">墨绿 44%</td><td class="num">—</td><td><span class="verdict bad">破坏高明调</span></td><td>改暖灰 22% + 2px 失焦，见大厅页弹窗演示</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>这套风格最容易翻车的 5 种做法</h2>
+    <ol class="anti">
+      <li>全屏底用<b>纯白 #FFFFFF</b>：刺眼、无纸感，文人气质当场消失。</li>
+      <li>用<b>纯黑</b>画线与描边：硬、脏，像手绘草稿而不是水墨。</li>
+      <li>靠<b>投影</b>做卡片层级：亮底上投影永远是灰雾，改用白度差加 1px 清墨线。</li>
+      <li>满屏<b>水墨笔刷贴图</b>：那是国潮模板。文人画的装饰量几乎为零，留白就是主体。</li>
+      <li>动效用<b>墨点飞溅粒子</b>：改为单次晕染显现，两三帧序列即可，便宜且不廉价。</li>
+    </ol>
+  </div>
+
+  <footer>
+    静态对照稿：底色、墨阶、印章、字标、卡片与血条均由 CSS 与内联 SVG 生成，不含真实美术资产，不代表最终画质。
+    主视觉区为占位墨团，正式接入需补 3 张写意底图、1 张书法字标与 1 张印泥印章。
+  </footer>
+
+</div>
+<script src="wenren.js"></script>
+</body>
+</html>

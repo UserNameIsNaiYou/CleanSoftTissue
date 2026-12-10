@@ -52,6 +52,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Unit|Modifier") FGameplayAttributeData PetDamageBonus; //灵兽增伤
 	UPROPERTY(BlueprintReadOnly, Category = "Unit|Modifier") FGameplayAttributeData PetDamageReduction; //灵兽减伤
 	UPROPERTY(BlueprintReadOnly, Category = "Unit|Modifier") FGameplayAttributeData HealBonus; //治疗加成
+	UPROPERTY(BlueprintReadOnly, Category = "Unit|Modifier") FGameplayAttributeData EnergyRegen; //充能效率加成，万分比
+	UPROPERTY(BlueprintReadOnly, Category = "Unit|Modifier") FGameplayAttributeData HPRegen; //每回合回复，按最大生命万分比
 	//伤害与治疗修正
 
 	//属性访问器
@@ -78,6 +80,8 @@ public:
 	UNIT_ATTRIBUTE_ACCESSORS(UCleanSoftTissueUnitAttributeSet, PetDamageBonus)
 	UNIT_ATTRIBUTE_ACCESSORS(UCleanSoftTissueUnitAttributeSet, PetDamageReduction)
 	UNIT_ATTRIBUTE_ACCESSORS(UCleanSoftTissueUnitAttributeSet, HealBonus)
+	UNIT_ATTRIBUTE_ACCESSORS(UCleanSoftTissueUnitAttributeSet, EnergyRegen)
+	UNIT_ATTRIBUTE_ACCESSORS(UCleanSoftTissueUnitAttributeSet, HPRegen)
 	//属性访问器
 
 protected:

@@ -12,6 +12,28 @@ namespace CleanSoftTissueBattleGameplayTags
 //*******************************************************************单位身份标签*******************************************************************//
 
 
+//*******************************************************************编队槽位与召唤物身份标签*******************************************************************//
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSlot0, "Battle.Unit.Myself.Slot0");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSlot1, "Battle.Unit.Myself.Slot1");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSlot2, "Battle.Unit.Myself.Slot2");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSlot3, "Battle.Unit.Myself.Slot3");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSlot4, "Battle.Unit.Myself.Slot4");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySlot0, "Battle.Unit.Enemy.Slot0");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySlot1, "Battle.Unit.Enemy.Slot1");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySlot2, "Battle.Unit.Enemy.Slot2");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySlot3, "Battle.Unit.Enemy.Slot3");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySlot4, "Battle.Unit.Enemy.Slot4");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSummon0, "Battle.Unit.Myself.Summon0");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSummon1, "Battle.Unit.Myself.Summon1");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSummon2, "Battle.Unit.Myself.Summon2");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitMyselfSummon3, "Battle.Unit.Myself.Summon3");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySummon0, "Battle.Unit.Enemy.Summon0");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySummon1, "Battle.Unit.Enemy.Summon1");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySummon2, "Battle.Unit.Enemy.Summon2");
+	UE_DEFINE_GAMEPLAY_TAG(BattleUnitEnemySummon3, "Battle.Unit.Enemy.Summon3");
+//*******************************************************************编队槽位与召唤物身份标签*******************************************************************//
+
+
 //*******************************************************************技能类型根标签*******************************************************************//
 	UE_DEFINE_GAMEPLAY_TAG(BattleSkillNormalRoot, "Battle.Trick.Normal");
 	UE_DEFINE_GAMEPLAY_TAG(BattleSkillActiveRoot, "Battle.Trick.Active");
@@ -35,7 +57,16 @@ namespace CleanSoftTissueBattleGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(EventOnCrit, "Battle.Event.OnCrit");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnDodge, "Battle.Event.OnDodge");
 	UE_DEFINE_GAMEPLAY_TAG(EventOnDamaged, "Battle.Event.Damaged");
+	UE_DEFINE_GAMEPLAY_TAG(EventOnKill, "Battle.Event.OnKill");
 //*******************************************************************战斗GAS事件标签*******************************************************************//
+
+
+//*******************************************************************间接伤害与状态标签*******************************************************************//
+	UE_DEFINE_GAMEPLAY_TAG(DamageIndirect, "Battle.Damage.Indirect");
+	UE_DEFINE_GAMEPLAY_TAG(BattleStateDead, "Battle.State.Dead");
+	UE_DEFINE_GAMEPLAY_TAG(BattleBuffShield, "Battle.Buff.Shield");
+	UE_DEFINE_GAMEPLAY_TAG(BattleDebuffDot, "Battle.Debuff.DoT");
+//*******************************************************************间接伤害与状态标签*******************************************************************//
 
 
 //*******************************************************************状态与回合推进时机标签*******************************************************************//
@@ -146,6 +177,36 @@ namespace CleanSoftTissueBattleGameplayTags
 		return UnitTag.IsValid()
 			&& (UnitTag.MatchesTag(BattleUnitMyselfPet) || UnitTag.MatchesTag(BattleUnitEnemyPet));
 	}
+
+	FGameplayTag GetSlotUnitTag(EBattleTeam BattleTeam, int32 SlotIndex)
+	{
+		if (BattleTeam == EBattleTeam::Myself)
+		{
+			const FGameplayTag Slots[] = { BattleUnitMyselfSlot0, BattleUnitMyselfSlot1, BattleUnitMyselfSlot2, BattleUnitMyselfSlot3, BattleUnitMyselfSlot4 };
+			return Slots[FMath::Clamp(SlotIndex, 0, 4)];
+		}
+		if (BattleTeam == EBattleTeam::Enemy)
+		{
+			const FGameplayTag Slots[] = { BattleUnitEnemySlot0, BattleUnitEnemySlot1, BattleUnitEnemySlot2, BattleUnitEnemySlot3, BattleUnitEnemySlot4 };
+			return Slots[FMath::Clamp(SlotIndex, 0, 4)];
+		}
+		return FGameplayTag();
+	}
+
+	FGameplayTag GetSummonUnitTag(EBattleTeam BattleTeam, int32 SummonIndex)
+	{
+		if (BattleTeam == EBattleTeam::Myself)
+		{
+			const FGameplayTag Summons[] = { BattleUnitMyselfSummon0, BattleUnitMyselfSummon1, BattleUnitMyselfSummon2, BattleUnitMyselfSummon3 };
+			return Summons[FMath::Clamp(SummonIndex, 0, 3)];
+		}
+		if (BattleTeam == EBattleTeam::Enemy)
+		{
+			const FGameplayTag Summons[] = { BattleUnitEnemySummon0, BattleUnitEnemySummon1, BattleUnitEnemySummon2, BattleUnitEnemySummon3 };
+			return Summons[FMath::Clamp(SummonIndex, 0, 3)];
+		}
+		return FGameplayTag();
+	}
 //*******************************************************************单位标签获取*******************************************************************//
 
 
@@ -164,6 +225,8 @@ namespace CleanSoftTissueBattleGameplayTags
 			return EventOnDodge;
 		case EBattleTriggerTiming::OnDamaged:
 			return EventOnDamaged;
+		case EBattleTriggerTiming::OnKill:
+			return EventOnKill;
 		default:
 			return FGameplayTag();
 		}

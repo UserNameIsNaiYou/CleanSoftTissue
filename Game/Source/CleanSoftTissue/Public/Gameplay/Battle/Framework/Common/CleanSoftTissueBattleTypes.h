@@ -131,6 +131,8 @@ struct FBattleAttributeValues
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Modifier") double PetDamageBonus = 0.0; //灵兽增伤
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Modifier") double PetDamageReduction = 0.0; //灵兽减伤
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Modifier") double HealBonus = 0.0; //治疗加成，可为负
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Modifier") double EnergyRegen = 0.0; //充能效率加成，万分比
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Modifier") double HPRegen = 0.0; //每回合回复，按最大生命万分比
 	//伤害与治疗修正
 };
 
@@ -152,6 +154,13 @@ struct FBattleUnitData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle") FBattleAttributeValues Attributes; //单位属性
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle", meta = (Categories = "Battle.Trick,Battle.Occultism")) TArray<FGameplayTag> BattleSkillTags; //本局该单位授予的全部战斗GA标签
 	//属性与技能
+
+	//身份
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Role") bool bIsHero = false; //是否主角，主角死亡即判负
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Role") bool bIsSummon = false; //是否战内召唤物
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Role") bool bIsCompanion = false; //是否从属单位（灵宠或召唤物），伤害按主人攻击结算
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Role") double SkillDamageScale = 1.0; //招式星级伤害系数，只放大招式自身倍率
+	//身份
 };
 
 //单方阵营战斗输入

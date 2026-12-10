@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文人水墨 · 高明调 ｜ 战斗 HUD</title>
+<meta name="description" content="CleanSoftTissue 界面风格对照：文人写意水墨、高明调，战斗 HUD 与五单位动态堆栈静态稿。">
+<link rel="stylesheet" href="wenren.css">
+<style>
+  /* 顶部信息条：半透纸白，不用暗槽 */
+  .hud-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 84px;
+    display: flex;
+    align-items: center;
+    gap: 34px;
+    padding: 0 56px;
+    background: rgba(247, 245, 238, .82);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  .stat { display: flex; align-items: baseline; gap: 8px; }
+  .stat-label { font-size: 11px; letter-spacing: .22em; color: var(--ink-2); }
+  .stat-value { font-family: var(--font-num); font-size: 22px; color: var(--ink-4); letter-spacing: .04em; }
+  .stat-sep { width: 1px; height: 26px; background: var(--line); }
+  .hud-top .spacer { margin-left: auto; }
+  .pillbtn {
+    height: 40px;
+    padding: 0 20px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, .7);
+    font-size: 13px;
+    letter-spacing: .16em;
+    color: var(--ink-3);
+  }
+  .pillbtn:hover { border-color: var(--green); color: var(--green); }
+
+  /* 场地 */
+  .field {
+    position: absolute;
+    top: 84px;
+    bottom: 176px;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 88px 30px;
+  }
+  .side-label {
+    position: absolute;
+    top: 18px;
+    font-size: 11px;
+    letter-spacing: .34em;
+    color: var(--ink-1);
+  }
+
+  .unit {
+    position: relative;
+    width: 232px;
+    padding: 10px;
+    border-radius: var(--r-sub);
+    background: var(--paper-raised);
+    border: 1.5px solid var(--line-strong);
+  }
+  .unit.ally { border-color: rgba(44, 107, 87, .50); }
+  .unit.enemy { border-color: rgba(196, 84, 62, .48); }
+  .portrait {
+    position: relative;
+    height: 150px;
+    border-radius: 14px;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 60% 55% at 50% 38%, rgba(92, 102, 94, .20), rgba(92, 102, 94, 0) 72%),
+      linear-gradient(to bottom, rgba(239, 235, 224, .55), rgba(247, 245, 238, .95));
+    border: 1px solid var(--line-soft);
+  }
+  .portrait .mob {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    width: 104px;
+    height: 116px;
+    transform: translateX(-50%);
+    border-radius: 48% 48% 40% 40% / 56% 56% 44% 44%;
+    background: radial-gradient(ellipse at 50% 34%, rgba(58, 66, 60, .46), rgba(58, 66, 60, .12) 66%, rgba(58, 66, 60, 0) 78%);
+    filter: blur(4px);
+  }
+  .unit.ally .portrait .mob {
+    background: radial-gradient(ellipse at 50% 34%, rgba(44, 107, 87, .40), rgba(44, 107, 87, .10) 66%, rgba(44, 107, 87, 0) 78%);
+  }
+  .unit-name {
+    margin-top: 10px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--ink-4);
+    letter-spacing: .06em;
+  }
+  .unit-lv { font-family: var(--font-num); font-size: 11px; color: var(--ink-2); }
+  .hp {
+    position: relative;
+    height: 9px;
+    margin-top: 8px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line);
+    background: rgba(247, 245, 238, .92);
+    overflow: hidden;
+  }
+  .hp i {
+    display: block;
+    height: 100%;
+    border-radius: var(--r-pill);
+    background: var(--green);
+  }
+  .unit.enemy .hp i { background: var(--vermilion); }
+  .unit-tags { margin-top: 8px; display: flex; gap: 6px; }
+  .tag {
+    padding: 2px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    font-size: 10px;
+    letter-spacing: .12em;
+    color: var(--ink-2);
+  }
+
+  /* 我方 */
+  .ally-side { position: relative; display: flex; align-items: flex-end; gap: 22px; padding-top: 40px; }
+  .ally-side .unit.hero { width: 268px; }
+  .ally-side .unit.hero .portrait { height: 178px; }
+  .ally-side .unit.pet { transform: translateY(-34px); width: 196px; }
+  .ally-side .unit.pet .portrait { height: 126px; }
+
+  /* 敌方动态堆栈 */
+  .enemy-side { position: relative; width: 700px; height: 470px; }
+  .enemy-side .unit { position: absolute; }
+  .enemy-side .unit.u1 { left: 0; bottom: 0; z-index: 4; }
+  .enemy-side .unit.u2 { left: 150px; bottom: 62px; z-index: 3; transform: scale(.94); transform-origin: bottom left; opacity: .96; filter: blur(.3px); }
+  .enemy-side .unit.u3 { left: 292px; bottom: 124px; z-index: 2; transform: scale(.88); transform-origin: bottom left; opacity: .92; filter: blur(.4px); }
+  .enemy-side .unit.u4 { left: 424px; bottom: 178px; z-index: 1; transform: scale(.82); transform-origin: bottom left; opacity: .88; filter: blur(.5px); }
+  .enemy-side .unit.u1 { border-color: rgba(196, 84, 62, .70); }
+
+  /* 目标角标 */
+  .target { position: absolute; left: -12px; bottom: -12px; width: 256px; height: 268px; pointer-events: none; }
+  .target span {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    border: 2px solid var(--vermilion);
+  }
+  .target .tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; }
+  .target .tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 8px 0 0; }
+  .target .bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 8px; }
+  .target .br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 8px 0; }
+  .target-label {
+    position: absolute;
+    top: -26px;
+    left: 0;
+    font-size: 11px;
+    letter-spacing: .30em;
+    color: var(--vermilion);
+  }
+
+  /* 底部指令条 */
+  .hud-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 176px;
+    background: rgba(247, 245, 238, .88);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  .ticker {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 56px;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 13px;
+    color: var(--ink-2);
+    letter-spacing: .04em;
+  }
+  .ticker b { font-weight: 400; color: var(--ink-4); }
+  .ticker em { font-style: normal; font-family: var(--font-num); color: var(--vermilion); }
+  .command-row {
+    height: 130px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 56px;
+  }
+  .skill {
+    width: 158px;
+    height: 56px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, .8);
+    font-size: 14px;
+    letter-spacing: .14em;
+    color: var(--ink-3);
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+  .skill:hover { border-color: var(--green); color: var(--green); }
+  .skill.is-on { background: var(--green-soft); border-color: var(--green); color: var(--green-deep); }
+  .end-turn {
+    margin-left: auto;
+    width: 232px;
+    height: 60px;
+    border-radius: var(--r-pill);
+    background: var(--green);
+    color: #FFFFFF;
+    font-size: 16px;
+    letter-spacing: .28em;
+    text-indent: .28em;
+  }
+  .end-turn:hover { background: var(--green-deep); }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div class="page-title">
+    文人水墨 · 高明调 ｜ 战斗 HUD
+    <small>亮底剪影 · 墨线外描 · 纸白衬底血条 · 敌我双编码</small>
+  </div>
+  <div class="page-nav">
+    <a class="nav-btn" href="index.html">对照台</a>
+    <a class="nav-btn" href="lobby.html">大厅</a>
+    <span class="nav-btn is-on">战斗 HUD</span>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+    <div class="grain"></div>
+    <div class="wash w-far" style="top: 420px;"></div>
+    <div class="wash w-mid" style="top: 540px;"></div>
+    <div class="wash w-water"></div>
+    <div class="branch" style="left: -40px; top: 300px; width: 420px; transform: rotate(9deg); opacity: .55;"></div>
+
+    <div class="hud-top">
+      <div class="stat"><span class="stat-label">回合</span><span class="stat-value">3</span></div>
+      <div class="stat-sep"></div>
+      <div class="stat"><span class="stat-label">波次</span><span class="stat-value">2 / 5</span></div>
+      <div class="stat-sep"></div>
+      <div class="stat"><span class="stat-label">敌方剩余</span><span class="stat-value">4</span></div>
+      <div class="stat-sep"></div>
+      <div class="stat"><span class="stat-label">我方灵宠</span><span class="stat-value">1</span></div>
+      <div class="spacer"></div>
+      <button class="pillbtn">加速 ×2</button>
+      <button class="pillbtn">战斗设置</button>
+    </div>
+
+    <div class="field">
+      <div class="ally-side">
+        <div class="side-label" style="left: 0; top: -26px;">我 方</div>
+        <div class="unit ally hero">
+          <div class="portrait"><div class="mob"></div></div>
+          <div class="unit-name"><span>云中客</span><span class="unit-lv">Lv.12</span></div>
+          <div class="hp"><i style="width: 78%"></i></div>
+          <div class="unit-tags"><span class="tag">剑修</span><span class="tag">主角</span></div>
+        </div>
+        <div class="unit ally pet">
+          <div class="portrait"><div class="mob"></div></div>
+          <div class="unit-name"><span>九尾</span><span class="unit-lv">Lv.9</span></div>
+          <div class="hp"><i style="width: 64%"></i></div>
+          <div class="unit-tags"><span class="tag">灵宠</span></div>
+        </div>
+      </div>
+
+      <div class="enemy-side">
+        <div class="side-label" style="right: 0; top: -30px;">敌 方 · 动态堆栈</div>
+
+        <div class="unit enemy u1">
+          <div class="portrait"><div class="mob"></div></div>
+          <div class="unit-name"><span>赤霄</span><span class="unit-lv">Lv.12</span></div>
+          <div class="hp"><i style="width: 71%"></i></div>
+          <div class="unit-tags"><span class="tag">妖</span><span class="tag">火</span></div>
+          <div class="target">
+            <span class="tl"></span><span class="tr"></span><span class="bl"></span><span class="br"></span>
+            <span class="target-label">当 前 目 标</span>
+          </div>
+        </div>
+
+        <div class="unit enemy u2">
+          <div class="portrait"><div class="mob"></div></div>
+          <div class="unit-name"><span>山魈</span><span class="unit-lv">Lv.11</span></div>
+          <div class="hp"><i style="width: 88%"></i></div>
+          <div class="unit-tags"><span class="tag">妖</span></div>
+        </div>
+
+        <div class="unit enemy u3">
+          <div class="portrait"><div class="mob"></div></div>
+          <div class="unit-name"><span>纸傀</span><span class="unit-lv">Lv.10</span></div>
+          <div class="hp"><i style="width: 92%"></i></div>
+          <div class="unit-tags"><span class="tag">傀</span></div>
+        </div>
+
+        <div class="unit enemy u4">
+          <div class="portrait"><div class="mob"></div></div>
+          <div class="unit-name"><span>灰雀</span><span class="unit-lv">Lv.10</span></div>
+          <div class="hp"><i style="width: 100%"></i></div>
+          <div class="unit-tags"><span class="tag">兽</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="ticker">
+        <b>云中客</b> 对 <b>赤霄</b> 造成 <em>128</em> 点伤害，触发「破甲」
+      </div>
+      <div class="command-row">
+        <button class="skill is-on">凝霜剑式</button>
+        <button class="skill">断水式</button>
+        <button class="skill">御灵术</button>
+        <button class="skill">换位</button>
+        <button class="end-turn">回 合 结 束</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="wenren.js"></script>
+</body>
+</html>

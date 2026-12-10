@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>寻道挂机 · UI 白模 12 套总览</title>
+<style>
+:root { --bg:#EDEDED; --card:#FFFFFF; --line:#C9C9C9; --ink:#262626; --ink2:#5C5C5C; --ink3:#8C8C8C; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--ink); font-family:"PingFang SC","Microsoft YaHei",sans-serif; }
+.wrap { max-width:1600px; margin:0 auto; padding:32px 32px 64px; }
+h1 { font-size:30px; }
+.lede { margin-top:10px; font-size:15px; line-height:1.7; color:var(--ink2); max-width:70em; }
+.rules { margin-top:20px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.rule { background:var(--card); border:1px solid var(--line); padding:14px 16px; }
+.rule h2 { font-size:12px; letter-spacing:.1em; color:var(--ink3); }
+.rule p { margin-top:6px; font-size:13px; line-height:1.6; color:var(--ink2); }
+.stage { margin-top:24px; background:var(--card); border:1px solid var(--line); }
+.bar { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+.bar a { color:var(--ink); }
+.bar span { margin-left:auto; color:var(--ink3); font-size:12px; }
+.frame { position:relative; width:100%; aspect-ratio:16/9; background:#F6F6F6; }
+.frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.picker { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; }
+.picker button { padding:8px 14px; font-size:13px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+.picker button.is-on { background:var(--ink); border-color:var(--ink); color:#fff; font-weight:700; }
+.cards { margin-top:22px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.card { background:var(--card); border:1px solid var(--line); padding:14px 16px; }
+.card h3 { font-size:15px; }
+.card .tagline { margin-top:2px; font-size:11px; letter-spacing:.1em; color:var(--ink3); }
+.card p { margin-top:8px; font-size:12.5px; line-height:1.6; color:var(--ink2); }
+.card a { display:inline-block; margin-top:10px; font-size:12px; color:var(--ink); }
+.foot { margin-top:26px; background:var(--card); border:1px solid var(--line); padding:18px 20px; }
+.foot h2 { font-size:15px; }
+.foot ul { margin-top:8px; padding-left:18px; }
+.foot li { font-size:13px; line-height:1.8; color:var(--ink2); }
+@media (max-width:1100px) { .rules,.cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>《寻道挂机》UI 白模 · 12 套框架</h1>
+  <p class="lede">全部按 mvp.md 的规则出骨架：灰阶线框、无图片、无动效、不接数值。每套都包含同一组七个界面状态——主 HUD、查怪浮窗、失败战报、配装、抽卡、装备二选一、离线邮件。差别只在骨架与入口位置。</p>
+
+  <div class="rules">
+    <div class="rule"><h2>必须常驻</h2><p>当前层 / 最高层 / 灵光 / 每秒产出 / 5v5 战场 / 主角能量与招式槽。</p></div>
+    <div class="rule"><h2>战斗永不暂停</h2><p>改配装、抽卡、看邮件都不断战斗；没有暂停、倍速、跳过。</p></div>
+    <div class="rule"><h2>改动下一场生效</h2><p>界面只写编辑态，本场继续按已生效快照运行。</p></div>
+    <div class="rule"><h2>只读客观数据</h2><p>战报只给伤害占比、承伤、死因；不给建议与引导。</p></div>
+  </div>
+
+  <div class="stage">
+    <div class="bar"><a id="openLink" href="s01.html" target="_blank" rel="noopener">在新窗口打开</a><span id="stageName">S01 · 顶带全宽</span></div>
+    <div class="frame"><iframe id="frame" src="s01.html" title="白模预览"></iframe></div>
+  </div>
+
+  <div class="picker"><button type="button" class="is-on" data-src="s01.html" data-name="S01 · 顶带全宽">S01</button><button type="button" class="" data-src="s02.html" data-name="S02 · 三栏对称">S02</button><button type="button" class="" data-src="s03.html" data-name="S03 · 右侧抽屉">S03</button><button type="button" class="" data-src="s04.html" data-name="S04 · 左侧导航栏">S04</button><button type="button" class="" data-src="s05.html" data-name="S05 · 全屏页 + 底导">S05</button><button type="button" class="" data-src="s06.html" data-name="S06 · Bento 仪表盘">S06</button><button type="button" class="" data-src="s07.html" data-name="S07 · 上下分割">S07</button><button type="button" class="" data-src="s08.html" data-name="S08 · 左右对半">S08</button><button type="button" class="" data-src="s09.html" data-name="S09 · 中心舞台">S09</button><button type="button" class="" data-src="s10.html" data-name="S10 · 顶部页签">S10</button><button type="button" class="" data-src="s11.html" data-name="S11 · 沉浸 HUD">S11</button><button type="button" class="" data-src="s12.html" data-name="S12 · 纵向卡片流">S12</button></div>
+  <div class="cards"><div class="card"><h3>S01 · 顶带全宽</h3><div class="tagline">经典横版</div><p>顶部资源带、全宽战场、底部主角条与功能带；面板整页替换战场。</p><a href="s01.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S02 · 三栏对称</h3><div class="tagline">双翼布局</div><p>左右双翼夹住中央战场；面板只在中央区替换，双翼常驻。</p><a href="s02.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S03 · 右侧抽屉</h3><div class="tagline">常驻战场</div><p>战场与主角条常驻左侧，右侧 696 宽抽屉承载总览与三个功能面板。</p><a href="s03.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S04 · 左侧导航栏</h3><div class="tagline">侧栏主导</div><p>左侧固定导航栏承载入口，主区顶部资源条常驻，面板只替换资源条以下。</p><a href="s04.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S05 · 全屏页 + 底导</h3><div class="tagline">移动式分页</div><p>顶部资源条与底部主导航常驻，战场与功能页互相整页替换。</p><a href="s05.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S06 · Bento 仪表盘</h3><div class="tagline">同屏卡片</div><p>战场大卡配右侧三张功能摘要卡同屏；打开配装时右列整体变成工作台。</p><a href="s06.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S07 · 上下分割</h3><div class="tagline">上战场下功能台</div><p>战场压到上方五成高度，下方是常驻的三列功能台；面板全页展开。</p><a href="s07.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S08 · 左右对半</h3><div class="tagline">1:1 分屏</div><p>左半屏战场与主角条，右半屏功能台；功能面板直接替换右半屏。</p><a href="s08.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S09 · 中心舞台</h3><div class="tagline">四角环绕</div><p>战场居于正中，四角挂资源、状态、入口与摘要；面板以大浮层盖住中央。</p><a href="s09.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S10 · 顶部页签</h3><div class="tagline">页签在上</div><p>顶部即页签，内容区整块切换，底部状态条常驻汇总本场数据。</p><a href="s10.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S11 · 沉浸 HUD</h3><div class="tagline">全屏舞台</div><p>战场铺满整屏，资源、入口、能量以悬浮件压在画面边缘；面板为中央浮层。</p><a href="s11.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>S12 · 纵向卡片流</h3><div class="tagline">移动式纵向</div><p>720 宽纵向卡片列居中，资源、战场、入口、邮件自上而下；面板占满整列并可滚动。</p><a href="s12.html" target="_blank" rel="noopener">打开白模 →</a></div></div>
+
+  <div class="foot">
+    <h2>怎么看</h2>
+    <ul>
+      <li>每页顶部可切换七个界面状态；键盘左右方向键也能翻。</li>
+      <li>「尺寸标注」默认开启，标出每个区块的宽高与左上角坐标，便于直接换算到 UMG 的 Canvas Panel。</li>
+      <li>「栅格」是 20px 与 120px 双层参考线；「安全区」是 40px 内缩框，对应 1920×1080 画布。</li>
+      <li>斜纹块一律是图片占位（Spine 立绘、图标），白模不放任何美术资源。</li>
+      <li>控件基元单独一页：<a href="controls.html">controls.html</a>。</li>
+      <li>基于 S04 左侧导航栏的 10 套风格变体：<a href="index-s04.html">index-s04.html</a>。</li>
+      <li>左侧六页导航（挂机 / 抽卡 / 装备 / 招式 / 秘术 / 灵宠）的 10 套：<a href="index-nav10.html">index-nav10.html</a>。</li>
+    </ul>
+  </div>
+</div>
+<script>
+(function () {
+  var frame = document.getElementById('frame');
+  var link = document.getElementById('openLink');
+  var name = document.getElementById('stageName');
+  var picks = document.querySelectorAll('.picker button');
+  for (var i = 0; i < picks.length; i += 1) {
+    picks[i].addEventListener('click', function () {
+      var src = this.getAttribute('data-src');
+      frame.src = src;
+      link.href = src;
+      name.textContent = this.getAttribute('data-name');
+      for (var j = 0; j < picks.length; j += 1) {
+        picks[j].classList.toggle('is-on', picks[j] === this);
+      }
+    });
+  }
+}());
+</script>
+</body>
+</html>

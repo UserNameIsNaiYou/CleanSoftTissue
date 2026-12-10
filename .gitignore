@@ -91,6 +91,7 @@ Server/data/
 __pycache__/
 
 # ---- AI tool directories: ignore everything, whitelist declarative config ----
+.gembridge/
 .workbuddy/
 .codebuddy/
 .agents/*

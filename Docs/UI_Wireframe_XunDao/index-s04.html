@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基于 S04 的 10 套风格白模</title>
+<style>
+:root { --bg:#EDEDED; --card:#FFFFFF; --line:#C9C9C9; --ink:#262626; --ink2:#5C5C5C; --ink3:#8C8C8C; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--ink); font-family:"PingFang SC","Microsoft YaHei",sans-serif; }
+.wrap { max-width:1600px; margin:0 auto; padding:32px 32px 64px; }
+h1 { font-size:28px; }
+.lede { margin-top:10px; font-size:15px; line-height:1.7; color:var(--ink2); max-width:70em; }
+.stage { margin-top:22px; background:var(--card); border:1px solid var(--line); }
+.bar { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+.bar a { color:var(--ink); }
+.bar span { margin-left:auto; font-size:12px; color:var(--ink3); }
+.frame { position:relative; width:100%; aspect-ratio:16/9; background:#F6F6F6; }
+.frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.picker { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; }
+.picker button { padding:8px 14px; font-size:13px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+.picker button.is-on { background:var(--ink); border-color:var(--ink); color:#fff; font-weight:700; }
+.cards { margin-top:22px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.card { background:var(--card); border:1px solid var(--line); padding:14px 16px; }
+.card h3 { font-size:15px; }
+.card .tagline { margin-top:2px; font-size:11px; letter-spacing:.1em; color:var(--ink3); }
+.card p { margin-top:8px; font-size:12.5px; line-height:1.6; color:var(--ink2); }
+.card a { display:inline-block; margin-top:10px; font-size:12px; color:var(--ink); }
+.back { display:inline-block; margin-top:20px; font-size:13px; color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>基于 S04 左侧导航栏的 10 套风格白模</h1>
+  <p class="lede">骨架统一为「左侧导航 + 主区」，差别全部落在风格层：线宽、圆角、字号层级、导航形态、信息密度、拼贴方式。每套仍然覆盖主 HUD、查怪浮窗、失败战报、配装、抽卡、装备二选一、离线邮件七个状态。</p>
+
+  <div class="stage">
+    <div class="bar"><a id="openLink" href="n01.html" target="_blank" rel="noopener">在新窗口打开</a><span id="stageName">N01 · 细线极简</span></div>
+    <div class="frame"><iframe id="frame" src="n01.html" title="白模预览"></iframe></div>
+  </div>
+
+  <div class="picker"><button type="button" class="is-on" data-src="n01.html" data-name="N01 · 细线极简">N01</button><button type="button" class="" data-src="n02.html" data-name="N02 · 重块工业">N02</button><button type="button" class="" data-src="n03.html" data-name="N03 · 圆角软体">N03</button><button type="button" class="" data-src="n04.html" data-name="N04 · 工程蓝图">N04</button><button type="button" class="" data-src="n05.html" data-name="N05 · 拼贴错落">N05</button><button type="button" class="" data-src="n06.html" data-name="N06 · 巨型排版">N06</button><button type="button" class="" data-src="n07.html" data-name="N07 · 窄轨图标">N07</button><button type="button" class="" data-src="n08.html" data-name="N08 · 双列侧栏">N08</button><button type="button" class="" data-src="n09.html" data-name="N09 · 折叠树">N09</button><button type="button" class="" data-src="n10.html" data-name="N10 · 全出血咬合">N10</button></div>
+  <div class="cards"><div class="card"><h3>N01 · 细线极简</h3><div class="tagline">留白 / 大字号 / 无框</div><p>只剩 1px 线与大字号数字，导航是纯文字列表；信息靠留白分组，不用卡片包裹。</p><a href="n01.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N02 · 重块工业</h3><div class="tagline">3px 粗框 / 深色导航 / 零圆角</div><p>所有区块 3px 黑框、零圆角；导航是整条深色立板，编号 01-04 当主视觉。</p><a href="n02.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N03 · 圆角软体</h3><div class="tagline">26px 圆角 / 胶囊 / 软灰</div><p>全部控件圆角化，导航是胶囊堆；战区是大圆角卡片，整体最松弛。</p><a href="n03.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N04 · 工程蓝图</h3><div class="tagline">点阵底 / 虚线框 / 刻度</div><p>点阵背景配虚线框与刻度条，导航像图签；整体是施工图气质。</p><a href="n04.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N05 · 拼贴错落</h3><div class="tagline">重叠 / 错位 / 硬投影</div><p>区块故意重叠错位，主角条压在战场左下角，导航是大小不一的方块。</p><a href="n05.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N06 · 巨型排版</h3><div class="tagline">76px 数字 / 大留白 / 黑色条带</div><p>资源用 76px 数字直接压在顶上，导航是巨型文字；主角条是一条黑色横带。</p><a href="n06.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N07 · 窄轨图标</h3><div class="tagline">64px 图标轨 / 全屏战场 / 悬浮件</div><p>导航只剩 64px 图标轨，战场铺满整屏，资源与入口都是悬浮小件。</p><a href="n07.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N08 · 双列侧栏</h3><div class="tagline">图标轨 + 二级导航</div><p>最左 72px 图标轨，第二列是 260px 二级导航，主区从 380 起；层级最清楚。</p><a href="n08.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N09 · 折叠树</h3><div class="tagline">分组导航 / 面包屑 / 密度高</div><p>导航按挂机 / 养成 / 资产 / 调试分组折叠；主区顶部加面包屑与页签。</p><a href="n09.html" target="_blank" rel="noopener">打开白模 →</a></div><div class="card"><h3>N10 · 全出血咬合</h3><div class="tagline">零边距 / 块块相咬 / 硬网格</div><p>导航与内容全部贴边，区块之间没有间隙，只靠接缝线分块，最硬朗。</p><a href="n10.html" target="_blank" rel="noopener">打开白模 →</a></div></div>
+
+  <a class="back" href="index.html">← 返回 12 套框架总览</a>
+</div>
+<script>
+(function () {
+  var frame = document.getElementById('frame');
+  var link = document.getElementById('openLink');
+  var name = document.getElementById('stageName');
+  var picks = document.querySelectorAll('.picker button');
+  for (var i = 0; i < picks.length; i += 1) {
+    picks[i].addEventListener('click', function () {
+      var src = this.getAttribute('data-src');
+      frame.src = src;
+      link.href = src;
+      name.textContent = this.getAttribute('data-name');
+      for (var j = 0; j < picks.length; j += 1) {
+        picks[j].classList.toggle('is-on', picks[j] === this);
+      }
+    });
+  }
+}());
+</script>
+</body>
+</html>

@@ -9,3 +9,9 @@ Battle.Effect.GhostBuff,"(TagName=""Battle.Effect.GhostBuff"")",303,fx_ghost_buf
 Battle.Effect.BlueArray,"(TagName=""Battle.Effect.BlueArray"")",304,fx_blue_array,"(TagName=""Unit.Spine.Effect.fx_blue_array"")",Caster,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
 Battle.Effect.RedArray,"(TagName=""Battle.Effect.RedArray"")",305,fx_red_array,"(TagName=""Unit.Spine.Effect.fx_red_array"")",Caster,"(X=0.0,Y=0.0)",1.0,0.0,idle,2.0
 Battle.Effect.AbsorbLine,"(TagName=""Battle.Effect.AbsorbLine"")",306,fx_absorb_line,"(TagName=""Unit.Spine.Effect.fx_absorb_line"")",Projectile,"(X=0.0,Y=0.0)",1.0,700.0,idle,2.0
+Battle.Effect.UltScreen,"(TagName=""Battle.Effect.UltScreen"")",401,fx_blue_array,"(TagName=""Unit.Spine.Effect.fx_blue_array"")",FullScreen,"(X=0.0,Y=0.0)",1.6,0.0,idle,1.2
+Battle.Effect.UltBurst,"(TagName=""Battle.Effect.UltBurst"")",402,fx_red_array,"(TagName=""Unit.Spine.Effect.fx_red_array"")",FullScreen,"(X=0.0,Y=0.0)",1.4,0.0,idle,1.0
+Battle.Effect.HitSparkA,"(TagName=""Battle.Effect.HitSparkA"")",203,fx_fire_hit,"(TagName=""Unit.Spine.Effect.fx_fire_hit"")",Target,"(X=0.0,Y=0.0)",0.9,0.0,idle,0.6
+Battle.Effect.HitSparkB,"(TagName=""Battle.Effect.HitSparkB"")",204,fx_black_hit,"(TagName=""Unit.Spine.Effect.fx_black_hit"")",Target,"(X=12.0,Y=0.0)",1.1,0.0,idle,0.6
+Battle.Effect.HealGlow,"(TagName=""Battle.Effect.HealGlow"")",307,fx_absorb_line,"(TagName=""Unit.Spine.Effect.fx_absorb_line"")",Caster,"(X=0.0,Y=0.0)",1.0,0.0,idle,1.0
+Battle.Effect.ShieldLoop,"(TagName=""Battle.Effect.ShieldLoop"")",308,fx_magic_shield,"(TagName=""Unit.Spine.Effect.fx_magic_shield"")",BuffLoop,"(X=0.0,Y=0.0)",1.0,0.0,idle,999.0

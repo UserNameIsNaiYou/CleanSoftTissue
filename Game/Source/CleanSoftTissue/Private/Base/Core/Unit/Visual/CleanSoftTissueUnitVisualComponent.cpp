@@ -307,6 +307,15 @@ void UCleanSoftTissueUnitVisualComponent::SetAnimationPaused(bool bInPaused)
 	SyncSpineTimeScale();
 }
 
+void UCleanSoftTissueUnitVisualComponent::SetUnitTint(const FLinearColor& InTint)
+{
+	CurrentTint = InTint;
+	if (USpineSkeletonRendererComponent* RendererComp = Cast<USpineSkeletonRendererComponent>(SpineRendererComponent))
+	{
+		RendererComp->Color = InTint;
+	}
+}
+
 void UCleanSoftTissueUnitVisualComponent::SyncSpineTimeScale()
 {
 	if (USpineSkeletonAnimationComponent* AnimComp = Cast<USpineSkeletonAnimationComponent>(SpineAnimationComponent))

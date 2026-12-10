@@ -9,7 +9,7 @@ ACleanSoftTissueGameMode::ACleanSoftTissueGameMode()
 {
 	PlayerControllerClass = ACleanSoftTissuePlayerController::StaticClass();
 	PrimaryActorTick.bCanEverTick = true;
-	StartupScenarioTag = FGameplayTag::RequestGameplayTag("Scenario.Default");
+	StartupScenarioTag = FGameplayTag::RequestGameplayTag("Scenario.XunDao");
 }
 
 void ACleanSoftTissueGameMode::BeginPlay()
@@ -50,26 +50,22 @@ void ACleanSoftTissueGameMode::InitializeScenarios()
 		ScenarioSubsystem->RegisterScenario(Pair.Key, Pair.Value);
 	}
 
-	const FGameplayTag LobbyTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Lobby")), false);
-	if (LobbyTag.IsValid() && !ScenarioSubsystem->IsRegistered(LobbyTag))
+	//寻道挂机主玩法按类路径兜底注册，GameMode保持对具体玩法零编译依赖
+	const FGameplayTag XunDaoTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.XunDao")), false);
+	if (XunDaoTag.IsValid() && !ScenarioSubsystem->IsRegistered(XunDaoTag))
 	{
-		if (UClass* LobbyClass = StaticLoadClass(ACleanSoftTissueScenarioBase::StaticClass(), nullptr, TEXT("/Script/CleanSoftTissue.CleanSoftTissueScenarioLobby")))
+		if (UClass* XunDaoClass = StaticLoadClass(ACleanSoftTissueScenarioBase::StaticClass(), nullptr, TEXT("/Script/CleanSoftTissue.XunDaoScenario")))
 		{
-			ScenarioSubsystem->RegisterScenario(LobbyTag, LobbyClass);
-		}
-	}
-	const FGameplayTag MatchTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Match")), false);
-	if (MatchTag.IsValid() && !ScenarioSubsystem->IsRegistered(MatchTag))
-	{
-		if (UClass* MatchClass = StaticLoadClass(ACleanSoftTissueScenarioBase::StaticClass(), nullptr, TEXT("/Script/CleanSoftTissue.CleanSoftTissueScenarioMatch")))
-		{
-			ScenarioSubsystem->RegisterScenario(MatchTag, MatchClass);
+			ScenarioSubsystem->RegisterScenario(XunDaoTag, XunDaoClass);
 		}
 	}
 
-	const FGameplayTag EffectiveStartupTag = (bPreferLobbyOnStartup && LobbyTag.IsValid() && ScenarioSubsystem->IsRegistered(LobbyTag))
-		? LobbyTag
-		: StartupScenarioTag;
+	FGameplayTag EffectiveStartupTag = StartupScenarioTag;
+	if (XunDaoTag.IsValid() && ScenarioSubsystem->IsRegistered(XunDaoTag))
+	{
+		//仓库主玩法即寻道挂机，蓝图里残留的旧启动标签不再生效
+		EffectiveStartupTag = XunDaoTag;
+	}
 
 	FString EnterError;
 	if (!ScenarioSubsystem->EnterScenario(EffectiveStartupTag, EnterError))

@@ -32,6 +32,7 @@ enum class EBattleTriggerTiming : uint8
 	OnCrit UMETA(DisplayName = "暴击后"),
 	OnDodge UMETA(DisplayName = "闪避后"),
 	OnDamaged UMETA(DisplayName = "受击后"),
+	OnKill UMETA(DisplayName = "击杀后"),
 	OnHpBelowThreshold UMETA(DisplayName = "血线跌破"),
 };
 
@@ -122,6 +123,7 @@ struct CLEANSOFTTISSUE_API FBattleAtomicEffectSpec
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") bool bCanCrit = true; //是否参与暴击判定
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") bool bIgnoreDodge = false; //是否无视闪避
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") bool bIsPetDamage = false; //是否走灵兽增减伤乘区
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect") bool bIndirectDamage = false; //是否记为间接伤害，跳过受击事件与吸血
 	//原语与数值
 
 	//Buff与原语共用参数

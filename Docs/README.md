@@ -68,6 +68,9 @@
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
 | `Docs/grill-me/Plan_AntigravityToCodeBuddyDelegation.md` | 人 + AI | 已废弃 | 早期 Antigravity 单向派单 CodeBuddy 协同方案（已取消派单机制，规则与脚本已移除） |
+| `Docs/grill-me/Plan_M2_XunDaoBattle.md` | 人 + AI | 待批准 | 《寻道挂机》M2 战斗里程碑执行规格：实测已实现项清单、5 个战斗核真缺陷、3 张缺资产表补齐、战报口径补齐、权限门清单与 8 条验收标准 |
+| `Docs/grill-me/Plan_M3M4M5_XunDaoDelivery.md` | 人 + AI | 待批准 | 《寻道挂机》M3~M5 执行规格：M3 经济／抽卡／配装的已实现清单与 2 处接缝、M4 六面板无头烤制与 Lua 绑定、M5 12 项实机验收与打包收口 |
+| `Docs/grill-me/Plan_M6_SkillPresentation.md` | 人 + AI | 待批准 | 《寻道挂机》M6 技能表现规格：顿帧／震屏／闪白／击退／粒子／伤害数字／分层音效七项的表现术语对照、T0~T3 分层策略、性能预算与五步施工顺序 |
 | `Docs/grill-me/Plan_SchemeD_CombatOverhaul.md` | 人+AI | 生效 | 方案D战斗与构筑重构总蓝图：单主角斩首制、动态堆栈5单位（`SpawnPlacement`/`TargetPolicy`/`OverflowPolicy`）、Brotato属性派生与4大流派、ISMC三层渲染规格、9接缝与Phase 1（含20局标定）/Phase 2分期施工清单 |
 | `Docs/grill-me/Plan_SchemeD_Phase2_ConfigSpec.md` | 人+AI | 生效 | 方案D Phase 2完整内容与CSV配表规格书：8召唤物（对齐`T_SummonAtlas_2048` 0~7）、12宠独立可战死属性、招式与灵宠技极少数破例`TargetPolicy`标定、10门召唤/亡语/溢灵秘术与4道体Phase 2平衡校准 |
 | `Docs/grill-me/Plan_OnlineSAPArchitecture.md` | 人 + AI | 生效 | 轻联网三玩法与服务端战报演出架构总蓝图：Go + SQLite服务端、HTTP/WS协议、战报剧本结构、统一`ShopTier`商店、客户端减法清单与M0~M5分期施工路线 |
@@ -84,6 +87,8 @@
 | 文档 | 读者 | 状态 | 用途 |
 | --- | --- | --- | --- |
 | `Docs/UI_Design_V3_SAP/` | 人 | 现行 | UI 视觉第三版四方向（宋卷、敦煌、圆相、Bento），其中 Bento 方向已落地为现行 UI |
+| `Docs/UI_Wireframe_XunDao/` | 人 | 现行 | 《寻道挂机》MVP 的 32 套 UI 白模（12 套整体框架 + S04 的 10 套风格变体 + 左侧六页导航的 10 套）+ 控件库 + 生成器脚本 |
+| `Docs/UI_Design_V4_Wenren/` | 人 | 现行 | 文人水墨·高明调风格对照台：大厅与战斗 HUD 静态稿、墨阶表、现有 Token 对比度审计；纯 CSS 与内联 SVG 生成，双击直开 |
 | `Docs/Reference/BattleDeferredFeatures.md` | 人 + AI | 参考 | 战斗能力延后实现清单 (原在源码树 `Private/Gameplay/Battle/Abilities/`) |
 | `Docs/SuperPetsAuto/` | 人 + AI | 参考 | 《Super Auto Pets》逆向资料与四份架构/对局/玩法/回放技能分析报告 |
 

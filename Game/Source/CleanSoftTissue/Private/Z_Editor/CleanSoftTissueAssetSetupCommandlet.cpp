@@ -27,6 +27,8 @@
 #include "Factories/BlueprintFactory.h"
 #include "Factories/DataAssetFactory.h"
 #include "Gameplay/Battle/CleanSoftTissueScenarioBattle.h"
+#include "Gameplay/XunDao/UI/XunDaoWidgetBase.h"
+#include "UnLuaInterface.h"
 #include "Gameplay/Default/CleanSoftTissueScenarioDefault.h"
 #include "GameplayTagContainer.h"
 #include "IAssetTools.h"
@@ -290,7 +292,7 @@ namespace
 		return ScenarioBlueprint->Status != BS_Error;
 	}
 
-	//把GameMode启动玩法切换为Scenario.Default，并在玩法表中同时注册Default与Battle
+	//把GameMode启动玩法切换为Scenario.XunDao，并只注册寻道挂机主玩法
 	bool ConfigureGameModeBlueprint(UBlueprint* Blueprint, UBlueprint* DefaultScenarioBlueprint, UBlueprint* BattleScenarioBlueprint)
 	{
 		if (!Blueprint || !Blueprint->GeneratedClass)
@@ -299,10 +301,11 @@ namespace
 		}
 		UObject* Cdo = Blueprint->GeneratedClass->GetDefaultObject();
 
+		//主形态即寻道挂机，启动玩法固定为Scenario.XunDao
 		if (FStructProperty* TagProperty = CastField<FStructProperty>(Cdo->GetClass()->FindPropertyByName(TEXT("StartupScenarioTag"))))
 		{
 			FGameplayTag* TagValue = TagProperty->ContainerPtrToValuePtr<FGameplayTag>(Cdo);
-			*TagValue = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Default")));
+			*TagValue = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.XunDao")));
 		}
 		else
 		{
@@ -320,19 +323,24 @@ namespace
 		FScriptMapHelper MapHelper(MapProperty, MapPtr);
 		MapHelper.EmptyValues();
 
+		UClass* XunDaoScenarioClass = StaticLoadClass(ACleanSoftTissueScenarioBase::StaticClass(), nullptr,
+			TEXT("/Script/CleanSoftTissue.XunDaoScenario"));
+		if (!XunDaoScenarioClass)
+		{
+			LogSetupMessage(TEXT("error: XunDaoScenario class not found"));
+			return false;
+		}
+		FGameplayTag XunDaoKey = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.XunDao")));
+		TSubclassOf<ACleanSoftTissueScenarioBase> XunDaoValue = XunDaoScenarioClass;
+		MapHelper.AddPair(&XunDaoKey, &XunDaoValue);
+
+		//默认展示玩法保留注册，供非战斗展示与骨骼验证使用，但不再作为启动玩法
 		UClass* DefaultScenarioClass = (DefaultScenarioBlueprint && DefaultScenarioBlueprint->GeneratedClass)
 			? static_cast<UClass*>(DefaultScenarioBlueprint->GeneratedClass)
 			: ACleanSoftTissueScenarioDefault::StaticClass();
 		FGameplayTag DefaultKey = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Default")));
 		TSubclassOf<ACleanSoftTissueScenarioBase> DefaultValue = DefaultScenarioClass;
 		MapHelper.AddPair(&DefaultKey, &DefaultValue);
-
-		UClass* BattleScenarioClass = (BattleScenarioBlueprint && BattleScenarioBlueprint->GeneratedClass)
-			? static_cast<UClass*>(BattleScenarioBlueprint->GeneratedClass)
-			: ACleanSoftTissueScenarioBattle::StaticClass();
-		FGameplayTag BattleKey = FGameplayTag::RequestGameplayTag(FName(TEXT("Scenario.Battle")));
-		TSubclassOf<ACleanSoftTissueScenarioBase> BattleValue = BattleScenarioClass;
-		MapHelper.AddPair(&BattleKey, &BattleValue);
 
 		Cdo->PostEditChange();
 		return true;
@@ -377,8 +385,17 @@ namespace
 		struct FUIListEntry { FString Key; FString WidgetClassPath; int32 ZOrder; };
 		const FUIListEntry Entries[] = {
 			{ TEXT("MainShell"), TEXT("/Game/UserWidget/Main/WBP_MainShell.WBP_MainShell_C"), 50 },
-			{ TEXT("hud"),       TEXT("/Game/UserWidget/Battle/WBP_BattleHUD.WBP_BattleHUD_C"), 80 },
-			{ TEXT("GM"),        TEXT("/Game/UserWidget/Dev/WBP_GM.WBP_GM_C"),                  90 },
+			{ TEXT("XunDaoHud"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoHud.WBP_XunDaoHud_C"), 60 },
+			{ TEXT("XunDaoGacha"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoGacha.WBP_XunDaoGacha_C"), 70 },
+			{ TEXT("XunDaoEquip"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoEquip.WBP_XunDaoEquip_C"), 70 },
+			{ TEXT("XunDaoSkill"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoSkill.WBP_XunDaoSkill_C"), 70 },
+			{ TEXT("XunDaoArt"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoArt.WBP_XunDaoArt_C"), 70 },
+			{ TEXT("XunDaoPet"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoPet.WBP_XunDaoPet_C"), 70 },
+			{ TEXT("XunDaoMonsterDetail"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoMonsterDetail.WBP_XunDaoMonsterDetail_C"), 90 },
+			{ TEXT("XunDaoBattleReport"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoBattleReport.WBP_XunDaoBattleReport_C"), 90 },
+			{ TEXT("XunDaoEquipDecision"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoEquipDecision.WBP_XunDaoEquipDecision_C"), 90 },
+			{ TEXT("XunDaoMail"), TEXT("/Game/UserWidget/XunDao/WBP_XunDaoMail.WBP_XunDaoMail_C"), 90 },
+			{ TEXT("GM"),        TEXT("/Game/UserWidget/Dev/WBP_GM.WBP_GM_C"),                  99 },
 		};
 
 		DataTable->EmptyTable();
@@ -767,6 +784,21 @@ namespace
 		{
 			++FailCount;
 		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Floor_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Floor.DT_Floor"), FXunDaoFloorConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Equipment_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_Equipment.DT_Equipment"), FXunDaoEquipmentBaseRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_GachaPool_Import.csv"), BattlePackCsvRoot),
+			TEXT("/Game/Data/DT_GachaPool.DT_GachaPool"), FXunDaoGachaPoolConfigRow::StaticStruct(), AssetsToSave))
+		{
+			++FailCount;
+		}
 
 		for (UObject* AssetToSave : AssetsToSave)
 		{
@@ -800,6 +832,138 @@ int32 UCleanSoftTissueAssetSetupCommandlet::Main(const FString& Params)
 		const int32 BattlePackFailCount = RunImportBattlePack();
 		LogSetupMessage(FString::Printf(TEXT("ImportBattlePack finished failCount=%d"), BattlePackFailCount));
 		return BattlePackFailCount;
+	}
+
+	//面板父类修正模式：把寻道挂机十个面板统一挂到UXunDaoWidgetBase以建立Lua绑定
+	if (Params.Contains(TEXT("-FixWidgetParent")))
+	{
+		LogSetupMessage(TEXT("mode=FixWidgetParent"));
+		static const TCHAR* XunDaoWidgetPaths[] = {
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoHud.WBP_XunDaoHud"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoGacha.WBP_XunDaoGacha"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoEquip.WBP_XunDaoEquip"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoSkill.WBP_XunDaoSkill"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoArt.WBP_XunDaoArt"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoPet.WBP_XunDaoPet"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoMonsterDetail.WBP_XunDaoMonsterDetail"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoBattleReport.WBP_XunDaoBattleReport"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoEquipDecision.WBP_XunDaoEquipDecision"),
+			TEXT("/Game/UserWidget/XunDao/WBP_XunDaoMail.WBP_XunDaoMail"),
+		};
+		int32 WidgetFailCount = 0;
+		for (const TCHAR* WidgetPath : XunDaoWidgetPaths)
+		{
+			UBlueprint* WidgetBlueprint = LoadBlueprintAsset(WidgetPath);
+			if (!WidgetBlueprint)
+			{
+				LogSetupMessage(FString::Printf(TEXT("error: widget missing %s"), WidgetPath));
+				++WidgetFailCount;
+				continue;
+			}
+			//面板已由烤制命令以UUserWidget父子关系重建，这里只做父类巡检
+			//回滚：强制把父类改回UUserWidget，不依赖IsChildOf判断
+			WidgetBlueprint->ParentClass = UUserWidget::StaticClass();
+			LogSetupMessage(FString::Printf(TEXT("force parent UUserWidget asset=%s"), WidgetPath));
+			FKismetEditorUtilities::CompileBlueprint(WidgetBlueprint, EBlueprintCompileOptions::None);
+			if (WidgetBlueprint->Status == BS_Error)
+			{
+				LogSetupMessage(FString::Printf(TEXT("error: widget compile failed %s"), WidgetPath));
+				++WidgetFailCount;
+				continue;
+			}
+			if (!SaveObjectPackage(WidgetBlueprint))
+			{
+				++WidgetFailCount;
+			}
+		}
+		LogSetupMessage(FString::Printf(TEXT("FixWidgetParent finished failCount=%d"), WidgetFailCount));
+		return WidgetFailCount;
+	}
+
+	//GameMode启动玩法修正模式：只把启动玩法钉到Scenario.XunDao并保存蓝图
+	if (Params.Contains(TEXT("-FixGameMode")))
+	{
+		LogSetupMessage(TEXT("mode=FixGameMode"));
+		UBlueprint* GameModeBlueprint = LoadBlueprintAsset(GameModeBlueprintPath);
+		if (!GameModeBlueprint)
+		{
+			LogSetupMessage(TEXT("error: GameMode blueprint asset not found"));
+			return 1;
+		}
+		UBlueprint* DefaultScenarioBlueprint = LoadBlueprintAsset(DefaultScenarioBlueprintPath);
+		if (!EnsureBlueprintParentClass(GameModeBlueprint, ACleanSoftTissueGameMode::StaticClass(), TEXT("GameMode"))
+			|| !ConfigureGameModeBlueprint(GameModeBlueprint, DefaultScenarioBlueprint, nullptr))
+		{
+			LogSetupMessage(TEXT("error: GameMode blueprint configure failed"));
+			return 1;
+		}
+		FKismetEditorUtilities::CompileBlueprint(GameModeBlueprint, EBlueprintCompileOptions::None);
+		if (GameModeBlueprint->Status == BS_Error)
+		{
+			LogSetupMessage(TEXT("error: GameMode blueprint compile failed"));
+			return 1;
+		}
+		if (!SaveObjectPackage(GameModeBlueprint))
+		{
+			LogSetupMessage(TEXT("error: GameMode blueprint save failed"));
+			return 1;
+		}
+		LogSetupMessage(TEXT("FixGameMode finished startup=Scenario.XunDao"));
+		return 0;
+	}
+
+	//UI注册表单独重建模式：只重建DT_UIList，不触碰Spine导入与蓝图校对
+	if (Params.Contains(TEXT("-RebuildUIList")))
+	{
+		LogSetupMessage(TEXT("mode=RebuildUIList"));
+		if (!RebuildUIListDataTable())
+		{
+			return 1;
+		}
+		UObject* UIListAsset = StaticLoadObject(UDataTable::StaticClass(), nullptr, UIListDataTablePath);
+		if (!UIListAsset || !SaveObjectPackage(UIListAsset))
+		{
+			LogSetupMessage(TEXT("error: UIList save failed"));
+			return 1;
+		}
+		LogSetupMessage(TEXT("RebuildUIList finished"));
+		return 0;
+	}
+
+	//数据表单独重建模式：只按CSV重建配置表，不触碰Spine导入与世界资产
+	if (Params.Contains(TEXT("-ImportXunDaoTables")))
+	{
+		LogSetupMessage(TEXT("mode=ImportXunDaoTables"));
+		TArray<UObject*> TableAssets;
+		int32 TableFailCount = 0;
+		const TCHAR* TableCsvRoot = TEXT("Config/Csv");
+
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Character_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_Character.DT_Character"), FCharacterConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Pet_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_Pet.DT_Pet"), FPetConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Trick_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_Trick.DT_Trick"), FTrickConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Occultism_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_Occultism.DT_Occultism"), FOccultismConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_BattleEffect_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_BattleEffect.DT_BattleEffect"), FBattleEffectConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Floor_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_Floor.DT_Floor"), FXunDaoFloorConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_Equipment_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_Equipment.DT_Equipment"), FXunDaoEquipmentBaseRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+		if (!RebuildDataTableFromCsv(FString::Printf(TEXT("%s/DT_GachaPool_Import.csv"), TableCsvRoot),
+			TEXT("/Game/Data/DT_GachaPool.DT_GachaPool"), FXunDaoGachaPoolConfigRow::StaticStruct(), TableAssets)) { ++TableFailCount; }
+
+		for (UObject* TableAsset : TableAssets)
+		{
+			if (!SaveObjectPackage(TableAsset))
+			{
+				++TableFailCount;
+			}
+		}
+		LogSetupMessage(FString::Printf(TEXT("ImportXunDaoTables finished tables=%d failCount=%d"), TableAssets.Num(), TableFailCount));
+		return TableFailCount;
 	}
 
 	int32 FailCount = 0;

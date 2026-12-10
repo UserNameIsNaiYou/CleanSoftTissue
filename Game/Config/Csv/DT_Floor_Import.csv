@@ -1,0 +1,11 @@
+Name,FloorID,bIsBossFloor,DisplayName,EnemyFormation,OnlineSpiritPerSec,FirstClearSpiritBonus,DropItemLevel,RarityWeights
+Floor.1,1,false,第一层 荒草坡,"((TagName=""Unit.Character.Monster.100001""))",1,50,1,"(60.0,25.0,12.0,3.0)"
+Floor.2,2,false,第二层 碎石径,"((TagName=""Unit.Character.Monster.100002""),(TagName=""Unit.Character.Monster.100003""))",2,60,1,"(60.0,25.0,12.0,3.0)"
+Floor.3,3,false,第三层 幽林,"((TagName=""Unit.Character.Monster.100003""),(TagName=""Unit.Character.Monster.100004""),(TagName=""Unit.Character.Monster.100005""))",4,80,2,"(60.0,25.0,12.0,3.0)"
+Floor.4,4,false,第四层 断崖,"((TagName=""Unit.Character.Monster.100005""),(TagName=""Unit.Character.Monster.100006""),(TagName=""Unit.Character.Monster.100007""))",6,100,2,"(50.0,28.0,17.0,5.0)"
+Floor.5,5,true,第五层 镇妖塔,"((TagName=""Unit.Character.Monster.100004""),(TagName=""Unit.Character.Boss.101001""))",9,200,3,"(50.0,28.0,17.0,5.0)"
+Floor.6,6,false,第六层 寒潭,"((TagName=""Unit.Character.Monster.100005""),(TagName=""Unit.Character.Monster.100006""),(TagName=""Unit.Character.Monster.100008""))",12,120,3,"(50.0,28.0,17.0,5.0)"
+Floor.7,7,false,第七层 血壤,"((TagName=""Unit.Character.Monster.100006""),(TagName=""Unit.Character.Monster.100007""),(TagName=""Unit.Character.Monster.100008""))",16,140,4,"(40.0,30.0,22.0,8.0)"
+Floor.8,8,false,第八层 雷池,"((TagName=""Unit.Character.Monster.100007""),(TagName=""Unit.Character.Monster.100008""),(TagName=""Unit.Character.Monster.100001""))",20,160,4,"(40.0,30.0,22.0,8.0)"
+Floor.9,9,false,第九层 剑冢,"((TagName=""Unit.Character.Monster.100008""),(TagName=""Unit.Character.Monster.100002""),(TagName=""Unit.Character.Monster.100003""),(TagName=""Unit.Character.Monster.100004""))",26,200,5,"(40.0,30.0,22.0,8.0)"
+Floor.10,10,true,第十层 天关,"((TagName=""Unit.Character.Monster.100006""),(TagName=""Unit.Character.Monster.100007""),(TagName=""Unit.Character.Boss.101002""))",34,400,5,"(30.0,30.0,28.0,12.0)"

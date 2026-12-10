@@ -1,0 +1,5 @@
+Name,PoolType,UnlockFloor,PullCost,DismantleReturnRate,SoftPityStart,SoftPityBonusPerPull,EntryIDs
+Pool.Equipment,Equipment,0,100,0.3,50,0.02,"(Equip_Slot01,Equip_Slot02,Equip_Slot03,Equip_Slot04,Equip_Slot05,Equip_Slot06,Equip_Slot07,Equip_Slot08,Equip_Slot09,Equip_Slot10,Equip_Slot11,Equip_Slot12)"
+Pool.Skill,Skill,1,100,0.3,50,0.02,"(Battle.Trick.Active.SingleBurst,Battle.Trick.Active.AreaOfEffect,Battle.Trick.Active.DamageOverTime,Battle.Trick.Active.HealShield,Battle.Trick.Active.Stun)"
+Pool.SecretArt,SecretArt,2,100,0.3,50,0.02,"(Battle.Occultism.XunDao.StartShield,Battle.Occultism.XunDao.LowHpBoost,Battle.Occultism.XunDao.HitCounter)"
+Pool.Pet,Pet,3,100,0.3,50,0.02,"(Unit.Pet.111001,Unit.Pet.112002,Unit.Pet.113001)"

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文人水墨 · 高明调 ｜ 标题大厅</title>
+<meta name="description" content="CleanSoftTissue 界面风格对照：文人写意水墨、高明调、纸白亮底，标题大厅静态稿。">
+<link rel="stylesheet" href="wenren.css">
+<style>
+  /* 标题大厅：非对称左文右画，明度重心全部压在纸白以上 */
+  .lobby-left {
+    position: absolute;
+    left: 112px;
+    top: 150px;
+    width: 720px;
+  }
+  .brand { display: flex; align-items: flex-start; gap: 26px; }
+  .wordmark {
+    font-family: var(--font-kai);
+    font-size: 104px;
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: .10em;
+    color: var(--ink-5);
+    text-shadow: 0 0 30px rgba(58, 66, 60, .10);
+  }
+  .brand-sub {
+    margin-top: 10px;
+    font-family: var(--font-kai);
+    font-size: 34px;
+    letter-spacing: .40em;
+    color: var(--ink-3);
+  }
+  .tagline {
+    margin-top: 34px;
+    font-size: 17px;
+    letter-spacing: .30em;
+    color: var(--ink-2);
+  }
+  .cta {
+    margin-top: 56px;
+    width: 100%;
+    height: 96px;
+    border-radius: var(--r-pill);
+    background: var(--green);
+    color: #FFFFFF;
+    font-size: 23px;
+    letter-spacing: .44em;
+    text-indent: .44em;
+    transition: background-color 140ms ease;
+  }
+  .cta:hover { background: var(--green-deep); }
+  .ghost-grid {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .ghost {
+    position: relative;
+    height: 66px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, .55);
+    font-size: 16px;
+    letter-spacing: .22em;
+    text-indent: .22em;
+    color: var(--ink-3);
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+  .ghost:hover { border-color: var(--green); color: var(--green); }
+  .ghost.is-danger { border-color: rgba(196, 84, 62, .45); color: var(--vermilion); }
+  .ghost.is-danger:hover { background: var(--vermilion-soft); }
+  .dot {
+    position: absolute;
+    top: 16px;
+    right: 26px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--vermilion);
+  }
+  .meta {
+    position: absolute;
+    right: 56px;
+    bottom: 44px;
+    font-family: var(--font-num);
+    font-size: 12px;
+    letter-spacing: .12em;
+    color: var(--ink-2);
+  }
+
+  /* 右侧主视觉：圆相 + 墨团占位 */
+  .enso {
+    position: absolute;
+    left: 950px;
+    top: 206px;
+    width: 660px;
+    height: 660px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(58, 66, 60, .12);
+  }
+  .enso::before {
+    content: "";
+    position: absolute;
+    inset: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(58, 66, 60, .06);
+  }
+  .enso::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    background: conic-gradient(from 205deg, rgba(58, 66, 60, .26), rgba(58, 66, 60, .04) 34%, transparent 46%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  }
+  .figure, .familiar {
+    position: absolute;
+    filter: blur(7px);
+    background: radial-gradient(ellipse at 50% 32%, rgba(58, 66, 60, .52), rgba(58, 66, 60, .16) 62%, rgba(58, 66, 60, 0) 76%);
+  }
+  .figure {
+    left: 1128px;
+    top: 292px;
+    width: 246px;
+    height: 392px;
+    border-radius: 48% 48% 42% 42% / 56% 56% 44% 44%;
+  }
+  .familiar {
+    left: 1332px;
+    top: 520px;
+    width: 176px;
+    height: 168px;
+    border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%;
+    opacity: .82;
+  }
+  .petal {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50% 0 50% 50%;
+    background: rgba(196, 84, 62, .30);
+    filter: blur(.6px);
+  }
+  .stage-caption {
+    position: absolute;
+    right: 68px;
+    top: 400px;
+    writing-mode: vertical-rl;
+    font-size: 12px;
+    letter-spacing: .34em;
+    color: var(--ink-1);
+  }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div class="page-title">
+    文人水墨 · 高明调 ｜ 标题大厅
+    <small>纸白主导 · 墨阶分层 · 无暗色场 · 无投影</small>
+  </div>
+  <div class="page-nav">
+    <a class="nav-btn" href="index.html">对照台</a>
+    <span class="nav-btn is-on">大厅</span>
+    <a class="nav-btn" href="battle.html">战斗 HUD</a>
+    <button class="nav-btn" data-modal="paper">弹窗：纸蒙翳</button>
+    <button class="nav-btn is-warn" data-modal="legacy">对比：旧暗罩</button>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+    <div class="grain"></div>
+    <div class="wash w-far"></div>
+    <div class="wash w-mid"></div>
+    <div class="wash w-qing"></div>
+    <div class="wash w-near"></div>
+    <div class="wash w-water"></div>
+
+    <div class="branch" style="right: 120px; top: 236px; width: 460px; transform: rotate(-13deg);"></div>
+    <div class="branch" style="right: 60px; top: 300px; width: 300px; transform: rotate(-22deg); opacity: .7;"></div>
+
+    <div class="enso"></div>
+    <div class="figure"></div>
+    <div class="familiar"></div>
+    <div class="petal" style="left: 1082px; top: 372px;"></div>
+    <div class="petal" style="left: 1436px; top: 306px;"></div>
+    <div class="petal" style="left: 1398px; top: 422px;"></div>
+    <div class="stage-caption">主视觉占位 · 剑修与灵宠立绘</div>
+
+    <div class="lobby-left">
+      <div class="brand">
+        <div class="seal">論劍</div>
+        <div>
+          <h1 class="wordmark">清风剑域</h1>
+          <div class="brand-sub">灵宠论剑</div>
+        </div>
+      </div>
+
+      <p class="tagline">青岚水墨 · 灵宠同行</p>
+
+      <button class="cta">开 始 游 戏</button>
+
+      <div class="ghost-grid">
+        <button class="ghost">设 置</button>
+        <button class="ghost">公 告<span class="dot"></span></button>
+        <button class="ghost">关 于</button>
+        <button class="ghost is-danger">退出游戏</button>
+      </div>
+    </div>
+
+    <div class="meta">v0.9.3 · Build 20261210</div>
+
+    <div class="modal-layer">
+      <div class="scrim"></div>
+      <div class="modal">
+        <h3>设 置</h3>
+        <p class="modal-note">遮罩使用暖灰 22% + 2px 失焦，弹窗靠纸白与发丝线浮起</p>
+        <div class="modal-row"><span>音效音量</span><span>70</span></div>
+        <div class="modal-row"><span>画质档位</span><span>高</span></div>
+        <div class="modal-row"><span>战斗加速</span><span>×2</span></div>
+        <div class="modal-actions">
+          <button class="ghost" style="width: 128px; height: 52px;">取 消</button>
+          <button class="ghost" style="width: 128px; height: 52px; border-color: var(--green); color: var(--green);">保 存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="wenren.js"></script>
+</body>
+</html>
